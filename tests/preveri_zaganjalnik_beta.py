@@ -321,7 +321,8 @@ def main() -> int:
     preveri("okno ponudnika: po uspesni preverbi Zapri s fokusom", re.search(r"if \(kljuc == P\.VELJA\) \{\s*shrani\.text = t\(\"GUMB_ZAPRI\"\)", okno_up) is not None)
     gl2 = (SRC / "os/GlasbaActivity.kt").read_text(encoding="utf-8")
     preveri("filter Torrenti prek: tudi Usenet (lasten ponudnik), izbira debrida ga izklopi",
-            'DebridPravila.OZNAKA_PREDPOMNJEN + " Usenet"' in gl2 and "i == iVse -> { UsenetLastni.nastaviIzbran(this, true)" in gl2
+            'DebridPravila.OZNAKA_PREDPOMNJEN + " Usenet"' in gl2 and "i == iVse -> {" in gl2 and "UsenetLastni.nastaviVsiViri(this, true); UsenetLastni.nastaviIzbran(this, usenet)" in gl2
+            and "OsPravila.vsiViriNaVoljo(usenet, sKljucem.size)" in gl2
             and "Debrid.nastaviAktivno(this, sKljucem[i]); UsenetLastni.nastaviIzbran(this, false)" in gl2)
     sp2 = (SRC / "os/SporocilaActivity.kt").read_text(encoding="utf-8")
     preveri("pas pisanja: en fokus (poudarek brez obrobe v barvi fokusa)",
