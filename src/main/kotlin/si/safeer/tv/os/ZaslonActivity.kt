@@ -1486,6 +1486,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     private var kazalecX = 0
     private var kazalecY = 0
     private var kazalecViden = false
+    private var kazalecSporocil = 0
 
     private var dotikX = 0f
     private var dotikY = 0f
@@ -1649,6 +1650,11 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             }
             kazalecPogled.oblika = o.optString("oblika", "puscica")
             kazalecViden = o.optBoolean("viden", true)
+            // Diagnostika (29. 11. 2026): kazalec kot podatek je treba dokazati - zapis prvih sporocil in vsakega 200.
+            kazalecSporocil++
+            if (kazalecSporocil <= 5 || kazalecSporocil % 200 == 0) {
+                android.util.Log.i("SafeerZaslon", "kazalec: sporocilo $kazalecSporocil x=$kazalecX y=$kazalecY viden=$kazalecViden oblika=${kazalecPogled.oblika}")
+            }
             postaviKazalec()
             return
         }
