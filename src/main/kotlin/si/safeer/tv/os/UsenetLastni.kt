@@ -105,6 +105,10 @@ object UsenetLastni {
             // Lastnik 28. 10. 2026: clanki prek predpomnilnika na USB (ce je v uporabi).
             val telo = UsenetUsb.ovij(c, odtisIzdaje, nntp::body)
             val (vir, _) = UsenetBralnik.pripravi(razclenjen, telo)
+            // Lastnik 29. 11. 2026: manjkajoc clanek sredi filma ga je ustavil (NI_CLANKA, ExoPlayer 2000) - vse segmente
+            // preverimo PRED predvajanjem; luknja = napaka »luknja« in samodejna izbira vzame naslednjo izdajo.
+            val pr = UsenetBralnik.preveriSegmente(razclenjen, nntp::stat, vzporedno = p.najvecPovezav.coerceIn(2, 12))
+            Log.i(TAG, "preverba segmentov: ${pr.preverjenih}/${pr.vseh}" + if (pr.rokPretekel) " (rok pretekel)" else "")
             // Del D (7. 11. 2026 19:36): mapa() vzpostavi stanje (preveri USB), a veliko okno dovoli SAMO odstranljiv in
             // priklopljen USB - prej je `mapa(...) != null` veljalo tudi za notranji predpomnilnik.
             UsbPredpomnilnik.mapa(c, PredpomnilnikPravila.USENET)

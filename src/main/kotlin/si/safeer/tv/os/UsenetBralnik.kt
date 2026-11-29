@@ -468,6 +468,10 @@ object UsenetBralnik {
     const val NAJVEC_PREKLICEV = 3
     /** T4: priprava bere hkrati najvec toliko zvezkov in zacetek vsakega sprosti takoj po razclenitvi glav. */
     const val PRIPRAVA_HKRATI = 4
+    /** Preverba vseh segmentov (STAT) pred predvajanjem: hkrati toliko povezav, najvec toliko ms (potem se predvaja brez preostanka). */
+    const val PREVERBA_HKRATI = 6
+    const val PREVERBA_ROK_MS = 30_000L
+    const val PREVERBA_KORAK = 32
     /** T4: meja prometa priprave; vec = PREVEC (600 zvezkov po 700 KiB = 410 MiB). */
     const val NAJVEC_PRIPRAVE_BAJTOV = 512 * MIB
     /** T5: glave, ki niso v prvem segmentu zvezka: najvec toliko segmentov in bajtov na zvezek, sicer PREVEC. */
@@ -645,6 +649,64 @@ object UsenetBralnik {
         }
         val (ime, _, kosi) = UsenetRar.sestavi(zvezki.map { it!! })
         return Vir(preslikave.map { it!! }, kosi.map { KosVira(it.zvezek, it.odmik, it.dolzina) }, ime) to bajtov
+    }
+
+    /** Rezultat [preveriSegmente]: koliko segmentov je preverjenih, koliko jih je v izbranih datotekah, ali je rok pretekel. */
+    class Preverba(val preverjenih: Int, val vseh: Int, val rokPretekel: Boolean)
+
+    /**
+     * Lastnik 29. 11. 2026 (film z Useneta se je ustavil sredi predvajanja: clanek NI_CLANKA = luknja): PRED predvajanjem
+     * preveri z [stat] (STAT, brez prenosa telesa) VSE segmente izbranih datotek izdaje. Manjka vsaj en = [UsenetTok.Izid.LUKNJA]
+     * takoj, ker izdaja ne bi bila predvajana do konca; samodejna izbira gre na naslednjo izdajo. Napaka omrezja ali iztek
+     * [rokMs] ne pomeni luknje: preverba se konca, film se predvaja kot prej (neznano ni luknja). Nikoli na glavni niti.
+     */
+    fun preveriSegmente(
+        nzb: UsenetNzb.Nzb, stat: (String) -> Boolean, vzporedno: Int = PREVERBA_HKRATI, rokMs: Long = PREVERBA_ROK_MS,
+        ura: () -> Long = { System.nanoTime() / 1_000_000L },
+    ): Preverba {
+        check(Looper.myLooper() != Looper.getMainLooper()) { "Usenet ne sme teci na glavni niti" }
+        val (_, izbrane) = izberiDatoteke(nzb)
+        val zaporedni = izbrane.flatMap { nzb.datoteke[it].segmenti }
+        if (zaporedni.isEmpty()) return Preverba(0, 0, false)
+        // Razprsen vrstni red (vsak 32. segment, nato naslednji zamik...): ce rok poteče pri velikem filmu, je preverjen
+        // enakomeren vzorec celega filma in ne samo zacetek.
+        val vsi = ArrayList<UsenetNzb.Segment>(zaporedni.size)
+        for (k in 0 until PREVERBA_KORAK) { var i = k; while (i < zaporedni.size) { vsi.add(zaporedni[i]); i += PREVERBA_KORAK } }
+        val konec = ura() + rokMs
+        val naslednji = java.util.concurrent.atomic.AtomicInteger(0)
+        val opravljenih = java.util.concurrent.atomic.AtomicInteger(0)
+        val manjka = java.util.concurrent.atomic.AtomicBoolean(false)
+        val prenehaj = java.util.concurrent.atomic.AtomicBoolean(false)
+        val n = maxOf(1, minOf(vzporedno, vsi.size))
+        val bazen = Executors.newFixedThreadPool(n) { r -> Thread(r, "safeer-usenet-stat").apply { isDaemon = true } }
+        try {
+            val naloge = (0 until n).map {
+                bazen.submit {
+                    while (!manjka.get() && !prenehaj.get() && ura() < konec) {
+                        val i = naslednji.getAndIncrement()
+                        if (i >= vsi.size) break
+                        try {
+                            if (!stat(vsi[i].id)) manjka.set(true)
+                            opravljenih.incrementAndGet()
+                        } catch (e: InterruptedException) {
+                            Thread.currentThread().interrupt(); prenehaj.set(true)
+                        } catch (_: Exception) {
+                            prenehaj.set(true)   // omrezje, zaseden ponudnik: neznano ni luknja
+                        }
+                    }
+                }
+            }
+            try {
+                for (f in naloge) f.get()
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw java.io.InterruptedIOException("usenet preverba: prekinjeno")
+            }
+        } finally {
+            bazen.shutdownNow()
+        }
+        if (manjka.get()) throw UsenetTok.NapakaToka(UsenetTok.Izid.LUKNJA)
+        return Preverba(opravljenih.get(), vsi.size, opravljenih.get() < vsi.size && !prenehaj.get())
     }
 
     /**

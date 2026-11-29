@@ -1099,11 +1099,35 @@ private fun meritevVnaprejUsb() {
     }
 }
 
+/** Lastnik 29. 11. 2026: preverba vseh segmentov (STAT) pred predvajanjem - luknja se pokaze PRED filmom. */
+private fun preverbaSegmentov() {
+    fun nzbZ(n: Int) = UsenetNzb.Nzb(listOf(
+        UsenetNzb.Datoteka("film.mkv", 0, emptyList(), (1..n).map { UsenetNzb.Segment(it, 1000, "p$it@primer.invalid") }, 0),
+        UsenetNzb.Datoteka("film.par2", 0, emptyList(), listOf(UsenetNzb.Segment(1, 1000, "par@primer.invalid")), 0),
+    ), null, false)
+    val klici = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    val pr = UsenetBralnik.preveriSegmente(nzbZ(50), { klici.add(it); true })
+    enako("cel film: preverjenih 50", 50, pr.preverjenih)
+    enako("cel film: par2 se ne preverja", false, klici.contains("par@primer.invalid"))
+    enako("cel film: rok ni pretekel", false, pr.rokPretekel)
+    enako("manjka clanek 37: luknja", "luknja", izid { UsenetBralnik.preveriSegmente(nzbZ(50), { it != "p37@primer.invalid" }) })
+    val pozneje = java.util.concurrent.atomic.AtomicInteger(0)
+    enako("omrezna napaka ni luknja", "ok", izid { UsenetBralnik.preveriSegmente(nzbZ(50), { if (pozneje.incrementAndGet() > 5) throw IOException("omrezje") else true }) })
+    var ura = 0L
+    val kratek = UsenetBralnik.preveriSegmente(nzbZ(50), { true }, vzporedno = 1, rokMs = 10, ura = { ura += 5; ura })
+    preveri("iztek roka: ni luknja, preverba se ustavi", kratek.rokPretekel && kratek.preverjenih < 50, "(${kratek.preverjenih})")
+    val videni = java.util.Collections.synchronizedList(ArrayList<String>())
+    UsenetBralnik.preveriSegmente(nzbZ(100), { videni.add(it); true }, vzporedno = 1)
+    enako("razprsen vrstni red: prvi trije segmenti 1, 33, 65", listOf("p1@primer.invalid", "p33@primer.invalid", "p65@primer.invalid"), videni.take(3))
+    enako("razprsen vrstni red: vsi preverjeni po enkrat", 100, videni.toSet().size)
+}
+
 fun main(args: Array<String>) {
     println("Preizkus pogona Usenet, korak 2 (tok, RAR, bralnik, streznik)")
     val mapa = java.nio.file.Files.createTempDirectory("usenet-tok").toFile()
     try {
         preslikava()
+        preverbaSegmentov()
         rar()
         albumRar()
         albumOkno()
