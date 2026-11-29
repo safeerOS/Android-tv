@@ -22,6 +22,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$SRC/si/safeer/tv/scit/ScitIzjeme.kt" \
     "$SRC/si/safeer/tv/scit/ScitPregled.kt" \
     "$SRC/si/safeer/tv/scit/ScitStanjePravila.kt" \
+    "$SRC/si/safeer/tv/scit/ScitMeje.kt" \
+    "$TEST_DIR/ScitMejeTest.kt" \
     "$TEST_DIR/ScitStanjePravilaTest.kt" \
     "$SRC/si/safeer/tv/scit/ScitOdlocitev.kt" \
     "$SRC/si/safeer/tv/ScitGostitelji.kt" \
@@ -55,6 +57,7 @@ java -Xmx512m -cp "$OUT/scit.jar:$OKHTTP" si.safeer.tv.scit.DomenskiNaborVirTest
 java -Xmx512m -cp "$OUT/scit.jar:$OKHTTP" si.safeer.tv.scit.ScitViriTestKt "$SRC"
 # Pregled Nastavitev in Scita (5. 11. 2026): prekinjen ni »Vklopljeno«, ponovni vklop, SERVFAIL brez odgovora, nabor enkrat.
 java -Xmx512m -cp "$OUT/scit.jar:$OKHTTP" si.safeer.tv.scit.ScitStanjePravilaTestKt "$SRC"
+java -Xmx512m -cp "$OUT/scit.jar:$OKHTTP" si.safeer.tv.scit.ScitMejeTestKt "$SRC"
 # Naslov filtra po meri (15. 11. 2026, N-SCIT): isti nabor pravil kot Linux (krajevna imena, IP-literali, { }, oznake, vrata).
 java -Xmx512m -cp "$OUT/scit.jar:$OKHTTP" si.safeer.tv.scit.ScitPoMeriNaslovTestKt
 # Gola imena (slepi pregled TV3, N4, 15. 11. 2026): localtest.me, lvh.me, my.router, kubernetes.default.svc.

@@ -94,6 +94,7 @@ class ScitStoritev : VpnService() {
      * vprasanje naslednjemu; sprejmemo odgovor kateregakoli vprasanega.
      */
     private class Cakajoca(val q: DnsPaket.Poizvedba, val cas: Long, val strezniki: List<InetAddress>) {
+        val domena: String = ScitMeje.kljucDomene(q.ime)   // F3: meja mest na domeno
         @Volatile var naslednji = 0            // indeks streznika, ki ga bomo vprasali naslednjega
         @Volatile var zadnji = 0L              // kdaj smo nazadnje poslali
         val vprasani = java.util.concurrent.CopyOnWriteArrayList<InetAddress>()
@@ -336,6 +337,16 @@ class ScitStoritev : VpnService() {
             opustiPotekle(zdaj)
             if (cakajoce.size >= NAJVEC_CAKAJOCIH) {
                 if (zdaj - zadnjaPolna > 10_000L) { zadnjaPolna = zdaj; Log.w(TAG, "Hkratnih poizvedb DNS je ${cakajoce.size}; nove izpuscam") }
+                return null
+            }
+        }
+        // F3 (29. 11. 2026): ena domena ne sme zasesti vseh mest (poplava poizvedb za pocasno ime bi sicer izpustila poizvedbe
+        // drugih programov in jih sistem poslal mimo Scita). Preverba samo, ko je vsaj nekaj mest zasedenih.
+        if (cakajoce.size >= ScitMeje.NAJVEC_NA_DOMENO_POLNO) {
+            val domena = ScitMeje.kljucDomene(q.ime)
+            val naDomeno = cakajoce.values.count { it.domena == domena }
+            if (!ScitMeje.sme(naDomeno, cakajoce.size, NAJVEC_CAKAJOCIH)) {
+                if (zdaj - zadnjaPolna > 10_000L) { zadnjaPolna = zdaj; Log.w(TAG, "Ena domena je zasedla svojo mejo hkratnih poizvedb DNS; nove izpuscam") }
                 return null
             }
         }
