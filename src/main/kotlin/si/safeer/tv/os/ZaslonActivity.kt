@@ -1487,6 +1487,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     private var kazalecY = 0
     private var kazalecViden = false
     private var kazalecSporocil = 0
+    private var kazalecZadnjiZapis = 0L
 
     private var dotikX = 0f
     private var dotikY = 0f
@@ -1652,10 +1653,14 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             kazalecViden = o.optBoolean("viden", true)
             // Diagnostika (29. 11. 2026): kazalec kot podatek je treba dokazati - zapis prvih sporocil in vsakega 200.
             kazalecSporocil++
-            if (kazalecSporocil <= 5 || kazalecSporocil % 200 == 0) {
-                android.util.Log.i("SafeerZaslon", "kazalec: sporocilo $kazalecSporocil x=$kazalecX y=$kazalecY viden=$kazalecViden oblika=${kazalecPogled.oblika}")
-            }
             postaviKazalec()
+            val zdajMs = android.os.SystemClock.elapsedRealtime()
+            if (kazalecSporocil <= 5 || zdajMs - kazalecZadnjiZapis >= 500) {
+                kazalecZadnjiZapis = zdajMs
+                android.util.Log.i("SafeerZaslon", "kazalec: sporocilo $kazalecSporocil x=$kazalecX y=$kazalecY viden=$kazalecViden " +
+                    "pogled=${kazalecPogled.visibility} tx=${kazalecPogled.translationX} ty=${kazalecPogled.translationY} " +
+                    "tren=$trenL,$trenT,$trenW,$trenH slika=${slikaW}x$slikaH merilo=${pogled.scaleX} ptx=${pogled.translationX}")
+            }
             return
         }
         // Program se na locenem zaslonu se odpira: povemo to, namesto da uporabnik gleda prazen zaslon.
