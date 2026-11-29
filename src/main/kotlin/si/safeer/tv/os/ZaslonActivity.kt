@@ -180,10 +180,13 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             android.widget.FrameLayout.LayoutParams(0, 0))
         // Kazalec racunalnika, ki ga narisemo sami (Windows ga v sliki nima); skrit, dokler racunalnik ne poslje oblike.
         kazalecPogled = KazalecPogled(this).apply { visibility = View.GONE; isClickable = false; isFocusable = false }
-        findViewById<android.widget.FrameLayout>(R.id.koren).addView(kazalecPogled, 2,
-            android.widget.FrameLayout.LayoutParams(kazalecPogled.mera, kazalecPogled.mera).apply {
+        // Kazalec je v lastnem prosojnem oknu nad aktivnostjo (29. 11. 2026, dokaz na TV: v oknu aktivnosti se med videom
+        // ni narisal, meni in tipkovnica pa sta se); okno ne vzame tipk ne dotika (pokaziKazalecOkno).
+        kazalecSloj = android.widget.FrameLayout(this).apply {
+            addView(kazalecPogled, android.widget.FrameLayout.LayoutParams(kazalecPogled.mera, kazalecPogled.mera).apply {
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
             })
+        }
         predvajalnikPas = ZaslonPredvajalnik(this, findViewById(R.id.koren)) { d -> poslji(d) }
         // Tablica: prst je miska (dotik klikne tam, kamor pokaze), meni seje pa je gumb v kotu,
         // ker tablica nima tipke Meni in ne dolgega Nazaj.
@@ -287,11 +290,44 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     override fun onResume() {
         super.onResume()
         koda.zacni()
+        pokaziKazalecOkno()
     }
 
     override fun onPause() {
         koda.ustavi()
+        skrijKazalecOkno()
         super.onPause()
+    }
+
+    private lateinit var kazalecSloj: android.widget.FrameLayout
+    private var kazalecOkno: android.app.Dialog? = null
+
+    /** Prosojno okno cez cel zaslon samo za miskin kazalec: brez fokusa in dotika, tipke gredo aktivnosti. */
+    private fun pokaziKazalecOkno() {
+        if (kazalecOkno?.isShowing == true || isFinishing || !::kazalecSloj.isInitialized) return
+        try {
+            (kazalecSloj.parent as? android.view.ViewGroup)?.removeView(kazalecSloj)
+            val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
+            d.setCancelable(false)
+            d.setContentView(kazalecSloj)
+            d.window?.apply {
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            }
+            d.show()
+            kazalecOkno = d
+            postaviKazalec()
+        } catch (e: Throwable) {
+            android.util.Log.w("SafeerZaslon", "kazalec: okno ni uspelo: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    private fun skrijKazalecOkno() {
+        try { kazalecOkno?.dismiss() } catch (_: Throwable) { }
+        kazalecOkno = null
     }
 
     override fun onStop() {
@@ -1722,8 +1758,11 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         }
         val sx = trenW.toFloat() / slikaW * pogled.scaleX
         val sy = trenH.toFloat() / slikaH * pogled.scaleY
-        kazalecPogled.translationX = trenL + pogled.translationX + kazalecX * sx - kazalecPogled.vrocaX()
-        kazalecPogled.translationY = trenT + pogled.translationY + kazalecY * sy - kazalecPogled.vrocaY()
+        // Okno kazalca je cez cel zaslon, slika pa ima lahko odmik (robovi): preracun v tocke zaslona.
+        val lega = IntArray(2)
+        findViewById<View>(R.id.koren).getLocationOnScreen(lega)
+        kazalecPogled.translationX = lega[0] + trenL + pogled.translationX + kazalecX * sx - kazalecPogled.vrocaX()
+        kazalecPogled.translationY = lega[1] + trenT + pogled.translationY + kazalecY * sy - kazalecPogled.vrocaY()
         kazalecPogled.visibility = View.VISIBLE
     }
 
