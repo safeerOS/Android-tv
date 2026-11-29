@@ -392,7 +392,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         pogledZaRacunalnik()?.let { zahteva.put("view", it) }
         // Kaj znamo: preklop na namizje racunalnika, kadar je program odprt tam (program ene same instance), in dolgo
         // skupino slik (enot ne izpuscamo, zato kljucna slika vsako sekundo ni potrebna).
-        zahteva.put("caps", org.json.JSONArray().put("handoff").put("gop"))
+        // Lastnik 29. 11. 2026 (kazalec miske zamuja pod obremenitvijo racunalnika): "kazalec" = racunalnik kazalca NE narise v video
+        // (x11grab -draw_mouse 0), ampak ga poslje kot podatek (okvir 3); TV ga narise sam (KazalecPogled), neodvisno od videa.
+        zahteva.put("caps", org.json.JSONArray().put("handoff").put("gop").put("kazalec"))
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
         zahteva.put("net", omrezje)
         // Kodeki slike po prednosti: HEVC (isti videz, manj podatkov), ce ga ta naprava strojno dekodira v tej velikosti.
