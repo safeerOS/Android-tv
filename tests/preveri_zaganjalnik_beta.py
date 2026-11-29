@@ -324,6 +324,9 @@ def main() -> int:
             'DebridPravila.OZNAKA_PREDPOMNJEN + " Usenet"' in gl2 and "i == iVse -> {" in gl2 and "UsenetLastni.nastaviVsiViri(this, true); UsenetLastni.nastaviIzbran(this, usenet)" in gl2
             and "OsPravila.vsiViriNaVoljo(usenet, sKljucem.size)" in gl2
             and "Debrid.nastaviAktivno(this, sKljucem[i]); UsenetLastni.nastaviIzbran(this, false)" in gl2)
+    zo = (SRC / "os/ZaslonOdjemalec.kt").read_text(encoding="utf-8")
+    preveri("zaslon: glava seje do 8192 znakov (512 je sejo prekinilo po 0,1 s)",
+            "najvec: Int = NAJVEC_GLAVA" in zo and "const val NAJVEC_GLAVA = 8192" in zo and "najvec: Int = 512" not in zo)
     sp2 = (SRC / "os/SporocilaActivity.kt").read_text(encoding="utf-8")
     preveri("pas pisanja: en fokus (poudarek brez obrobe v barvi fokusa)",
             "if (poudarjeno) plosca(R.color.os_kartica_obroba, 1," in sp2 and "if (poudarjeno) plosca(R.color.os_mint" not in sp2)

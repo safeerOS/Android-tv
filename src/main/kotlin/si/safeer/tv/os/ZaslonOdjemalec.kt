@@ -1013,7 +1013,11 @@ class ZaslonOdjemalec(
         return -1
     }
 
-    private fun preberiVrstico(vhod: InputStream, najvec: Int = 512): String {
+    /**
+     * Glava seje je ena vrstica JSON. Meja je bila 512 znakov; glava prenosnika z opisom profila jo je presegla in TV je
+     * sejo zavrgel po 0,1 s (»Unterminated string at character 512«, 29. 11. 2026), zato 8192.
+     */
+    private fun preberiVrstico(vhod: InputStream, najvec: Int = NAJVEC_GLAVA): String {
         val sb = StringBuilder()
         while (sb.length < najvec) {
             val z = vhod.read()
@@ -1030,6 +1034,8 @@ class ZaslonOdjemalec(
         const val TISINA_MS = 10_000
         /** Presledek med zaporednima slikama, ki ga oko pri 60 slikah na sekundo ze zazna kot zatik. */
         const val ZASTOJ_MS = 50L
+        /** Najvecja dolzina vrstice glave seje (znakov). */
+        const val NAJVEC_GLAVA = 8192
         const val TAG = "SafeerOsZaslon"
         /** Oznaka merilnega dnevnika (zastoj zvoka 4 s): adb logcat -s SafeerZaslonCas. */
         const val CAS_TAG = "SafeerZaslonCas"
