@@ -509,6 +509,8 @@ class CastReceiverService : Service() {
                         if (BuildConfig.FLAVOR in setOf("os", "tablica", "telefon")) zmoznosti.add(si.safeer.tv.os.DomPreverjanjePravila.ZMOZNOST)
                         // Povezani zasloni: telefon, tablica in televizor delijo cel zaslon drugi napravi (s potrditvijo na tej).
                         if (BuildConfig.FLAVOR in setOf("os", "tablica", "telefon")) zmoznosti.add(si.safeer.tv.link.Daljinec.ZMOZNOST_DELI_ZASLON)
+                        // »Predvajaj na TV« z drugih naprav: identiteta filma ali epizode, TV predvaja z lastnimi viri (media.play).
+                        if (BuildConfig.FLAVOR in setOf("os", "tablica", "telefon")) zmoznosti.add("media.play")
                         put("capabilities", org.json.JSONArray(zmoznosti))
                         // Protocol v1: model naprave in katalog aplikacij, ki jih zna ta zaslon zagnati.
                         HubKrmilnik.poljaV1(this@CastReceiverService, "screen", this, HubKrmilnik.prioriteta(this@CastReceiverService))

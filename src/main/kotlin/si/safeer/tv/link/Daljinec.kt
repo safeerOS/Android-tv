@@ -58,6 +58,8 @@ object Daljinec {
         "magnet.open",
         // »Prikazi na TV / tablici« z druge naprave: naslov poisce Medijski center te naprave (PrikaziNa).
         "media.open",
+        // »Predvajaj na TV« z racunalnika ali telefona: identiteta (IMDb, sezona, epizoda); TV predvaja z lastnimi viri.
+        "media.play",
         // Zakon solidarnosti: ta naprava torrent prenasa in pretaka napravi v Linku, ki ga sama ne zmore (MagnetPomoc).
         "magnet.stream", "magnet.list", "magnet.remove", "magnet.keep",
         // Zakon solidarnosti: koliko proste moci ima ta naprava in ali ta trenutek sme pomagati (Zmogljivost).
@@ -214,6 +216,7 @@ object Daljinec {
             DatotekeStreznik.prosiZaDostop(context, parametri.optString(PARAM_POSILJATELJ, "")))
         if (d == "magnet.open") return odpriMagnet(context, parametri.optString("uri", ""))
         if (d == "media.open") return odpriMedij(context, parametri)
+        if (d == "media.play") return predvajajNaTv(context, parametri)
         if (d == "magnet.stream") return MagnetPomoc.tok(context, parametri, parametri.optString(PARAM_POSILJATELJ, ""))
         if (d == "magnet.list") return MagnetPomoc.seznam(context, parametri.optString(PARAM_POSILJATELJ, ""))
         if (d == "magnet.remove") return MagnetPomoc.odstrani(context, parametri, parametri.optString(PARAM_POSILJATELJ, ""))
@@ -406,6 +409,38 @@ object Daljinec {
         try { context.startActivity(namera) } catch (e: Throwable) { Log.w(TAG, "Magnet ni odprt: ${e.message}") }
         prebudiZNamero(context, namera, ime)
         return Izid(true, "Odpiram magnet povezavo")
+    }
+
+    /**
+     * `media.play` (lastnik 29. 11. 2026: izberem film ali serijo na telefonu ali racunalniku, »Predvajaj na« TV, in se
+     * mora tam zaceti predvajati). Posiljatelj poslje samo identiteto; ozji krog in polja preveri [PredvajajNaTvPravila],
+     * predvaja Safeer Media z LASTNIMI viri TV (isto pot kot OK na kartici). Sporocilo nikoli ne nosi naslova toka.
+     */
+    private fun predvajajNaTv(context: Context, parametri: org.json.JSONObject): Izid {
+        if (si.safeer.tv.BuildConfig.FLAVOR == "brskalnik") return Izid(false, "Medijski center tu ni na voljo", koda = "ni_podprto")
+        val posiljatelj = parametri.optString(PARAM_POSILJATELJ, "")
+        val vKrogu = posiljatelj.isNotBlank() && OzjiKrogPravila.vKrogu(
+            si.safeer.tv.cast.Dostop.zmoznosti(context, posiljatelj), si.safeer.tv.cast.Dostop.jeTaNaprava(context, posiljatelj))
+        val polja = mapOf("vrsta" to parametri.optString("vrsta", ""), "id" to parametri.optString("id", ""),
+            "sezona" to parametri.optString("sezona", "").ifEmpty { null }, "epizoda" to parametri.optString("epizoda", "").ifEmpty { null },
+            "naslov" to parametri.optString("naslov", ""), "polozajMs" to parametri.optString("polozajMs", "").ifEmpty { null })
+        val zahteva = when (val izid = si.safeer.tv.os.PredvajajNaTvPravila.preveri(vKrogu, polja)) {
+            is si.safeer.tv.os.PredvajajNaTvPravila.Izid.Zavrnjeno -> return Izid(false, "Zavrnjeno", koda = izid.razlog.name.lowercase())
+            is si.safeer.tv.os.PredvajajNaTvPravila.Izid.Sprejeto -> izid.zahteva
+        }
+        if (zahteva.vrsta == si.safeer.tv.os.PredvajajNaTvPravila.Vrsta.KANAL) return Izid(false, "Kanalov tu ne predvajamo", koda = "ni_podprto")
+        si.safeer.tv.os.GlasbaActivity.cakajocaPredvajajNaTv = zahteva
+        val namera = Intent().setClassName(context, "si.safeer.tv.os.GlasbaActivity")
+            .putExtra(si.safeer.tv.os.GlasbaActivity.PREDVAJAJ_NA_TV, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val ime = "Safeer Media"
+        if (!smeZagnatiIzOzadja(context)) {
+            prebudiZNamero(context, namera, ime)
+            return izidBrezPoti(context, ime)
+        }
+        try { context.startActivity(namera) } catch (e: Throwable) { Log.w(TAG, "Safeer Media ni odprta: ${e.message}") }
+        prebudiZNamero(context, namera, ime)
+        return Izid(true, "Predvajam na tej napravi")
     }
 
     /** `media.open`: Safeer Media te naprave pride v ospredje in isce naslov (uporabnik je rekel »prikazi na TV«). */

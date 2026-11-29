@@ -488,4 +488,6 @@
     <string name="os_moj_seznam_odstrani">Rimuovi da La mia lista</string>
     <string name="os_moj_seznam_dodano">Aggiunto a La mia lista</string>
     <string name="os_moj_seznam_odstranjeno">Rimosso da La mia lista</string>
+    <string name="os_predvajaj_na_tv">Riproduci sulla TV</string>
+    <string name="os_predvajaj_na_tv_zacelo">In riproduzione su %1$s: %2$s</string>
 </resources>

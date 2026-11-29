@@ -240,6 +240,7 @@ class GlasbaActivity : OsActivity() {
         drsnik.post { android.util.Log.i("SafeerOsCas", "prvi izris po onCreate: ${android.os.SystemClock.uptimeMillis() - t0} ms") }
         drsnik.post { if (window.decorView.findFocus() == null || razdelek == DOMOV) (vsebina.findViewWithTag<View>("r:$KLJUC_DOM") ?: vsebina.findViewWithTag<View>(KLJUC_GLASBA))?.requestFocus() }
         iskanjeIzNamena()
+        predvajajNaTvIzNamena()
         predvajajIzNamena()
         sprejmiIzNamena()
         preizkusIzNamena()
@@ -253,6 +254,7 @@ class GlasbaActivity : OsActivity() {
             runCatching { StranskaVrstica.Zavihek.valueOf(z) }.getOrNull()?.let { izberi(razdelekZavihka(it), izrecno = true) }
         }
         iskanjeIzNamena()
+        predvajajNaTvIzNamena()
         predvajajIzNamena()
         sprejmiIzNamena()
         preizkusIzNamena()
@@ -518,6 +520,22 @@ class GlasbaActivity : OsActivity() {
             if (v.epizoda > 0) it.copy(naslov = "${v.naslov} · S${v.sezona}E${v.epizoda}", season = v.sezona, episode = v.epizoda) else it
         }
         predvajaj(listOf(sk), 0)
+    }
+
+    /**
+     * »Predvajaj na TV« (media.play): Daljinec je zahtevo ze preveril (ozji krog, polja) in jo pustil v [cakajocaPredvajajNaTv];
+     * tu jo izvedemo po isti poti kot OK na kartici filma ali epizode. Zunanja namera z zastavico brez zahteve ne naredi nic.
+     */
+    private fun predvajajNaTvIzNamena() {
+        if (!intent.getBooleanExtra(PREDVAJAJ_NA_TV, false)) return
+        intent.removeExtra(PREDVAJAJ_NA_TV)
+        val z = cakajocaPredvajajNaTv ?: return
+        cakajocaPredvajajNaTv = null
+        val epizoda = z.vrsta == PredvajajNaTvPravila.Vrsta.EPIZODA
+        val osnova = Stremio.vnosPoImdb(if (epizoda) "series" else "movie", z.id, z.naslov, 0)
+        val sk = if (epizoda) osnova.copy(naslov = "${z.naslov} · S${z.sezona}E${z.epizoda}", season = z.sezona ?: 0, episode = z.epizoda ?: 0) else osnova
+        android.util.Log.i("SafeerOsMediji", "predvajaj na TV: ${if (epizoda) "epizoda S${z.sezona}E${z.epizoda}" else "film"} ${z.id}")
+        glavna.post { if (!isFinishing && !isDestroyed) predvajaj(listOf(sk), 0) }
     }
 
     /** Iskanje, odprto od drugod (zaslon predvajanja, tipka Isci): razdelek Iskanje, polje pripravljeno. */
@@ -7186,6 +7204,8 @@ class GlasbaActivity : OsActivity() {
                 if (MrtviKanali.pokaziSkrite) mrezaKanalov?.let { narisiKanale(it) }
             }
         }
+        // Lastnik 29. 11. 2026: film ali serija z druge naprave na TV in se tam zacne predvajati (media.play).
+        if (PredvajajNaTv.ponudi(sk) && PredvajajNaTv.naprave(this).isNotEmpty()) dejanja += getString(R.string.os_predvajaj_na_tv) to { PredvajajNaTv.izberiInPoslji(this, sk) }
         // Film ali serija iz dodatkov: predvajanje samo izbere najboljsi tok; tu ga uporabnik lahko izbere sam.
         if (Stremio.jeEnota(sk)) dejanja += getString(R.string.os_media_izberi_tok) to { razresiStremio(sk, rocno = true) }
         // Naloga 124: dejanja dodatka (protokol v1) in »O vsebini« (dopolnitev v ozadju).
@@ -14101,6 +14121,9 @@ class GlasbaActivity : OsActivity() {
         private const val OKNO_DEBRIDA_PO_MS = 1_500L
         /** Z [ISKANJE_BESEDA]: film ali serija z natancno tem naslovom se odpre sama (media.open, PrikaziNa). */
         const val ISKANJE_NATANCNO = "iskanje_natancno"
+        /** Zastavica »Predvajaj na TV«: zahtevo hrani [cakajocaPredvajajNaTv] (Daljinec jo je preveril), ne namera. */
+        const val PREDVAJAJ_NA_TV = "predvajaj_na_tv"
+        @Volatile var cakajocaPredvajajNaTv: PredvajajNaTvPravila.Zahteva? = null
         /** Zavihek spodnje vrstice (StranskaVrstica.Zavihek.name), ki naj se odpre. */
         const val ZAVIHEK = "zavihek"
         /** "Poslji na napravo": uporabnik je v pasici ali obvestilu izbral Sprejmi - Medijski center ponudbo prevzame. */

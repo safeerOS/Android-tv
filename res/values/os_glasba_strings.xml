@@ -486,4 +486,6 @@
     <string name="os_moj_seznam_odstrani">Remove from My list</string>
     <string name="os_moj_seznam_dodano">Added to My list</string>
     <string name="os_moj_seznam_odstranjeno">Removed from My list</string>
+    <string name="os_predvajaj_na_tv">Play on TV</string>
+    <string name="os_predvajaj_na_tv_zacelo">Playing on %1$s: %2$s</string>
 </resources>

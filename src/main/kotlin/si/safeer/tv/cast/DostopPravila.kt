@@ -40,7 +40,7 @@ object DostopPravila {
         // Naloga 117: upravljanje predvajanja kot lokalno (si.safeer.tv.os.OddaljenoPravila.DEJANJE).
         "play.control",
         // Odpiranje vsebine na tej napravi brez vprasanja in zvok druge naprave na njenih zvocnikih.
-        "open_url", "magnet.open", "audio.play", "audio.stop", "media.open",
+        "open_url", "magnet.open", "audio.play", "audio.stop", "media.open", "media.play",
         // Pomoc pri predvajanju vidi, kaj druga naprava gleda, in trosi to napravo (prenos, pretvorba, dodatki).
         "magnet.stream", "magnet.list", "magnet.remove", "magnet.keep",
         "video.transcode", "video.status", "video.stream", "video.stream_stop", "video.stream_status",

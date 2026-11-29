@@ -488,4 +488,6 @@
     <string name="os_moj_seznam_odstrani">Odstrani iz Mojega seznama</string>
     <string name="os_moj_seznam_dodano">Dodano v Moj seznam</string>
     <string name="os_moj_seznam_odstranjeno">Odstranjeno iz Mojega seznama</string>
+    <string name="os_predvajaj_na_tv">Predvajaj na TV</string>
+    <string name="os_predvajaj_na_tv_zacelo">Predvaja se na %1$s: %2$s</string>
 </resources>
