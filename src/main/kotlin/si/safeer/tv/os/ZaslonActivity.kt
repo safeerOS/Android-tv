@@ -430,7 +430,10 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // skupino slik (enot ne izpuscamo, zato kljucna slika vsako sekundo ni potrebna).
         // Lastnik 29. 11. 2026 (kazalec miske zamuja pod obremenitvijo racunalnika): "kazalec" = racunalnik kazalca NE narise v video
         // (x11grab -draw_mouse 0), ampak ga poslje kot podatek (okvir 3); TV ga narise sam (KazalecPogled), neodvisno od videa.
-        zahteva.put("caps", org.json.JSONArray().put("handoff").put("gop").put("kazalec"))
+        // Lastnik 30. 11. 2026 (»ne pokaze se kazalec miske«): izmerjeno - racunalnik je z "kazalec" zajemal brez kazalca
+        // (x11grab -draw_mouse 0), TV pa ni prejel nobenega sporocila kazalca (logcat brez »kazalec: sporocilo« po premiku
+        // miske). Dokler pot kazalca kot podatka ni dokazana na napravi, "kazalec" NE oglasimo: racunalnik ga narise v video.
+        zahteva.put("caps", org.json.JSONArray().put("handoff").put("gop"))
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
         zahteva.put("net", omrezje)
         // Kodeki slike po prednosti: HEVC (isti videz, manj podatkov), ce ga ta naprava strojno dekodira v tej velikosti.
