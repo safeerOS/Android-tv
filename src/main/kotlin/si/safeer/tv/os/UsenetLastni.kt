@@ -115,7 +115,12 @@ object UsenetLastni {
             val naUsb = UsbPredpomnilnik.naUsb()
             val rt = Runtime.getRuntime()
             val prostiHeap = rt.maxMemory() - rt.totalMemory() + rt.freeMemory()
-            val profil = UsenetBralnik.profilVidea(UsenetBralnik.PROFILI.getValue(if (Naprava.jeTelevizor(c)) "tv" else "telefon"), naUsb, vir.velikost, null, prostiHeap)
+            val segment = UsenetBralnik.velikostSegmenta(vir)
+            val profil = UsenetBralnik.meritevPreglasi(
+                UsenetBralnik.profilVidea(UsenetBralnik.PROFILI.getValue(if (Naprava.jeTelevizor(c)) "tv" else "telefon"), naUsb, vir.velikost, null, prostiHeap),
+                sistemska("debug.safeer.usenet.vzporedno"), sistemska("debug.safeer.usenet.okno_mib"), segment)
+            Log.i(TAG, "profil: okno=${profil.okno / (1024 * 1024)} MiB lru=${profil.lru / (1024 * 1024)} MiB vzporedno=${profil.vzporedno} " +
+                "segment=${segment / 1024} KiB prosti_heap=${prostiHeap / (1024 * 1024)} MiB usb=$naUsb")
             if (naUsb) {
                 val mejaUsenet = PredpomnilnikPravila.delitevUsb(UsbPredpomnilnik.mejaUsb()).usenet
                 val potrebno = minOf(vir.velikost, profil.okno + 512L * 1024 * 1024)
@@ -255,4 +260,12 @@ object UsenetLastni {
         val url = s.streznik?.url ?: s.strezniki.firstOrNull()?.url
         return url to s.tovarnaMedia3
     }
+}
+
+/** Celostevilska sistemska lastnost (samo stikala za meritev, nastavljena z adb); null, ce je ni ali ni stevilo. */
+private fun sistemska(ime: String): Int? = try {
+    val c = Class.forName("android.os.SystemProperties")
+    (c.getMethod("get", String::class.java).invoke(null, ime) as? String)?.trim()?.toIntOrNull()
+} catch (_: Exception) {
+    null
 }

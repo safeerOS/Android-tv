@@ -65,6 +65,25 @@ object UsenetBralnik {
         }
     }
 
+    /**
+     * Meritev na napravi (lastnik 30. 11. 2026: »Lahko meris na tv«): stikali `debug.safeer.usenet.vzporedno` in
+     * `debug.safeer.usenet.okno_mib` (nastavi ju samo adb: `setprop`) za to sejo preglasita stevilo hkratnih branj
+     * in okno vnaprej - za izmerjeno odlocitev pri izdajah z velikimi segmenti (4,3 MB: 8 povezav ~17 Mbit/s).
+     * Brez stikal profil ostane nespremenjen. Meje: 1-32 branj, okno 4-128 MiB; LRU drzi okno in dva segmenta.
+     */
+    fun meritevPreglasi(p: Profil, vzporedno: Int?, oknoMib: Int?, segment: Long): Profil {
+        var r = p
+        if (vzporedno != null && vzporedno in 1..32) r = r.copy(vzporedno = vzporedno)
+        if (oknoMib != null && oknoMib in 4..128) {
+            val okno = oknoMib.toLong() * MIB
+            r = r.copy(okno = okno, lru = maxOf(r.lru, okno + 2 * maxOf(0L, segment) + 8 * MIB))
+        }
+        return r
+    }
+
+    /** Najvecji del (segment) v izdaji - za izpis in meritev; 0, ce ni znan. */
+    fun velikostSegmenta(v: Vir): Long = v.preslikave.maxOfOrNull { it.delBajtov ?: 0L } ?: 0L
+
     fun lruMeja(p: Profil, naUsb: Boolean): Long {
         if (naUsb) return p.lru
         return maxOf(p.lru, 2 * p.okno + 8 * MIB)
