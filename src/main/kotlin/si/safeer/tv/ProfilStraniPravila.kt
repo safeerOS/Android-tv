@@ -26,6 +26,9 @@ object ProfilStraniPravila {
     fun obnoviZavihek(url: String?, spalniNaslov: String?): Boolean =
         !(url ?: "").contains("/cast/screen/") && !(spalniNaslov ?: "").contains("/cast/screen/")
 
+    /** Namera s cast_url je enkratna: ob obnovi aktivnosti ali zagonu iz zgodovine (nedavne) je ne obravnavamo znova. */
+    fun zavrziCastNamero(obnova: Boolean, izZgodovine: Boolean): Boolean = obnova || izZgodovine
+
     fun lokalniGostitelj(g: String): Boolean {
         if (g.startsWith("[")) {
             val a = g.trim('[', ']')

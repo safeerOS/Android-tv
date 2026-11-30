@@ -207,6 +207,13 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 30. 11. 2026: po smrti procesa (posodobitev med sejo deljenja) sistem aktivnost znova ustvari z ISTO prvotno namero -
+        // removeExtra v obravnavajCastNamero velja samo v pomnilniku, zato je onResume znova odprl mrtvo sejo /cast/screen/
+        // (ERR_CONNECTION_REFUSED, z daljincem ni bilo izhoda). Namera iz obnove ali iz zgodovine ni nova zahteva za predvajanje.
+        if (ProfilStraniPravila.zavrziCastNamero(savedInstanceState != null,
+                ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)) {
+            intent?.removeExtra(si.safeer.tv.cast.CastReceiverService.EXTRA_CAST_URL)
+        }
         // Lastnik 15. 11. 2026: predpomnilnik spletnih strani na USB disku, ce ga uporabnik ima (pred prvim WebView); disk se
         // izmeri v ozadju, odlocitev velja od naslednjega zagona.
         BrskalnikPredpomnilnik.priklopi(this)

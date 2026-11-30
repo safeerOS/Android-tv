@@ -291,6 +291,12 @@ fun main() {
     p(tm.contains("ProfilStraniPravila.obnoviZavihek") && tm.contains("if (obnovljivi.isEmpty()) return false") && tm.contains("if (b != null) return restoreState(b)"),
         "Obnova: TabManager filtrira zavihke in brez obnovljenih odpre domaco stran")
 
+    p(S.zavrziCastNamero(true, false) && S.zavrziCastNamero(false, true) && !S.zavrziCastNamero(false, false), "Obnova: namera cast_url iz obnove ali zgodovine se zavrze, nova ne")
+    val ma = java.io.File("src/main/kotlin/si/safeer/tv/MainActivity.kt").readText()
+    val zacetekOnCreate = ma.substringAfter("override fun onCreate(savedInstanceState: Bundle?) {").substringBefore("BrskalnikPredpomnilnik.priklopi(this)")
+    p(zacetekOnCreate.contains("zavrziCastNamero(savedInstanceState != null") && zacetekOnCreate.contains("removeExtra(si.safeer.tv.cast.CastReceiverService.EXTRA_CAST_URL)"),
+        "Obnova: onCreate zavrze cast_url pred onResume (obravnavajCastNamero)")
+
     println("PopravkiTv2Test: $preverb preverb, $padlo padlo")
     if (padlo > 0) exitProcess(1)
 }
