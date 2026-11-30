@@ -651,12 +651,15 @@ class TabManager(
         outState.putString("activeTabId", activeTabId)
     }
 
-    fun restoreState(inState: Bundle) {
+    /** Vrne false, ce ni obnovljen noben zavihek (takrat MainActivity odpre domaco stran). */
+    fun restoreState(inState: Bundle): Boolean {
         val tabList = (if (Build.VERSION.SDK_INT >= 34) inState.getParcelableArrayList("tabs", Bundle::class.java)
-            else @Suppress("DEPRECATION") inState.getParcelableArrayList<Bundle>("tabs")) ?: return
-        if (tabList.isEmpty()) return
+            else @Suppress("DEPRECATION") inState.getParcelableArrayList<Bundle>("tabs")) ?: return false
+        // Gledalca deljenega zaslona ne obnovimo (seja je koncana, kljuc ne velja vec): ProfilStraniPravila.obnoviZavihek.
+        val obnovljivi = tabList.filter { ProfilStraniPravila.obnoviZavihek(it.getString("url"), it.getString("spalniNaslov")) }
+        if (obnovljivi.isEmpty()) return false
         tabs.clear()
-        for (b in tabList) {
+        for (b in obnovljivi) {
             val tab = TabModel(
                 id = b.getString("id") ?: java.util.UUID.randomUUID().toString(),
                 webView = null,
@@ -672,8 +675,9 @@ class TabManager(
             )
             tabs.add(tab)
         }
-        activeTabId = inState.getString("activeTabId") ?: tabs.firstOrNull()?.id
+        activeTabId = inState.getString("activeTabId")?.takeIf { id -> tabs.any { it.id == id } } ?: tabs.firstOrNull()?.id
         notifyUpdated()
+        return true
     }
 
     fun saveToFile(context: Context) {
@@ -708,10 +712,7 @@ class TabManager(
             parcel.setDataPosition(0)
             val b = parcel.readBundle(TabManager::class.java.classLoader)
             parcel.recycle()
-            if (b != null) {
-                restoreState(b)
-                return true
-            }
+            if (b != null) return restoreState(b)
         } catch (_: Exception) {}
         return false
     }

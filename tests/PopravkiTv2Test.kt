@@ -283,6 +283,14 @@ fun main() {
     p(dp.contains("pageLicHeaders = emptyMap()") && dp.substringAfter("fun naStrani(").substringBefore("fun izvorStrani").contains("pageLicUrl = \"\""),
         "DDD1: naStrani ob novem izvoru pocisti licenco in glave strani")
 
+    // --- 30. 11. 2026: po posodobitvi med sejo deljenja je TV obnovil gledalca z mrtvim kljucem in obtical na napaki ---
+    p(!S.obnoviZavihek("https://127.0.0.1:8990/cast/screen/3c86/view?k=440a", null) && !S.obnoviZavihek("https://x.test/", "https://127.0.0.1:8990/cast/screen/a/view?k=1"),
+        "Obnova: gledalca deljenega zaslona ne obnovimo (ne v naslovu ne v spalnem naslovu)")
+    p(S.obnoviZavihek("https://www.youtube.com/tv", null) && S.obnoviZavihek(null, null), "Obnova: navadni zavihki se obnovijo")
+    val tm = java.io.File("src/main/kotlin/si/safeer/tv/TabManager.kt").readText()
+    p(tm.contains("ProfilStraniPravila.obnoviZavihek") && tm.contains("if (obnovljivi.isEmpty()) return false") && tm.contains("if (b != null) return restoreState(b)"),
+        "Obnova: TabManager filtrira zavihke in brez obnovljenih odpre domaco stran")
+
     println("PopravkiTv2Test: $preverb preverb, $padlo padlo")
     if (padlo > 0) exitProcess(1)
 }

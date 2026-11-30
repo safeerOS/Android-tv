@@ -18,6 +18,14 @@ object ProfilStraniPravila {
         return n.poizvedba.split('&').any { it.startsWith("k=") && it.length > 2 }
     }
 
+    /**
+     * Ali zavihek obnovimo po smrti procesa ali posodobitvi. Gledalec deljenega zaslona (/cast/screen/...) ne: kljuc k
+     * velja samo za sejo, ki je ze koncana - 30. 11. 2026 je TV po posodobitvi med sejo obnovil tak zavihek, pokazal
+     * »Spletna stran ni na voljo« (ERR_CONNECTION_REFUSED) in lastnik z daljincem ni mogel nikamor.
+     */
+    fun obnoviZavihek(url: String?, spalniNaslov: String?): Boolean =
+        !(url ?: "").contains("/cast/screen/") && !(spalniNaslov ?: "").contains("/cast/screen/")
+
     fun lokalniGostitelj(g: String): Boolean {
         if (g.startsWith("[")) {
             val a = g.trim('[', ']')
