@@ -1618,6 +1618,22 @@ class HubUsmerjevalnik(
 
     fun sosedjeIdji(): List<String> = synchronized(kljucnica) { sosedje.keys.sorted() }
 
+    /** Id-ji sosedov, ki so trenutno povezani prek Global Linka / releja (lokalna zanka 127.0.0.1 / ::1). */
+    fun sosedjePrekReleja(): Set<String> = synchronized(kljucnica) {
+        sosedje.filterValues { jeZankaNaslov(it.naslov) }.keys.toSet()
+    }
+
+    /** Ali naslov kaze na lokalno zanko (127.x, ::1, localhost) - lokalni konec releja Global Link. */
+    internal fun jeZankaNaslov(naslov: String): Boolean {
+        val g = try {
+            java.net.URI(if (naslov.contains("://")) naslov else "wss://$naslov").host.orEmpty()
+        } catch (_: Throwable) { naslov }.trim('[', ']')
+        return g == "localhost" || g == "::1" || g == "0:0:0:0:0:0:0:1" || g.startsWith("127.")
+    }
+
+    /** Prednost poti (kot Linux core/link_pot.RANG_POTI): lokalno omrezje (2) > rele / zanka (0). */
+    internal fun rangPoti(naslov: String): Int = if (naslov.isBlank() || jeZankaNaslov(naslov)) 0 else 2
+
     /** Sosednja povezava za id Huba (za preizkuse in stanje). */
     internal fun javi(sosedId: String): Odjemalec? = synchronized(kljucnica) { sosedje[sosedId] }
 
@@ -1722,8 +1738,15 @@ class HubUsmerjevalnik(
         val stara: Odjemalec? = synchronized(kljucnica) {
             val obstojeca = sosedje[sosedId]
             if (obstojeca != null && obstojeca !== povezava) {
-                val zacetnikStare = zacetnikSoseda[obstojeca].orEmpty()
-                if (zacetnikStare == minOf(sosedId, lastniId) && zacel != zacetnikStare) return false
+                val novaRang = rangPoti(povezava.naslov)
+                val staraRang = rangPoti(obstojeca.naslov)
+                // Lokalno omrezje (LAN) ima vedno prednost pred Global Linkom / relejem:
+                // rele domace povezave nikoli ne zamenja; domaca povezava pa rele vedno zamenja.
+                if (novaRang < staraRang) return false
+                if (novaRang == staraRang) {
+                    val zacetnikStare = zacetnikSoseda[obstojeca].orEmpty()
+                    if (zacetnikStare == minOf(sosedId, lastniId) && zacel != zacetnikStare) return false
+                }
             }
             zacetnikSoseda[povezava] = zacel
             sosedje[sosedId] = povezava

@@ -140,23 +140,27 @@ object HubMesh {
 
     /** Iz oglasov izbere Hube, ki jih moramo zdaj poklicati. */
     fun kandidati(context: Context, u: HubUsmerjevalnik, hubi: List<HubDiscovery.NajdeniHub>, zdaj: Long = System.currentTimeMillis(),
-                  poZagonu: Set<String> = emptySet()): List<HubDiscovery.NajdeniHub> {
+                  poZagonu: Set<String> = emptySet(), mdnsIdji: Set<String> = emptySet()): List<HubDiscovery.NajdeniHub> {
         val jaz = u.lastniId
         val povezani = u.sosedjeIdji().toSet()
+        // Sosedje, ki trenutno tecejo prek releja (127.0.0.1): ce jih mDNS zdaj oglasa v domacem omrezju,
+        // jih poklicemo neposredno po LAN - lokalna povezava ima prednost in zapre pot prek releja (dodajSoseda).
+        val prekReleja = if (si.safeer.tv.link.GlobalLink.samoRele(context)) emptySet() else u.sosedjePrekReleja()
         val krog = KrogNaprave.krog(context)
         // Isti Hub je lahko v krogu pod dvema id-jema (npr. `n-x` in `n-x-control`, isti kljuc, isti naslov).
         // Ce smo z njim ze povezani ali ga ze klicemo pod drugim id-jem, ga ne klicemo znova: Hub bi drugo
         // povezavo z istim kljucem zamenjal s prvo in povezava bi nihala vsakih ~10 s (meritev OnePlus, 13. 10. 2026).
         val zasedeniKljuci = (povezani + klicem).mapNotNull { krog.clanZaId(it)?.kljuc }.toMutableSet()
         return hubi.filter { h ->
-            if (h.id.isBlank() || h.id == jaz || h.mesh != HubUsmerjevalnik.MESH || h.id in povezani || h.id in klicem) return@filter false
+            val domov = h.id in prekReleja && !jeZanka(h.naslov) && (mdnsIdji.isEmpty() || h.id in mdnsIdji)
+            if (h.id.isBlank() || h.id == jaz || h.mesh != HubUsmerjevalnik.MESH || (h.id in povezani && !domov) || h.id in klicem) return@filter false
             val clan = krog.clanZaId(h.id) ?: return@filter false
-            if (clan.kljuc.isNotBlank() && clan.kljuc in zasedeniKljuci) return@filter false
+            if (clan.kljuc.isNotBlank() && clan.kljuc in zasedeniKljuci && !domov) return@filter false
             if ((zavrnjen[h.id]?.first ?: 0L) > zdaj) return@filter false
-            if ((nedosegljivDo[h.id]?.first ?: 0L) > zdaj) return@filter false
+            if ((nedosegljivDo[h.id]?.first ?: 0L) > zdaj && !domov) return@filter false
             val prvic = prvicVideni.getOrPut(h.id) { zdaj }
-            // Manjsi id klice prvi; pocakamo nanj - razen v prvem krogu po nasem zagonu.
-            if (IzvolitevHuba.pocakamNaSoseda(h.id, jaz, zdaj - prvic, VECJI_CAKA_MS, poZagonu)) return@filter false
+            // Manjsi id klice prvi; pocakamo nanj - razen v prvem krogu po nasem zagonu in ob nadgradnji iz releja na LAN.
+            if (!domov && IzvolitevHuba.pocakamNaSoseda(h.id, jaz, zdaj - prvic, VECJI_CAKA_MS, poZagonu)) return@filter false
             if (clan.kljuc.isNotBlank()) zasedeniKljuci.add(clan.kljuc)   // isti Hub pod drugim id-jem v tem krogu: enkrat
             true
         }
@@ -197,7 +201,7 @@ object HubMesh {
             val prej = nedosegljivDo[h.id]?.second ?: 0L
             val premor = (if (prej == 0L) PREMOR_MS else prej * 2).coerceAtMost(NAJDALJSI_PREMOR_MS)
             nedosegljivDo[h.id] = (System.currentTimeMillis() + premor) to premor
-            if (n >= RELE_PO_NEUSPEHIH && naslovReleja(app, h0) != null) poklici(app, u, h0, prekReleja = true)
+            if (h.id !in u.sosedjePrekReleja() && n >= RELE_PO_NEUSPEHIH && naslovReleja(app, h0) != null) poklici(app, u, h0, prekReleja = true)
         }
         // Zaupanje: kljuc v potrdilu = kljuc tega clana v krogu (oglas mDNS ne velja nic).
         val (graditelj, zaupnik) = HubTls.okhttp(OkHttpClient.Builder()

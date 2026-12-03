@@ -523,9 +523,10 @@ def main() -> int:
     ah = (SRC / "os/AplikacijeHostaActivity.kt").read_text(encoding="utf-8")
     preveri("Aplikacije: ikone naprav v ozadju (ne na glavni niti)",
             "objavi(r.id, pretvori(" not in ah and "val seznam = pretvori(id, sur)" not in ah and "pretvorbe.execute {" in ah)
-    # Lastnik 28. 10. 2026: v Povezanih napravah ob dostopu naprave vrstica »Glej zaslon in upravljaj«.
-    preveri("Povezane naprave: ob dostopu vrstica Glej zaslon in upravljaj (brez dostopa odpre dostop)",
-            "R.string.pk_link_zaslon_najprej_dostop" in naprave_act and "!vKrogu -> dostopNaprave(n)" in naprave_act
+    # Lastnik 3. 12. 2026: brez podvojene samostojne vrstice »Glej zaslon in upravljaj« pod imenom naprave
+    # (moznost ostaja v meniju naprave izbiraNaprave).
+    preveri("Povezane naprave: brez podvojene samostojne vrstice #zaslon (ostaja v meniju naprave)",
+            'n.id + "#zaslon"' not in naprave_act and "R.string.pk_link_zaslon" in naprave_act
             and "PovezaniZasloni.zaprosi(this, link, n)" in naprave_act)
     # Preverba TV 28. 10. 2026: brez stranske vrstice Nazaj zapre zaslon v enem pritisku, fokus ne gre v nevidni meni.
     sv = (SRC / "os/StranskaVrstica.kt").read_text(encoding="utf-8")

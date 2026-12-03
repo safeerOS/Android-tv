@@ -442,7 +442,7 @@ object HubKrmilnik {
             val u = usmerjevalnik
             if (HubMesh.vklopljen(app) && u != null) {
                 // Link Mesh: nihce se ne umika - vsak Hub se poveze s sosedi (clani kroga z mesh1).
-                val kandidati = HubMesh.kandidati(app, u, HubMesh.zDopolnitvijo(app, hubi))
+                val kandidati = HubMesh.kandidati(app, u, HubMesh.zDopolnitvijo(app, hubi), mdnsIdji = hubi.map { it.id }.toSet())
                 for (h in kandidati) HubMesh.poklici(app, u, h)
                 val sosedje = u.sosedjeIdji().toSet()
                 meshIskanjeMs = MeshIskanjePravila.naslednje(meshIskanjeMs, MeshIskanjePravila.sprememba(meshSosedjePrej, sosedje, kandidati.size))
