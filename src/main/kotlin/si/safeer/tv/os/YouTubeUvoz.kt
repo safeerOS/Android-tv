@@ -260,12 +260,14 @@ object YouTubeUvoz {
         val glasba = ArrayList<Jamendo.Skladba>()
         val ostalo = ArrayList<Jamendo.Skladba>()
         val kratki = ArrayList<Jamendo.Skladba>()
+        val celiNaslovi = HashMap<String, String>()
         for (id in kanali) {
             var ime = ""
             val z = videiKanala(zahtevaInnerTube(id, cookies, TAB_VIDEI, RAZLICICA_KANALA)?.also { ime = imeKanala(it) }, false, VIDEOV_V_KANALU)
             val k = videiKanala(zahtevaInnerTube(id, cookies, TAB_SHORTS, RAZLICICA_KANALA), true, KRATKIH_V_KANALU)
             val vsi = if (z.isNotEmpty()) z + k else rssVidei(id)
             for (v in vsi) {
+                celiNaslovi[v.id] = v.naslov
                 val vrsta = YoutubeKanalVrsta.vrsta(v.naslov, v.kanal.ifBlank { ime }, v.trajanjeS, v.shorts)
                 val sk = UvozSeznama.youtubeSkladba(v.id, v.naslov, v.kanal.ifBlank { ime }, video = vrsta != YoutubeKanalVrsta.Vrsta.GLASBA)
                 when (vrsta) {
@@ -276,13 +278,43 @@ object YouTubeUvoz {
             }
         }
         var skupaj = 0
-        for ((imeSeznama, skladbe) in listOf(
+        for ((imeSeznama, vse) in listOf(
             R.string.yt_uvoz_narocnine_glasba to glasba, R.string.yt_uvoz_narocnine_ostalo to ostalo, R.string.yt_uvoz_narocnine_kratki to kratki)) {
+            // Kar ni glasba, se ne shrani nikamor; »ostalo« je zdaj glasba, ki ni posamezna skladba (npr. mixi).
+            val skladbe = samoGlasba(ctx, vse, narocnine = true, celiNaslovi)
             if (skladbe.isEmpty()) continue
             MedijskiViri.shraniSeznam(ctx, (predpona + ctx.getString(imeSeznama)).take(60), skladbe, "YouTube")
             skupaj += skladbe.size
         }
         return skupaj
+    }
+
+    private const val NASTAVITVE_KATEGORIJ = "safeer_yt_kategorije"
+    private const val SEZNAM_YT_MUSIC = "LM"
+    private var predpomnilnikKategorij: YoutubeKategorija.Predpomnilnik? = null
+
+    /** Kategorije videov; trajni del je v svoji datoteki nastavitev (odjava jo pusti: kategorija videa ni podatek racuna). Samo z niti [delavec]. */
+    private fun kategorije(ctx: Context, ids: Collection<String>): Map<String, String> {
+        val p = predpomnilnikKategorij ?: run {
+            val prefs = ctx.applicationContext.getSharedPreferences(NASTAVITVE_KATEGORIJ, Context.MODE_PRIVATE)
+            YoutubeKategorija.Predpomnilnik(
+                nalozi = { prefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() },
+                shrani = { vse -> prefs.edit().clear().also { e -> vse.forEach { (k, v) -> e.putString(k, v) } }.apply() },
+            ).also { predpomnilnikKategorij = it }
+        }
+        return p.kategorije(ids)
+    }
+
+    private fun idVidea(s: Jamendo.Skladba): String = s.povezava.substringAfter("watch?v=", "")
+
+    /**
+     * Lastnik 7. 12. 2026: v Glasbo gre samo glasba. Odloca kategorija YouTuba in naslov ([YoutubeKategorija.jeGlasba]);
+     * posnetek brez znane kategorije ostane. [celiNaslovi]: id videa -> naslov, kot ga da YouTube (skladba hrani samo del
+     * za » - «); kjer ga ni (javna rezerva uvoza), odloca shranjeni naslov.
+     */
+    private fun samoGlasba(ctx: Context, skladbe: List<Jamendo.Skladba>, narocnine: Boolean, celiNaslovi: Map<String, String>): List<Jamendo.Skladba> {
+        val kat = kategorije(ctx, skladbe.map { idVidea(it) }.filter { YouTubeNarocnine.jeIdVidea(it) })
+        return skladbe.filter { s -> idVidea(s).let { id -> YoutubeKategorija.jeGlasba(celiNaslovi[id] ?: s.naslov, kat[id], narocnine) } }
     }
 
     private const val TAB_VIDEI = "EgZ2aWRlb3PyBgQKAjoA"
@@ -368,23 +400,29 @@ object YouTubeUvoz {
 
     private fun uvoziPosamezno(ctx: Context, playlistId: String, naslov: String, cookies: String): Int {
         // zasebni seznami in vsecki so dostopni samo s piskotki, zato najprej InnerTube s prijavo
-        val zasebne = try { skladbePrijavljeno(playlistId, cookies) } catch (_: Throwable) { emptyList() }
+        // YouTube Music - vseckano (LM): vse je uporabnik vseckal kot glasbo, zato brez filtra. Seznam, ki po filtru
+        // ostane prazen, se ne shrani.
+        val celiNaslovi = HashMap<String, String>()
+        fun glasba(s: List<Jamendo.Skladba>) = if (playlistId == SEZNAM_YT_MUSIC) s else samoGlasba(ctx, s, narocnine = false, celiNaslovi)
+        val zasebne = try { skladbePrijavljeno(playlistId, cookies, celiNaslovi) } catch (_: Throwable) { emptyList() }
         if (zasebne.isNotEmpty()) {
-            MedijskiViri.shraniSeznam(ctx, naslov.ifBlank { "YouTube" }.take(60), zasebne, "YouTube")
-            return zasebne.size
+            val g = glasba(zasebne)
+            if (g.isNotEmpty()) MedijskiViri.shraniSeznam(ctx, naslov.ifBlank { "YouTube" }.take(60), g, "YouTube")
+            return g.size
         }
         // javni seznam: obstojec anonimen uvoz kot rezerva
         val u = try { UvozSeznama.uvozi("https://www.youtube.com/playlist?list=$playlistId") } catch (_: Throwable) { null }
         if (u != null && u.skladbe.isNotEmpty()) {
+            val g = glasba(u.skladbe)
             val ime = if (naslov.isNotBlank()) naslov else u.ime
-            MedijskiViri.shraniSeznam(ctx, ime.take(60), u.skladbe, "YouTube")
-            return u.skladbe.size
+            if (g.isNotEmpty()) MedijskiViri.shraniSeznam(ctx, ime.take(60), g, "YouTube")
+            return g.size
         }
         return 0
     }
 
-    /** Prva stran skladb seznama (VL<id>) s prijavo; nadaljevanja (nad ~100) niso podprta. */
-    private fun skladbePrijavljeno(playlistId: String, cookies: String): List<Jamendo.Skladba> {
+    /** Prva stran skladb seznama (VL<id>) s prijavo; nadaljevanja (nad ~100) niso podprta. V [celiNaslovi] zapise id -> cel naslov. */
+    private fun skladbePrijavljeno(playlistId: String, cookies: String, celiNaslovi: MutableMap<String, String>): List<Jamendo.Skladba> {
         val json = zahtevaInnerTube("VL$playlistId", cookies) ?: return emptyList()
         val izhod = ArrayList<Jamendo.Skladba>()
         val videni = HashSet<String>()
@@ -403,6 +441,7 @@ object YouTubeUvoz {
                         val kanal = r.optJSONObject("shortBylineText")?.optJSONArray("runs")
                             ?.optJSONObject(0)?.optString("text").orEmpty()
                         if (id.isNotBlank() && videni.add(id)) {
+                            celiNaslovi[id] = naslov
                             izhod.add(UvozSeznama.youtubeSkladba(id, naslov, kanal, video = true))
                         }
                         return

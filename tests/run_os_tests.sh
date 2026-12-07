@@ -152,6 +152,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/YouTubeNarocnineTest.kt" \
     "$SRC/si/safeer/tv/os/YoutubeKanalVrsta.kt" \
     "$TEST_DIR/YoutubeKanalVrstaTest.kt" \
+    "$SRC/si/safeer/tv/os/YoutubeKategorija.kt" \
+    "$TEST_DIR/YoutubeKategorijaTest.kt" \
     "$SRC/si/safeer/tv/os/UradniPosnetek.kt" \
     "$TEST_DIR/UradniPosnetekTest.kt" \
     "$SRC/si/safeer/tv/os/TmdbPravila.kt" \
@@ -408,6 +410,8 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SkriteAplikacijePravilaTestK
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.KrogProsnjaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" YouTubeNarocnineTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" YoutubeKanalVrstaTestKt
+# Lastnik 7. 12. 2026: v Glasbo gre samo glasba (kategorija YouTuba + naslov, predpomnilnik kategorij).
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" YoutubeKategorijaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" UradniPosnetekTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" TmdbPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" YouTubeRacuniPravilaTestKt
