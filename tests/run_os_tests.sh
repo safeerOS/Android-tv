@@ -59,6 +59,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$SRC/si/safeer/tv/os/BesedilaPravila.kt" \
     "$SRC/si/safeer/tv/os/ZaslonPovecava.kt" \
     "$SRC/si/safeer/tv/os/ZaslonRob.kt" \
+    "$SRC/si/safeer/tv/os/ZaslonKazalecOkno.kt" \
     "$SRC/si/safeer/tv/os/ZaslonSinhro.kt" \
     "$SRC/si/safeer/tv/os/ZaslonZvok.kt" \
     "$SRC/si/safeer/tv/os/ZaslonKljucniOkvir.kt" \
@@ -121,6 +122,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/BesedilaPravilaTest.kt" \
     "$TEST_DIR/ZaslonPovecavaTest.kt" \
     "$TEST_DIR/ZaslonRobTest.kt" \
+    "$TEST_DIR/ZaslonKazalecOknoTest.kt" \
     "$TEST_DIR/ZaslonSinhroTest.kt" \
     "$TEST_DIR/ZaslonSinhroVgradnjaTest.kt" \
     "$TEST_DIR/ZaslonZvokTest.kt" \
@@ -384,6 +386,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.DiskPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.BesedilaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonPovecavaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonRobTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonKazalecOknoTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonSinhroTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonSinhroVgradnjaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonZvokTestKt

@@ -187,6 +187,13 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
             })
         }
+        // Sistem pove, kdaj je tipkovnica vidna (Android 11+): takrat okna kazalca ni, po zaprtju se vrne.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.decorView.setOnApplyWindowInsetsListener { v, insets ->
+                poTipkovnici(ZaslonKazalecOkno.porocilo(tipkovnicaStanje, insets.isVisible(android.view.WindowInsets.Type.ime())))
+                v.onApplyWindowInsets(insets)
+            }
+        }
         predvajalnikPas = ZaslonPredvajalnik(this, findViewById(R.id.koren)) { d -> poslji(d) }
         // Tablica: prst je miska (dotik klikne tam, kamor pokaze), meni seje pa je gumb v kotu,
         // ker tablica nima tipke Meni in ne dolgega Nazaj.
@@ -290,11 +297,15 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     override fun onResume() {
         super.onResume()
         koda.zacni()
+        vOspredju = true
+        // Med odsotnostjo se je tipkovnica lahko zaprla brez porocila: stanje se vzame iz sistema.
+        tipkovnicaStanje = ZaslonKazalecOkno.porocilo(tipkovnicaStanje, sistemskaTipkovnicaVidna())
         pokaziKazalecOkno()
     }
 
     override fun onPause() {
         koda.ustavi()
+        vOspredju = false
         skrijKazalecOkno()
         super.onPause()
     }
@@ -304,7 +315,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
 
     /** Prosojno okno cez cel zaslon samo za miskin kazalec: brez fokusa in dotika, tipke gredo aktivnosti. */
     private fun pokaziKazalecOkno() {
-        if (kazalecOkno?.isShowing == true || isFinishing || !::kazalecSloj.isInitialized) return
+        if (kazalecOkno?.isShowing == true || isFinishing || !vOspredju || !::kazalecSloj.isInitialized) return
+        // Nad odprto sistemsko tipkovnico okna ne sme biti: Android 12+ zavrze dotike na njene tipke (ZaslonKazalecOkno).
+        if (!ZaslonKazalecOkno.smeBiti(tipkovnicaStanje, android.os.Build.VERSION.SDK_INT)) return
         try {
             (kazalecSloj.parent as? android.view.ViewGroup)?.removeView(kazalecSloj)
             val d = android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar)
@@ -329,6 +342,23 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         try { kazalecOkno?.dismiss() } catch (_: Throwable) { }
         kazalecOkno = null
     }
+
+    private var tipkovnicaStanje = ZaslonKazalecOkno.Stanje()
+    private var vOspredju = false
+    // En sam rok: nova zahteva prejsnjega preklice, sicer bi star rok vrnil okno sredi odpiranja.
+    private val rokTipkovnice = Runnable {
+        poTipkovnici(ZaslonKazalecOkno.rokPotekel(tipkovnicaStanje, sistemskaTipkovnicaVidna()))
+    }
+
+    /** Novo stanje sistemske tipkovnice: okno kazalca se umakne ali vrne (odloca ZaslonKazalecOkno.smeBiti). */
+    private fun poTipkovnici(novo: ZaslonKazalecOkno.Stanje) {
+        if (novo == tipkovnicaStanje) return
+        tipkovnicaStanje = novo
+        if (ZaslonKazalecOkno.smeBiti(novo, android.os.Build.VERSION.SDK_INT)) pokaziKazalecOkno() else skrijKazalecOkno()
+    }
+
+    private fun sistemskaTipkovnicaVidna(): Boolean = android.os.Build.VERSION.SDK_INT >= 30 &&
+        window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
 
     override fun onStop() {
         // Uporabnik je odsel (Domov, klic, ugasnjen zaslon): kar je drzal, mora gor - sicer bi
@@ -1488,6 +1518,10 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // Polje je pravkar dodano in se se ni postavilo: takojsnji showSoftInput Android tiho zavrne
         // (WP28, 9. 10. 2026: mServedView=null, tipkovnice ni). Zato po postavitvi; napaka ne sme
         // nikoli koncati seje zaslona.
+        // Okno kazalca stran, se preden se tipkovnica pokaze; ce je sistem ne pokaze, se po roku vrne.
+        poTipkovnici(ZaslonKazalecOkno.zahtevana(tipkovnicaStanje))
+        polje.removeCallbacks(rokTipkovnice)
+        polje.postDelayed(rokTipkovnice, ZaslonKazalecOkno.ROK_PRIKAZA_MS)
         polje.post {
             try {
                 polje.isFocusableInTouchMode = true

@@ -1,0 +1,35 @@
+package si.safeer.tv.os
+
+/**
+ * Cista pravila: kdaj sme obstajati prosojno okno miskinega kazalca (ZaslonActivity.pokaziKazalecOkno).
+ * Brez Androida, da se da preizkusiti na JVM.
+ *
+ * Okno je cez cel zaslon in lezi tudi nad sistemsko tipkovnico. Android 12+ dotike, ki gredo skozi tuje okno do
+ * druge aplikacije (tipkovnica), zavrze (»Dropping untrusted touch event«, dokaz na napravi 7. 12. 2026): tipke
+ * tipkovnice se vidijo, a ne delujejo. Zato okna ni, dokler je sistemska tipkovnica odprta.
+ */
+object ZaslonKazalecOkno {
+    /** Prvi Android, ki zavraca dotike skozi tuje okno (Android 12). */
+    const val PRVI_SDK_Z_ZAVRACANJEM = 31
+
+    /** Kako dolgo po zahtevi cakamo, da sistem tipkovnico res pokaze; potem velja, kar sistem pove. */
+    const val ROK_PRIKAZA_MS = 1500L
+
+    /** [odprta]: tipkovnica je zahtevana ali vidna; [cakaPrikaz]: zahtevali smo jo, sistem je se ni potrdil. */
+    data class Stanje(val odprta: Boolean = false, val cakaPrikaz: Boolean = false)
+
+    fun smeBiti(stanje: Stanje, sdk: Int): Boolean = sdk < PRVI_SDK_Z_ZAVRACANJEM || !stanje.odprta
+
+    /** Zahtevali smo tipkovnico: okno gre stran takoj, da ze prvi dotik na tipko ni zavrzen. */
+    fun zahtevana(@Suppress("UNUSED_PARAMETER") stanje: Stanje): Stanje = Stanje(odprta = true, cakaPrikaz = true)
+
+    /** Sistem poroca, ali je tipkovnica vidna. »Ni vidna« med odpiranjem ne steje (tipkovnica se sele prikazuje). */
+    fun porocilo(stanje: Stanje, vidna: Boolean): Stanje = when {
+        vidna -> Stanje(odprta = true, cakaPrikaz = false)
+        stanje.cakaPrikaz -> stanje
+        else -> Stanje()
+    }
+
+    /** Rok po zahtevi je potekel: velja trenutno stanje sistema (zavrnjena zahteva ne sme skriti kazalca za vedno). */
+    fun rokPotekel(@Suppress("UNUSED_PARAMETER") stanje: Stanje, vidna: Boolean): Stanje = Stanje(odprta = vidna)
+}
