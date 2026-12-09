@@ -191,7 +191,7 @@ object NamestiApk {
 
     /** APK ima nizjo kodo razlicice od nameščene (isti paket). */
     @Suppress("DEPRECATION")
-    private fun jeZnizanje(a: Context, f: File, paket: String): Boolean = try {
+    internal fun jeZnizanje(a: Context, f: File, paket: String): Boolean = try {
         val pm = a.packageManager
         fun koda(p: android.content.pm.PackageInfo) = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
         val nov = pm.getPackageArchiveInfo(f.absolutePath, 0)?.let { koda(it) }

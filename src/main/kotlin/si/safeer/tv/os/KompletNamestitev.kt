@@ -105,6 +105,8 @@ object KompletNamestitev {
                     if (podpis != NamestitevPravila.Podpis.NAS) {
                         throw IllegalStateException("napacen podpis ($podpis) za $paket")
                     }
+                    // P-M2: komplet ne sme znizati ze namescene razlicice (manifest je z istega streznika kot APK).
+                    if (NamestiApk.jeZnizanje(a, cilj, paket)) throw IllegalStateException("nizja razlicica za $paket")
                     prenesene.add(paket to cilj)
                 }
                 

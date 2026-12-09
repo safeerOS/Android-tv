@@ -44,5 +44,10 @@ preveri("N-H1: potekel zeton ne velja (jeVeljavenZeton in napravaZeZetona)", hub
 preveri("N-H1: odgovoriSplet oznaci zahtevo", "izSpleta.set(true)" in hub)
 preveri("N-H1: join po spletu vrne brez kroga", "val splet = izSpleta.get()" in http and "if (!splet) {" in http)
 
+pravila = (SRC / "os/NamestitevPravila.kt").read_text(encoding="utf-8")
+komplet = (SRC / "os/KompletNamestitev.kt").read_text(encoding="utf-8")
+preveri("P-M1: posodobitev z neznanim podpisom se zavrne", "if (podpis != Podpis.NAS) null else VIR_DRUGO" in pravila)
+preveri("P-M2: komplet zavrne nizjo razlicico", "NamestiApk.jeZnizanje(a, cilj, paket)" in komplet)
+
 print("PREGLED TV 0912: OK" if not napak else f"PREGLED TV 0912: {napak} napak")
 sys.exit(1 if napak else 0)

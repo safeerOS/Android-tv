@@ -68,11 +68,11 @@ object NamestitevPravila {
 
     /**
      * Vir paketa za SessionParams.setPackageSource; null = ne namestimo. Posodobitev s tujim podpisom zavrnemo (Android
-     * bi jo prav tako, a uporabnik naj izve zakaj); neznan podpis pri posodobitvi gre naprej - pristnost dokazuje vsota
-     * SHA-256, isti podpis pa Android pri posodobitvi istega paketa preveri sam.
+     * bi jo prav tako, a uporabnik naj izve zakaj); neznan podpis pri posodobitvi se tudi zavrne (P-M1, pregled 9. 12. 2026): vsota SHA-256 pride z istega
+     * strezniku kot APK, zato sama pristnosti ne dokazuje.
      */
     fun virPaketa(izvor: Izvor, podpis: Podpis, paket: String): Int? = when {
-        izvor == Izvor.POSODOBITEV -> if (podpis == Podpis.TUJ) null else VIR_DRUGO
+        izvor == Izvor.POSODOBITEV -> if (podpis != Podpis.NAS) null else VIR_DRUGO // P-M1: tudi NEZNAN se zavrne
         // Grok 8, S8: nas podpis velja samo za Safeerjeve pakete - stara ali tuja gradnja z nasim kljucem pod drugim
         // imenom paketa ostane pod zascito Androida (omejene nastavitve).
         podpis == Podpis.NAS && paket in SAFEER_PAKETI -> VIR_DRUGO

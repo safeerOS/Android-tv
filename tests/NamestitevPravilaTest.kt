@@ -27,7 +27,7 @@ fun main() {
 
     // Vir paketa: Safeerjeve aplikacije OTHER (brez omejenih nastavitev), tuje posteno datoteka/prenos. Nikoli STORE.
     check(NamestitevPravila.virPaketa(Izvor.POSODOBITEV, Podpis.NAS, "si.safeer.phone") == NamestitevPravila.VIR_DRUGO)
-    check(NamestitevPravila.virPaketa(Izvor.POSODOBITEV, Podpis.NEZNAN, "si.safeer.phone") == NamestitevPravila.VIR_DRUGO)
+    check(NamestitevPravila.virPaketa(Izvor.POSODOBITEV, Podpis.NEZNAN, "si.safeer.phone") == null)    // P-M1: neznan podpis posodobitve: ne namestimo
     check(NamestitevPravila.virPaketa(Izvor.POSODOBITEV, Podpis.TUJ, "si.safeer.phone") == null)       // tuj podpis posodobitve: ne namestimo
     check(NamestitevPravila.virPaketa(Izvor.DATOTEKA, Podpis.NAS, "si.safeer.phone") == NamestitevPravila.VIR_DRUGO)
     check(NamestitevPravila.virPaketa(Izvor.SPLET, Podpis.NAS, "si.safeer.phone") == NamestitevPravila.VIR_DRUGO)
