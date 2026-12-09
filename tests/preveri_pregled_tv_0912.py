@@ -28,5 +28,12 @@ telo = dat[j:dat.find("\n    }\n", j)]
 # A-H2: tokova brez deljenja po odvzemu dostopa ne odpirata novih tokov.
 preveri("A-H2: zetonVelja preveri dostop tudi brez zahtevaDeljenje", "if (ctx != null && !zahtevaDeljenje)" in telo and "Zmoznost.PREDVAJALNIK" in telo)
 
+nam = (SRC / "os/NamestiApk.kt").read_text(encoding="utf-8")
+preveri("P-H1: pogovor namestitve pokaze podpisnika APK", "NamestitevSeja.podpisnikiApk(a, f)" in nam and "R.string.apk_podpisnik" in nam)
+preveri("P-M3: pogovor opozori pri nizji razlicici", "jeZnizanje(a, f, paket)" in nam and "R.string.apk_znizanje" in nam)
+for d in ("values", "values-en", "values-sl", "values-de", "values-es", "values-fr", "values-it"):
+    sd = (KOREN / "res" / d / "os_strings.xml").read_text(encoding="utf-8")
+    preveri(f"P-H1: besedila apk_podpisnik/apk_znizanje v {d}", 'name="apk_podpisnik"' in sd and 'name="apk_znizanje"' in sd)
+
 print("PREGLED TV 0912: OK" if not napak else f"PREGLED TV 0912: {napak} napak")
 sys.exit(1 if napak else 0)

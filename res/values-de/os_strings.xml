@@ -724,6 +724,8 @@
     <string name="trg_ni_uradnega">%1$s ist auf diesem Gerät nicht vorhanden, und Google veröffentlicht dafür keine offizielle Installationsdatei. Der Google-Play-Katalog ist auch über Aurora Store erreichbar.</string>
     <string name="apk_vir_naprava">dieses Gerät</string>
     <string name="apk_podrobno">Paket: %1$s · Quelle: %2$s · %3$s MB</string>
+    <string name="apk_podpisnik">Signierer (SHA-256): %1$s</string>
+    <string name="apk_znizanje">Warnung: Dies ist eine ÄLTERE Version als die installierte.</string>
     <string name="apk_posodobitve">Safeer aktualisiert diese App nicht selbst.</string>
     <string name="apk_namescena">„%1$s“ ist installiert.</string>
     <string name="apk_ni_namescena">„%1$s“ wurde nicht installiert.</string>

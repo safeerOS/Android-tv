@@ -179,12 +179,24 @@ object NamestiApk {
             else a.getString(R.string.apk_vprasanje, ime, razlicica.ifBlank { "?" })
         // Uporabnik vidi, kaj se namesti (ime, paket, razlicica), od kod in koliko - in da Safeer ne posodablja sam.
         val mb = String.format(java.util.Locale.getDefault(), "%.1f", f.length() / 1048576.0)
-        val podrobno = a.getString(R.string.apk_podrobno, paket, vir, mb)
+        var podrobno = a.getString(R.string.apk_podrobno, paket, vir, mb)
+        // Neodvisni pregled 9. 12. 2026 (P-H1, P-M3): podpisnik APK je viden pred namestitvijo, nizja razlicica je oznacena.
+        NamestitevSeja.podpisnikiApk(a, f).firstOrNull()?.let { podrobno += "\n" + a.getString(R.string.apk_podpisnik, it.take(32)) }
+        if (jeZnizanje(a, f, paket)) podrobno += "\n" + a.getString(R.string.apk_znizanje)
         pokazi(graditelj(a).setTitle(R.string.apk_naslov)
             .setMessage(sporocilo + "\n\n" + podrobno + "\n\n" + a.getString(R.string.apk_opozorilo) + " " + a.getString(R.string.apk_posodobitve))
             .setPositiveButton(R.string.apk_namesti) { _, _ -> namesti(a, f, vsota, paket, ime, izvor) }
             .setNegativeButton(android.R.string.cancel) { _, _ -> f.delete() })
     }
+
+    /** APK ima nizjo kodo razlicice od nameščene (isti paket). */
+    @Suppress("DEPRECATION")
+    private fun jeZnizanje(a: Context, f: File, paket: String): Boolean = try {
+        val pm = a.packageManager
+        fun koda(p: android.content.pm.PackageInfo) = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
+        val nov = pm.getPackageArchiveInfo(f.absolutePath, 0)?.let { koda(it) }
+        nov != null && nov < koda(pm.getPackageInfo(paket, 0))
+    } catch (_: Throwable) { false }
 
     private fun namesti(a: Activity, f: File, vsota: String, paket: String, ime: String, izvor: Izvor) {
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
