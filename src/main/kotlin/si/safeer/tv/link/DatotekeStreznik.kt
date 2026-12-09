@@ -79,6 +79,12 @@ object DatotekeStreznik {
         while (izrecno.size > 512) izrecno.entries.minByOrNull { it.value }?.let { izrecno.remove(it.key) }
     }
 
+    /** A-M2: odvzem »datotek« napravi takoj ukine tudi datoteke, ki ji jih je uporabnik izrecno poslal. */
+    fun pozabiIzrecno(ctx: Context, idNaprave: String) {
+        val predpona = si.safeer.tv.cast.DostopPravila.kljucShrambe(idNaprave, si.safeer.tv.cast.Dostop.jedro(ctx, idNaprave)) + "|"
+        izrecno.keys.removeIf { it.startsWith(predpona) }
+    }
+
     private fun izrecnoDovoljena(ctx: Context, idNaprave: String, oznaka: String?): Boolean {
         if (oznaka.isNullOrBlank()) return false
         val rok = izrecno[kljucIzrecnega(ctx, idNaprave, oznaka)] ?: return false

@@ -185,7 +185,12 @@ object Dostop {
      * samo pomaga pri povezavi). Zapis in pravila so v [DostopShramba]; tu ostane samo, kar je vezano na zaslon TV.
      */
     fun nastavi(ctx: Context, id: String, dano: Set<Zmoznost>) {
+        val imelDatoteke = try { sme(ctx, id, Zmoznost.DATOTEKE) } catch (_: Throwable) { false }
         val (j, novo) = DostopShramba.nastavi(ctx, id, dano) ?: return
+        // A-M2 (pregled 9. 12. 2026): odvzem datotek ukine tudi izrecno poslane datoteke (sicer do 7 dni).
+        if (imelDatoteke && Zmoznost.DATOTEKE !in novo) {
+            try { si.safeer.tv.link.DatotekeStreznik.pozabiIzrecno(ctx, id) } catch (_: Throwable) { }
+        }
         // Pregled dex-a U7: brez zaslona (umik iz ozjega kroga) zaupanje za deljenje zaslona ne ostane.
         if (Zmoznost.ZASLON !in novo) {
             try { si.safeer.tv.link.ZaupanjeZaslona.pocisti(ctx) } catch (_: Throwable) { }

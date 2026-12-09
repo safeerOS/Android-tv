@@ -49,5 +49,9 @@ komplet = (SRC / "os/KompletNamestitev.kt").read_text(encoding="utf-8")
 preveri("P-M1: posodobitev z neznanim podpisom se zavrne", "if (podpis != Podpis.NAS) null else VIR_DRUGO" in pravila)
 preveri("P-M2: komplet zavrne nizjo razlicico", "NamestiApk.jeZnizanje(a, cilj, paket)" in komplet)
 
+preveri("A-M2: odvzem datotek pozabi izrecno poslane", "pozabiIzrecno(ctx, id)" in dostop and "fun pozabiIzrecno(" in dat)
+
+preveri("A-M1: objaviKrog zapre povezave umaknjenih", "zapriUmaknjene()" in hub and "umaknjena iz kroga" in hub)
+
 print("PREGLED TV 0912: OK" if not napak else f"PREGLED TV 0912: {napak} napak")
 sys.exit(1 if napak else 0)

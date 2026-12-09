@@ -419,6 +419,21 @@ class HubUsmerjevalnik(
         val sporocilo = sporociloKroga()
         for (povezava in register.povezanePovezave()) if (povezava !is Namestnik) posljiVarno(povezava, sporocilo)
         posljiKrogSosedom(null)
+        zapriUmaknjene()
+    }
+
+    /**
+     * A-M1 (pregled 9. 12. 2026): naprava, ki je bila umaknjena iz kroga, ne sme obdrzati ze odprte povezave
+     * (sicer bi jo imela do odklopa). Dobi zadnje sporocilo kroga (zgoraj), nato povezavo zapremo;
+     * ob ponovni prijavi jo zavrne obstojeca preverba kroga.
+     */
+    private fun zapriUmaknjene() {
+        for (naprava in register.vse()) {
+            if (!krog.jeUmaknjen(naprava.id)) continue
+            val povezava = register.povezavaOd(naprava.id) ?: continue
+            if (povezava is Namestnik) continue
+            try { povezava.zapri(1008, "umaknjena iz kroga") } catch (_: Exception) { }
+        }
     }
 
     /** "ip:vrata" tega huba za QR kodo, ki jo pokaze druga naprava v Linku; prazno, ce naslova ne vemo. */
