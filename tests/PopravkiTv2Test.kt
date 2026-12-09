@@ -138,6 +138,7 @@ fun main() {
     p(svoj["Cookie"] == "seja=TAJNO; pref=1", "P1: manifest na gostitelju strani dobi njene piskotke (kot v brskalniku)")
     val http = D.sestaviGlave("http://bank.test/a.mpd", emptyMap(), izvor, "UA", jar)
     p(http["Cookie"] == null && http["Referer"] == null && !D.smeOmrezje("http://bank.test/a.mpd", izvor), "P1: http s strani https: brez piskotkov, brez Referer, brez prenosa")
+    p(!D.smeOmrezje("https://192.168.1.1/x.mpd", "https://stran.test") && !D.smeOmrezje("https://127.0.0.1:8990/x.mpd", "https://stran.test") && D.smeOmrezje("https://cdn.test/x.mpd", "https://stran.test"), "V-M1: https manifest na zasebni naslov z tuje strani se ne prenese")
     p(D.smeOmrezje("http://stara.test/a.mpd", "http://stara.test") && !D.smeOmrezje("http://drug.test/a.mpd", "http://stara.test"), "P1: http samo na strani http istega gostitelja")
     p(D.gostitelj("https://bank.test@napadalec.test/a.mpd") == "napadalec.test" && D.gostitelj("https://napadalec.test\\@bank.test/a.mpd") == null
         && D.gostitelj("HTTPS://Bank.Test./x") == "bank.test" && D.gostitelj("https://[::1]:8443/x") == "[::1]" && D.gostitelj("https://a b/x") == null

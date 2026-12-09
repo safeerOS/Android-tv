@@ -53,5 +53,12 @@ preveri("A-M2: odvzem datotek pozabi izrecno poslane", "pozabiIzrecno(ctx, id)" 
 
 preveri("A-M1: objaviKrog zapre povezave umaknjenih", "zapriUmaknjene()" in hub and "umaknjena iz kroga" in hub)
 
+zn = (SRC / "os/ZasebniNaslovi.kt").read_text(encoding="utf-8") if (SRC / "os/ZasebniNaslovi.kt").exists() else ""
+pre = (SRC / "os/PreusmeritevPravila.kt").read_text(encoding="utf-8")
+import glob
+dash = pathlib.Path(glob.glob(str(SRC / "**/DashVarnostPravila.kt"), recursive=True)[0]).read_text(encoding="utf-8")
+preveri("V-M1: DASH https na zasebni naslov samo z istega gostitelja", "ZasebniNaslovi.jeZasebenGostitelj(n.gostitelj)" in dash)
+preveri("V-M2: preusmeritev javno -> zasebno se zavrne", "ZasebniNaslovi.jeZasebenGostitelj(cilj.host)" in pre and "fun jeZasebenGostitelj(" in zn)
+
 print("PREGLED TV 0912: OK" if not napak else f"PREGLED TV 0912: {napak} napak")
 sys.exit(1 if napak else 0)

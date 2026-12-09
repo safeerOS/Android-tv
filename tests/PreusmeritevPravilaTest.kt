@@ -14,6 +14,8 @@ fun main() {
     preveri(P.naslednji("https://a.example/", "file:///etc/passwd") == null, "shema file")
     preveri(P.naslednji("https://a.example/", "intent://x#Intent;end") == null, "shema intent")
     preveri(P.naslednji("https://a.example/", "https://u:p@b.example/") == null, "userinfo")
+    preveri(P.naslednji("https://a.example/m.json", "http://192.168.1.1/x") == null && P.naslednji("https://a.example/", "https://127.0.0.1:8990/x") == null, "V-M2: javni gostitelj nas ne preusmeri v domace omrezje")
+    preveri(P.naslednji("http://192.168.1.5/m.json", "http://192.168.1.9/x") == "http://192.168.1.9/x", "V-M2: zasebni dodatek sme v zasebno omrezje")
     preveri(P.naslednji("https://a.example/", null) == null && P.naslednji("https://a.example/", " ") == null, "brez Location")
     preveri(P.glavaSmeNaprej("https://a.example/m.json", "https://A.example/drugo"), "isti gostitelj")
     preveri(!P.glavaSmeNaprej("https://a.example/m.json", "https://b.example/m.json"), "drug gostitelj brez glave")

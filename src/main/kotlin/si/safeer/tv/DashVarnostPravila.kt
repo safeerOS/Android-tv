@@ -117,8 +117,10 @@ object DashVarnostPravila {
      */
     fun smeOmrezje(cilj: String?, izvorStrani: String): Boolean {
         val n = razcleni(cilj) ?: return false
-        if (n.shema == "https") return true
-        val s = razcleni(izvorStrani) ?: return false
+        val s = razcleni(izvorStrani)
+        // V-M1 (pregled 9. 12. 2026): https manifest na zasebni naslov (usmerjevalnik, NAS, zanka) samo z istega gostitelja kot stran.
+        if (n.shema == "https") return !si.safeer.tv.os.ZasebniNaslovi.jeZasebenGostitelj(n.gostitelj) || s?.gostitelj == n.gostitelj
+        if (s == null) return false
         return s.shema == "http" && s.gostitelj == n.gostitelj
     }
 

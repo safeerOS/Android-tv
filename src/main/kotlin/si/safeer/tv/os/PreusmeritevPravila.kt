@@ -20,6 +20,9 @@ object PreusmeritevPravila {
         if (shema != "http" && shema != "https") return null
         if (trenutni.startsWith("https://", ignoreCase = true) && shema != "https") return null
         if (!cilj.userInfo.isNullOrEmpty()) return null
+        // V-M2 (pregled 9. 12. 2026): javni gostitelj nas ne preusmeri v domace omrezje; zasebni dodatek v zasebno sme.
+        val izvor = try { URL(trenutni).host } catch (_: Exception) { return null }
+        if (ZasebniNaslovi.jeZasebenGostitelj(cilj.host) && !ZasebniNaslovi.jeZasebenGostitelj(izvor) && !izvor.equals(cilj.host, ignoreCase = true)) return null
         return cilj.toString()
     }
 
@@ -33,7 +36,8 @@ object PreusmeritevPravila {
      * Rocno sledenje preusmeritvam za vsako povezavo (dodatki Stremio, slike plakatov; pregled 12. 11. 2026, S1 in S2).
      * [odpri] dobi naslov skoka ter dve oznaki, ki ju ODLOCA to pravilo, ne klicatelj: [skrivne] (glava z nastavitvami dodatka:
      * samo prvotni gostitelj, shema in vrata) in [prviSkok] (piskotek WebView in Referer: samo prvi skok, nikoli po preusmeritvi).
-     * Zasebni naslovi (domace omrezje, 127.0.0.1) se NE blokirajo: osebni dodatki so tam po zasnovi (lokalni Usenet).
+     * Zasebni naslovi (domace omrezje, 127.0.0.1) so dovoljeni samo, ce je ze izvor zaseben (osebni dodatki, lokalni Usenet);
+     * javni gostitelj nas v domace omrezje ne preusmeri (V-M2).
      * Preusmeritve ne izklopimo: dodatki jih uporabljajo. Zadnji odgovor vrne odprt; vmesne zapre [zapri].
      */
     fun <C> sledi(prvotni: String, odpri: (naslov: String, skrivne: Boolean, prviSkok: Boolean) -> C,
