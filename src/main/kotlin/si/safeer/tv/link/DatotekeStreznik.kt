@@ -703,6 +703,14 @@ object DatotekeStreznik {
             if (!si.safeer.tv.cast.Dostop.sme(ctx, naprava, si.safeer.tv.cast.DostopPravila.Zmoznost.DATOTEKE) &&
                 !izrecnoDovoljena(ctx, naprava, oznaka)) return false
         }
+        // Neodvisni pregled 9. 12. 2026 (A-H2): tokova /live/ in /magnet/ (brez deljenja) po odvzemu dostopa ne smeta vec odpirati
+        // novih tokov: naprava mora se imeti odprte »datoteke« ali »predvajalnik«. Zetona ne zavrzemo (velja ob vrnitvi dostopa).
+        if (ctx != null && !zahtevaDeljenje) {
+            val naprava = kljuc.substringBefore('#')
+            val dostop = si.safeer.tv.cast.Dostop.sme(ctx, naprava, si.safeer.tv.cast.DostopPravila.Zmoznost.DATOTEKE) ||
+                si.safeer.tv.cast.Dostop.sme(ctx, naprava, si.safeer.tv.cast.DostopPravila.Zmoznost.PREDVAJALNIK)
+            if (!dostop) return false
+        }
         najden.rabljen = zdaj
         return true
     }

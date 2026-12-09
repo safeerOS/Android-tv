@@ -28,9 +28,32 @@ object Dostop {
     /** Klice se ob vsaki spremembi dovoljenj (zaslon naprav, objava stanja). */
     @Volatile var naSpremembo: (() -> Unit)? = null
 
+    private const val KLJUC_PODEDOVANO = "podedovano_ob"
+    /**
+     * Neodvisni pregled 9. 12. 2026 (A-H1): kljuci clanov kroga, kot jih je ta naprava hranila ob prvem zagonu procesa z
+     * dovoljenji ([zapomniZnane] iz Application.onCreate, pred Linkom). Cas »dodano« nastavi druga naprava, zato sam ne
+     * odloca o podedovanem dostopu (kot na telefonu). DostopShramba ga prebere ob prvem nalaganju.
+     */
+    private const val KLJUC_ZNANI = "znani_ob_uvedbi"
+    private const val PREFS_KROGA = "safeer_cast_prefs"
+
     init {
         // Umik iz kroga zbrise zapis dovoljenj (DostopShramba); TV samo javi spremembo naprej.
         DostopShramba.poCiscenju = { naSpremembo?.invoke() }
+        DostopShramba.znaniObvezni = true     // brez zapisa znanih kljucev ne podeduje nihce (kot telefon)
+    }
+
+    /** Enkrat, ob prvem zagonu z dovoljenji (Application.onCreate, pred vsako storitvijo in sporocilom Linka). */
+    @android.annotation.SuppressLint("ApplySharedPref")  // namerno commit: zapis mora biti na disku pred Linkom
+    fun zapomniZnane(ctx: Context) {
+        try {
+            val prefs = ctx.applicationContext.getSharedPreferences(DostopShramba.PREFS, Context.MODE_PRIVATE)
+            if (prefs.contains(KLJUC_PODEDOVANO) || prefs.contains(KLJUC_ZNANI)) return
+            val json = ctx.applicationContext.getSharedPreferences(PREFS_KROGA, Context.MODE_PRIVATE).getString(KrogZaupanja.KLJUC_SHRAMBE, null)
+            val kljuci = if (json.isNullOrBlank()) emptySet()
+                else KrogZaupanja().apply { zdruzi(json, obvesti = false) }.clani().map { it.kljuc }.toSet()
+            prefs.edit().putStringSet(KLJUC_ZNANI, kljuci).commit()
+        } catch (e: Throwable) { Log.w(TAG, "znani kljuci ob uvedbi: ${e.javaClass.simpleName}") }
     }
 
     /** Zapis »zascita« (jedra naprav, ki so dokazale kljuc) se prebere enkrat; klicatelj drzi kljucavnico. */
