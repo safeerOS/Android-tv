@@ -35,6 +35,12 @@ object DostopShramba {
      */
     @Volatile var mejaPodedovanja: Double = DostopPravila.MEJA_PODEDOVANJA
 
+    /**
+     * Telefon: manjkajoc zapis znanih kljucev ob uvedbi pomeni, da ne podeduje nihce (fail-closed, neodvisni pregled
+     * 4. 11. 2026). TV zapisa nima in podeduje po meji ([mejaPodedovanja]) brez te omejitve.
+     */
+    @Volatile var znaniObvezni: Boolean = false
+
     /** Klice se, ko je umik iz kroga zbrisal zapis dovoljenj (Dostop na TV javi spremembo naprej). */
     @Volatile var poCiscenju: (() -> Unit)? = null
 
@@ -85,7 +91,7 @@ object DostopShramba {
             val krog = KrogNaprave.krog(ctx)
             val podedovani = try {
                 DostopPravila.podedovani(krog.clani().map { DostopPravila.Clan(it.id, it.kljuc, it.dodano) }, krog.lastniKljuc,
-                    KrogZaupanja::idIzKljuca, mejaPodedovanja, znaniPrej = prefs.getStringSet("znani_ob_uvedbi", null)?.toSet())
+                    KrogZaupanja::idIzKljuca, mejaPodedovanja, znaniPrej = prefs.getStringSet("znani_ob_uvedbi", null)?.toSet() ?: if (znaniObvezni) emptySet() else null)
             } catch (_: Throwable) { emptySet() }
             for (j in podedovani) if (j !in m) m[j] = DostopPravila.VSE_ZMOZNOSTI
             prefs.edit().putString(KLJUC_NAPRAVE, vJson(m)).putLong(KLJUC_PODEDOVANO, System.currentTimeMillis()).remove("znani_ob_uvedbi").apply()
@@ -119,19 +125,19 @@ object DostopShramba {
     }
 
     /** Kaj je napravi [id] na tej napravi odprto. */
-    fun zmoznosti(ctx: Context, id: String): Set<Zmoznost> {
+    fun zmoznosti(ctx: Context, id: String, porocitev: Boolean = true): Set<Zmoznost> {
         if (id.isBlank()) return emptySet()
-        return zmoznostiJedra(ctx, jedro(ctx, id))
+        return zmoznostiJedra(ctx, jedro(ctx, id), porocitev)
     }
 
     /** Kaj je odprto napravi s tem jedrom (pri zascitenem sporocilu pride jedro iz PREVERJENEGA kljuca). */
-    fun zmoznostiJedra(ctx: Context, jedro: String): Set<Zmoznost> {
+    fun zmoznostiJedra(ctx: Context, jedro: String, porocitev: Boolean = true): Set<Zmoznost> {
         if (jedro.isBlank()) return emptySet()
         if (jedro == lastnoJedro(ctx)) return DostopPravila.VSE_ZMOZNOSTI
         val dano = synchronized(this) { nalozen(ctx)[jedro] } ?: emptySet()
         val veljavno = DostopPravila.veljavne(dano, umaknjena(ctx, jedro))
         if (veljavno.containsAll(DostopPravila.VSE_ZMOZNOSTI)) return veljavno
-        return if (poroceno(ctx, jedro)) DostopPravila.VSE_ZMOZNOSTI else veljavno
+        return if (porocitev && poroceno(ctx, jedro)) DostopPravila.VSE_ZMOZNOSTI else veljavno
     }
 
     /**
