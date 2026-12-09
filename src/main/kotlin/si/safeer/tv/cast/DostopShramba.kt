@@ -29,6 +29,12 @@ object DostopShramba {
 
     private var zapis: HashMap<String, Set<Zmoznost>>? = null
 
+    /**
+     * Meja podedovanega dostopa ob prvem zagonu z dovoljenji. Privzeto TV ([DostopPravila.MEJA_PODEDOVANJA]); telefon jo
+     * nastavi na svojo uvedbo, preden se zapis prvic nalozi. Logika za TV je nespremenjena (skupno jedro Link Core).
+     */
+    @Volatile var mejaPodedovanja: Double = DostopPravila.MEJA_PODEDOVANJA
+
     /** Klice se, ko je umik iz kroga zbrisal zapis dovoljenj (Dostop na TV javi spremembo naprej). */
     @Volatile var poCiscenju: (() -> Unit)? = null
 
@@ -79,7 +85,7 @@ object DostopShramba {
             val krog = KrogNaprave.krog(ctx)
             val podedovani = try {
                 DostopPravila.podedovani(krog.clani().map { DostopPravila.Clan(it.id, it.kljuc, it.dodano) }, krog.lastniKljuc,
-                    KrogZaupanja::idIzKljuca, znaniPrej = prefs.getStringSet("znani_ob_uvedbi", null)?.toSet())
+                    KrogZaupanja::idIzKljuca, mejaPodedovanja, znaniPrej = prefs.getStringSet("znani_ob_uvedbi", null)?.toSet())
             } catch (_: Throwable) { emptySet() }
             for (j in podedovani) if (j !in m) m[j] = DostopPravila.VSE_ZMOZNOSTI
             prefs.edit().putString(KLJUC_NAPRAVE, vJson(m)).putLong(KLJUC_PODEDOVANO, System.currentTimeMillis()).remove("znani_ob_uvedbi").apply()
