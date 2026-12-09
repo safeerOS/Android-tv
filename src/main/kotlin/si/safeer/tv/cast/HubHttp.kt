@@ -495,12 +495,16 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             val ime = (telo?.niz("name") ?: "").trim().take(NAJVEC_IMENA)
             val pubkey = (telo?.niz("pubkey") ?: "").trim()
             val platform = (telo?.nizAli("platform") ?: "").trim()
-            val (zeton, n) = pridruzi(qrId, skrivnost, deviceId, ime, pubkey, platform)
+            val splet = izSpleta.get()
+            val (zeton, n) = pridruzi(qrId, skrivnost, deviceId, ime, pubkey, platform, splet)
             if (zeton == null) return napaka(n)
             val odziv = JsonLahki.Zapis().logicno("approved", true).niz("token", zeton)
                 .niz("hub_id", lastniId).niz("fp", lastniOdtis)
-                .surovo("ring", krog.json())
-            krog.lastniKljuc?.let { odziv.niz("hub_pubkey", it) }
+            // Po golem HTTP kroga zaupanja ne vracamo (N-H1): spletni odjemalec ga ne rabi, ponarejen bi ga lahko podtaknil.
+            if (!splet) {
+                odziv.surovo("ring", krog.json())
+                krog.lastniKljuc?.let { odziv.niz("hub_pubkey", it) }
+            }
             return HubStreznik.Odgovor(200, odziv.toString())
         }
         "/cast/pair/qr/cancel" -> {

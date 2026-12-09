@@ -1444,6 +1444,27 @@ private fun preizkusKodeNaprave() {
     preveriEnako("cez minuto prava koda gre", 200, qr("approve", """{"qr_id":"","secret":"777777"}""", zTel)?.koda)
 }
 
+// N-H1 (pregled 9. 12. 2026): zeton, izdan po golem HTTP (spletna vrata), je kratkozivec in brez kroga.
+private fun preizkusSpletniZeton() {
+    println("- spletni zeton (N-H1)")
+    val u = usmerjevalnik(LazniPomnilnik())
+    val (id, skrivnost) = u.ustvariPridruzitev()
+    val ok = u.odgovoriSplet(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id","secret":"$skrivnost","device_id":"splet-1","name":"Brskalnik"}"""))
+    val zeton = polje(ok?.telo.orEmpty(), "token")
+    preveri("spletna pridruzitev vrne zeton", ok?.koda == 200 && zeton.isNotEmpty() && u.napravaZeZetona(zeton) == "splet-1")
+    preveri("odgovor po golem HTTP nima kroga", !ok?.telo.orEmpty().contains("\"ring\"") && !ok?.telo.orEmpty().contains("hub_pubkey"))
+    cas += HubUsmerjevalnik.SPLETNI_ZETON_VELJA_MS - 1000
+    preveri("tik pred potekom zeton se velja", u.jeVeljavenZeton(zeton))
+    cas += 2000
+    preveri("po poteku zeton ne velja", !u.jeVeljavenZeton(zeton) && u.napravaZeZetona(zeton) == null)
+    // TLS pot (ne prek spletnih vrat) ostane dolgozivi zeton
+    val (id2, s2) = u.ustvariPridruzitev()
+    val tls = u.odgovori(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id2","secret":"$s2","device_id":"fon-2","name":"Telefon"}"""))
+    val z2 = polje(tls?.telo.orEmpty(), "token")
+    cas += HubUsmerjevalnik.SPLETNI_ZETON_VELJA_MS * 4
+    preveri("zeton prek TLS poti ne poteče", u.napravaZeZetona(z2) == "fon-2")
+}
+
 private fun preizkusPridruzitve() {
     println("- pridruzitev s QR kodo sredisca")
     val u = usmerjevalnik(LazniPomnilnik())
@@ -1995,6 +2016,7 @@ fun main() {
     preizkusQrPrijave()
     preizkusKodeNaprave()
     preizkusPridruzitve()
+    preizkusSpletniZeton()
     preizkusVabilaInOdhoda()
     preizkusPolitikeA()
     preizkusImenaSoseda()

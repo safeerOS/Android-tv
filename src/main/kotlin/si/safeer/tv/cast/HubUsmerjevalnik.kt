@@ -128,6 +128,21 @@ class HubUsmerjevalnik(
     internal val register = RegisterNaprav(kljucnica, { ura() }, NAJVEC_ODKLOPLJENIH, NAJVEC_IMENA)
     private val prijave = LinkedHashMap<String, Prijava>()
     private val zetoni = LinkedHashMap<String, SeznanjenaNaprava>()
+
+    /**
+     * N-H1 (pregled 9. 12. 2026): zeton, izdan prek spletnih vrat (goli HTTP), je kratkozivec: potece po
+     * SPLETNI_ZETON_VELJA_MS in se ne shrani (po ponovnem zagonu huba se spletni odjemalec seznani znova).
+     * Zeton -> cas poteka. Dolgozivi zetoni (TLS vrata) tu niso.
+     */
+    private val spletniRok = LinkedHashMap<String, Long>()
+
+    /** Ali je zeton spletni in potekel; potekli se pri preverjanju odstrani. Klic samo pod kljucnico. */
+    private fun spletniPotekel(zeton: String): Boolean {
+        val rok = spletniRok[zeton] ?: return false
+        if (ura() <= rok) return false
+        spletniRok.remove(zeton); zetoni.remove(zeton)
+        return true
+    }
     /** Vstopnica za WebSocket: kdaj je bila izdana in kateri napravi (zeton ali podpis), ce je znano. */
     internal class Vstopnica(val izdana: Long, val deviceId: String?, val podpis: Boolean = false)
 
@@ -492,12 +507,14 @@ class HubUsmerjevalnik(
         val stari = zetoni.filterValues { it.deviceId == naprava.deviceId }.keys.toList()
         for (kljuc in stari) zetoni.remove(kljuc)
         zetoni[zeton] = naprava
+        spletniRok.keys.retainAll(zetoni.keys)
     }
 
     internal fun shraniZetone() {
         val shramba = this.shramba ?: return
         val zapis = JsonLahki.Zapis()
         for ((zeton, naprava) in zetoni) {
+            if (zeton in spletniRok) continue // spletni zeton se ne shrani na disk
             zapis.surovo(
                 zeton,
                 JsonLahki.Zapis()
@@ -521,7 +538,10 @@ class HubUsmerjevalnik(
     fun jeVeljavenZeton(zeton: String?): Boolean {
         if (zeton.isNullOrEmpty()) return false
         synchronized(kljucnica) {
-            for ((znani, naprava) in zetoni) if (enaka(znani, zeton)) return !krog.jeUmaknjen(naprava.deviceId)
+            for ((znani, naprava) in zetoni.entries.toList()) if (enaka(znani, zeton)) {
+                if (spletniPotekel(znani)) return false
+                return !krog.jeUmaknjen(naprava.deviceId)
+            }
         }
         return napravaSeje(zeton) != null
     }
@@ -569,8 +589,10 @@ class HubUsmerjevalnik(
         if (zeton.isNullOrEmpty()) return null
         synchronized(kljucnica) {
             // Umaknjena naprava (tudi ce je umik prisel z druge naprave v krogu) z zetonom nima vec dostopa.
-            for ((znani, naprava) in zetoni) if (enaka(znani, zeton))
+            for ((znani, naprava) in zetoni.entries.toList()) if (enaka(znani, zeton)) {
+                if (spletniPotekel(znani)) return null
                 return naprava.deviceId.takeUnless { krog.jeUmaknjen(it) }
+            }
         }
         return napravaSeje(zeton)
     }
@@ -835,7 +857,7 @@ class HubUsmerjevalnik(
      * Ista naprava dobi vedno isti zeton, da se ob vsakem zagonu ne kopicijo novi.
      */
     fun zagotoviLastniZeton(deviceId: String, ime: String): String = synchronized(kljucnica) {
-        for ((zeton, naprava) in zetoni) if (naprava.deviceId == deviceId) return zeton
+        for ((zeton, naprava) in zetoni) if (naprava.deviceId == deviceId && zeton !in spletniRok) return zeton
         val zeton = "saf_tv_" + nakljucni(24)
         zetoni[zeton] = SeznanjenaNaprava(deviceId, ime, ura() / 1000.0)
         shraniZetone()
@@ -1045,7 +1067,7 @@ class HubUsmerjevalnik(
     }
 
     /** Naprava s skrivnostjo iz QR se pridruzi: (zeton, null) ali (null, napaka). Koda velja enkrat. */
-    fun pridruzi(id: String, skrivnost: String, deviceId: String, ime: String, pubkey: String = "", platform: String = ""): Pair<String?, String?> {
+    fun pridruzi(id: String, skrivnost: String, deviceId: String, ime: String, pubkey: String = "", platform: String = "", splet: Boolean = false): Pair<String?, String?> {
         val zeton = synchronized(kljucnica) {
             pocistiPridruzitve()
             val p = pridruzitve[id] ?: return null to "qr_ne_obstaja"
@@ -1063,6 +1085,7 @@ class HubUsmerjevalnik(
             pridruzeni[id] = cistoIme
             val nov = "saf_tv_" + nakljucni(24)
             vpisiZeton(nov, SeznanjenaNaprava(deviceId, cistoIme, ura() / 1000.0))
+            if (splet) spletniRok[nov] = ura() + SPLETNI_ZETON_VELJA_MS
             shraniZetone()
             if (pubkey.isNotBlank() && KrogZaupanja.dekodirajKljuc(pubkey) != null) {
                 krog.dodaj(KrogZaupanja.Clan(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, KrogZaupanja.zdaj(), lastniId))
@@ -2461,6 +2484,9 @@ class HubUsmerjevalnik(
     /** Vrata spletnega odjemalca, kot jih je odprl krmilnik (0 = ni na voljo); gredo v vabilo za novo napravo. */
     @Volatile var spletnaVrata: Int = 0
 
+    /** Zahteva prihaja po spletnih vratih (goli HTTP): pridruzitev dobi kratkozivi zeton in odgovor brez kroga (N-H1). */
+    internal val izSpleta = ThreadLocal.withInitial { false }
+
     /**
      * Zahteve na spletnih vratih (goli HTTP, samo domace omrezje): stran spletnega odjemalca in ozek izbor
      * poti huba, ki jih ta potrebuje. Telefon brez Safeerja tako iz navadnega brskalnika poslje povezavo
@@ -2484,7 +2510,10 @@ class HubUsmerjevalnik(
             }
             return HubStreznik.Odgovor(200, vsebina, vrsta)
         }
-        if (pot in SPLETNE_POTI) return odgovori(zahteva)
+        if (pot in SPLETNE_POTI) {
+            izSpleta.set(true)
+            try { return odgovori(zahteva) } finally { izSpleta.set(false) }
+        }
         return HubStreznik.Odgovor(404, napakaJson("Ni te poti.", "ni_poti"))
     }
 
@@ -2595,6 +2624,8 @@ class HubUsmerjevalnik(
         const val PROTOKOL_V1 = "1.0"
         /** Sejni zetoni (prijava s podpisom): koliko casa veljajo (na napravo najvec NAJVEC_NA_NAPRAVO). */
         const val SEJA_VELJA_MS = 12 * 60 * 60 * 1000L
+        /** Veljavnost zetona, izdanega prek spletnih vrat (goli HTTP), N-H1. */
+        const val SPLETNI_ZETON_VELJA_MS = 12 * 60 * 60 * 1000L
         /** Najvec znakov besedila v enem deljenju (share.text po HTTP). */
         const val NAJVEC_BESEDILA = 20_000
 
