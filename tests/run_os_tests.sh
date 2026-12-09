@@ -182,7 +182,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/DebridPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/MagnetPravila.kt" \
     "$TEST_DIR/MagnetPravilaTest.kt" \
-    "$SRC/si/safeer/tv/os/PreusmeritevPravila.kt" \
+    "$SRC/si/safeer/tv/os/PreusmeritevPravila.kt" "$SRC/si/safeer/tv/os/ZasebniNaslovi.kt" \
     "$TEST_DIR/PreusmeritevPravilaTest.kt" \
     "$TEST_DIR/DebridZaporaTest.kt" \
     "$SRC/si/safeer/tv/os/UsenetPravila.kt" \

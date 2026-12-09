@@ -14,7 +14,7 @@ keytool -genkeypair -alias s -keyalg RSA -keysize 2048 -dname CN=bank.test -vali
 # Imeni preizkusnih gostiteljev kazeta na lokalni streznik (brez DNS).
 printf '127.0.0.1 bank.test\n127.0.0.1 napadalec.test\n' > "$OUT/hosts"
 "$KOTLINC" "$TEST_DIR"/dash_jvm/stubs/*.kt \
-  "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/DashVarnostPravila.kt" \
+  "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/DashVarnostPravila.kt" "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/os/ZasebniNaslovi.kt" \
   "${DASH_PREVZEM:-$PROJECT_DIR/src/main/kotlin/si/safeer/tv/tv/DashPrevzem.kt}" \
   "$TEST_DIR/dash_jvm/DashPrevzemJvmTest.kt" -include-runtime -d "$OUT/dash.jar" 2>&1 | grep -v '^warning' || true
 java -Djdk.net.hosts.file="$OUT/hosts" -cp "$OUT/dash.jar" si.safeer.tv.DashPrevzemJvmTestKt "$OUT/ks.p12"

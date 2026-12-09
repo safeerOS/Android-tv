@@ -24,7 +24,7 @@ trap 'rm -rf "$OUT"' EXIT
   "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/PdfPregledovalnikPravila.kt" \
   "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/KazalecPravila.kt" "$TEST_DIR/KazalecPravilaTest.kt" \
   "$TEST_DIR/KazalecPopravki3Test.kt" "$TEST_DIR/KazalecPopravki3NacinTest.kt" "$TEST_DIR/KazalecPopravki4Test.kt" \
-  "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/DashVarnostPravila.kt" "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/ProfilStraniPravila.kt" \
+  "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/DashVarnostPravila.kt" "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/os/ZasebniNaslovi.kt" "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/ProfilStraniPravila.kt" \
   "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/UsmerjevalnikTipkPravila.kt" "$TEST_DIR/PopravkiTv2Test.kt" \
   "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/KazalecGibanje.kt" "$TEST_DIR/KazalecGibanjeTest.kt" \
   "$PROJECT_DIR/src/main/kotlin/si/safeer/tv/KazalecOblika.kt" "$TEST_DIR/KazalecOblikaTest.kt" \
