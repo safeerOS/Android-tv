@@ -152,12 +152,13 @@ object HubMesh {
         // povezavo z istim kljucem zamenjal s prvo in povezava bi nihala vsakih ~10 s (meritev OnePlus, 13. 10. 2026).
         val zasedeniKljuci = (povezani + klicem).mapNotNull { krog.clanZaId(it)?.kljuc }.toMutableSet()
         return hubi.filter { h ->
-            val domov = h.id in prekReleja && !jeZanka(h.naslov) && (mdnsIdji.isEmpty() || h.id in mdnsIdji)
+            val domov = MeshIskanjePravila.domov(h.id, prekReleja, jeZanka(h.naslov), mdnsIdji)
             if (h.id.isBlank() || h.id == jaz || h.mesh != HubUsmerjevalnik.MESH || (h.id in povezani && !domov) || h.id in klicem) return@filter false
             val clan = krog.clanZaId(h.id) ?: return@filter false
             if (clan.kljuc.isNotBlank() && clan.kljuc in zasedeniKljuci && !domov) return@filter false
             if ((zavrnjen[h.id]?.first ?: 0L) > zdaj) return@filter false
-            if ((nedosegljivDo[h.id]?.first ?: 0L) > zdaj && !domov) return@filter false
+            // Premor velja tudi za »domov«: oglas mDNS ga ze sam izbrise (zDopolnitvijo), drugace ne klicemo.
+            if ((nedosegljivDo[h.id]?.first ?: 0L) > zdaj) return@filter false
             val prvic = prvicVideni.getOrPut(h.id) { zdaj }
             // Manjsi id klice prvi; pocakamo nanj - razen v prvem krogu po nasem zagonu in ob nadgradnji iz releja na LAN.
             if (!domov && IzvolitevHuba.pocakamNaSoseda(h.id, jaz, zdaj - prvic, VECJI_CAKA_MS, poZagonu)) return@filter false
