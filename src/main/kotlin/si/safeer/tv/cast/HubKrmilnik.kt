@@ -395,11 +395,18 @@ object HubKrmilnik {
         val naslov = p.getString(KLJUC_IZVOLJENI_URL, "") ?: ""
         val id = p.getString(KLJUC_IZVOLJENI_ID, "") ?: ""
         if (naslov.isBlank() || id.isBlank()) return null
-        // Preklop huba (HubDiscovery) je pripel drug odtis: stari izvoljeni hub in njegov kljuc ne veljata vec.
-        val odtis = p.getString(KLJUC_IZVOLJENI_ODTIS, "").orEmpty()
-        val pripeti = HubTls.pripetiOdtis(context)
-        if (odtis.isNotBlank() && pripeti != null && !odtis.equals(pripeti, ignoreCase = true)) return null
         return HubDiscovery.NajdeniHub(naslov, p.getString(KLJUC_IZVOLJENI_ODTIS, "") ?: "", id, 0, "")
+    }
+
+    /**
+     * Kljuc izvoljenega huba za pripenjanje, ali null. Ko preklop (HubDiscovery) pripne drug odtis, kljuc starega
+     * huba ne velja vec; vloga odjemalca (izvoljeniHub) ostane, da naprava ob izpadu spet gosti sama.
+     */
+    fun kljucIzvoljenega(context: Context): String? {
+        val hub = izvoljeniHub(context) ?: return null
+        val pripeti = HubTls.pripetiOdtis(context)
+        if (hub.odtis.isNotBlank() && pripeti != null && !hub.odtis.equals(pripeti, ignoreCase = true)) return null
+        return KrogNaprave.kljucHuba(context, hub.id)
     }
 
     private fun pozabiIzvoljeni(app: Context) {

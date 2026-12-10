@@ -217,7 +217,7 @@ class QrPrijavaActivity : Activity() {
      * Vrne (odgovor ali null ob napaki povezave, odtis potrdila, ki smo ga videli).
      */
     private fun kljucKroga(): String? = try {
-        HubKrmilnik.izvoljeniHub(this)?.let { KrogNaprave.kljucHuba(this, it.id) }
+        HubKrmilnik.kljucIzvoljenega(this)
     } catch (_: Throwable) { null }
 
     private fun smeZeton(koda: Prijava): Boolean =

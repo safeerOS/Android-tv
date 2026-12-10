@@ -12,7 +12,10 @@ preverbe = {
     "po zaupanju prek kroga steje tudi pripet odtis": re.search(r"fun jeSeznanjena[\s\S]{0,300}HubTls\.pripetiOdtis", k),
     "sejni zeton ne steje za seznanitev": "IzvolitevHuba.jeZetonSeznanitve(" in k,
     "deljena HubDiscovery ni odvisna od HubKrmilnik (ga ni v Link Core)": "HubKrmilnik." not in k,
-    "izvoljeni hub z drugim pripetim odtisom ne steje": re.search(r"fun izvoljeniHub\([\s\S]{0,900}HubTls\.pripetiOdtis", krmilnik),
+    "kljuc izvoljenega huba velja le ob njegovem pripetem odtisu": re.search(r"fun kljucIzvoljenega\([\s\S]{0,600}HubTls\.pripetiOdtis", krmilnik),
+    "vlogo odjemalca izvoljenega huba preklop ne izbrise": not re.search(r"fun izvoljeniHub\([^\n]*\{(?:(?!\n    \})[\s\S])*pripetiOdtis", krmilnik),
+    "pripenjanje kljuca gre prek kljucIzvoljenega": all("HubKrmilnik.kljucIzvoljenega(" in (mapa.parent / pot).read_text()
+        for pot in ("cast/CastReceiverService.kt", "link/QrPrijavaActivity.kt", "link/DeljenjeZaslonaStoritev.kt")),
     "sejni zeton se shrani tudi po preklopu po krogu": re.search(r"fun shraniSejo[\s\S]{0,400}HubTls\.pripetiOdtis", sprejemnik),
     "sejni zeton se ne shrani med seznanitve": "IzvolitevHuba.jeZetonSeznanitve(zeton)" in seznanitve,
     "odjemalec s kljucem iz kroga se ne kopici v predpomnilniku": "if (kljuc != null) novPreverjalnik" in k,

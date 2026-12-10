@@ -586,7 +586,7 @@ class DeljenjeZaslonaStoritev : Service() {
             val odtis = HubTls.pripetiOdtis(applicationContext)
                 ?: throw IllegalStateException("naprava s tem Hubom ni seznanjena")
             val kljuc = try {
-                HubKrmilnik.izvoljeniHub(applicationContext)?.let { KrogNaprave.kljucHuba(applicationContext, it.id) }
+                HubKrmilnik.kljucIzvoljenega(applicationContext)
             } catch (_: Throwable) { null }
             val (tovarna, _) = HubTls.odjemalec(odtis, kljuc)
             vticnica = (tovarna.createSocket(url.host, vrata) as javax.net.ssl.SSLSocket).apply {

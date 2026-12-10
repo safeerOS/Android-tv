@@ -180,7 +180,7 @@ class CastReceiverService : Service() {
             .pingInterval(15, TimeUnit.SECONDS)
         val odtis = try { HubTls.pripetiOdtis(this) } catch (_: Throwable) { null }
         // Izvoljeni hub (drug clan kroga): poleg odtisa iz oglasa mora potrdilo nositi njegov kljuc iz kroga.
-        val kljuc = try { HubKrmilnik.izvoljeniHub(this)?.let { KrogNaprave.kljucHuba(this, it.id) } } catch (_: Throwable) { null }
+        val kljuc = try { HubKrmilnik.kljucIzvoljenega(this) } catch (_: Throwable) { null }
         val (graditelj, zaupnik) = HubTls.okhttp(g, odtis, kljuc)
         zaupnikHuba = zaupnik
         return graditelj.build()
