@@ -44,6 +44,13 @@ fun main() {
     preveri("po zagonu znanega manjsega klicemo takoj", !IzvolitevHuba.pocakamNaSoseda("n-a", "n-m", 0, cakaj, setOf("n-a")))
     preveri("po zagonu neznanega manjsega se vedno pocakamo", IzvolitevHuba.pocakamNaSoseda("n-b", "n-m", 0, cakaj, setOf("n-a")))
     preveri("sebe ne cakamo", !IzvolitevHuba.pocakamNaSoseda("n-m", "n-m", 0, cakaj))
+    // Preklop na drug hub (10. 12. 2026): clan kroga ne sme zahtevati nove kode, tujec brez kode ne sme prevzeti pripetja.
+    fun p(zeton: Boolean, kljuc: Boolean, odtis: String = "ab", imam: Boolean = true) = IzvolitevHuba.obPreklopu(zeton, kljuc, odtis, imam)
+    preveri("shranjen zeton ima prednost", p(true, true) == IzvolitevHuba.Preklop.SHRANJEN_ZETON)
+    preveri("clan kroga: brez nove kode", p(false, true) == IzvolitevHuba.Preklop.KROG && p(false, true, imam = false) == IzvolitevHuba.Preklop.KROG)
+    preveri("tuj hub ob seznanitvi z zetonom: nova koda", p(false, false) == IzvolitevHuba.Preklop.NOVA_KODA)
+    preveri("tuj hub ob zaupanju po krogu: prezremo, pripetje ostane", p(false, false, imam = false) == IzvolitevHuba.Preklop.PREZRI)
+    preveri("oglas clana brez odtisa se ne steje za krog", p(false, true, odtis = "", imam = false) == IzvolitevHuba.Preklop.PREZRI)
     println(if (napak == 0) "\nVse v redu." else "\nNapak: $napak")
     if (napak > 0) System.exit(1)
 }
