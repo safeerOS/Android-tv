@@ -1,5 +1,8 @@
 package si.safeer.tv.os
 
+import java.net.IDN
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.Locale
 
 /**
@@ -13,6 +16,7 @@ object ZasebniNaslovi {
         if (g.startsWith("[") && g.endsWith("]")) g = g.substring(1, g.length - 1)
         if (g.isEmpty()) return false
         if (g.contains(':')) return jeZasebenIpv6(g)
+        if (jeNenavadenZapis(g)) return true
         val deli = g.split('.')
         if (deli.size == 4 && deli.all { it.isNotEmpty() && it.all(Char::isDigit) && it.length <= 3 }) {
             val s = deli.map { it.toInt() }
@@ -25,11 +29,28 @@ object ZasebniNaslovi {
         return g == "localhost" || LOKALNE_PRIPONE.any { g.endsWith(it) }
     }
 
+    /** 127.1, 0x7f.0.0.1, 012.0.0.1: sistem jih lahko razresi drugam, kot kaze zapis. Kot cilj in kot izvor brez zaupanja. */
+    fun jeNenavadenZapis(gostitelj: String): Boolean {
+        // %31%32%37.0.0.1 in polsiroke stevke: Android jih pred povezavo dekodira.
+        if ('%' in gostitelj && ':' !in gostitelj) return true
+        val ascii = try { IDN.toASCII(gostitelj, IDN.ALLOW_UNASSIGNED) } catch (_: Exception) { return true }
+        val deli = ascii.lowercase(Locale.ROOT).trimEnd('.').split('.')
+        if (ascii != gostitelj && deli.all { STEVILKA.matches(it) }) return true
+        return deli.size > 1 && deli.all { STEVILKA.matches(it) } &&
+            (deli.size != 4 || deli.any { it.startsWith("0x") || (it.length > 1 && it.startsWith("0")) })
+    }
+
     private val LOKALNE_PRIPONE = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa", ".localdomain", ".intranet")
 
+    private val STEVILKA = Regex("0x[0-9a-f]+|[0-9]+")
+
+    /** Po bajtih, ne po zapisu: ::0001 in ::ffff:c0a8:101 sta isti naslov. Dobesedni IPv6 ne sprozi poizvedbe DNS. */
     private fun jeZasebenIpv6(g: String): Boolean {
-        if (g == "::" || g == "::1") return true
-        if (g.startsWith("::ffff:")) return jeZasebenGostitelj(g.removePrefix("::ffff:"))
-        return g.startsWith("fc") || g.startsWith("fd") || g.startsWith("fe8") || g.startsWith("fe9") || g.startsWith("fea") || g.startsWith("feb")
+        val zapis = g.substringBefore('%')
+        if (!zapis.all { it in "0123456789abcdef:." }) return true
+        val a = try { InetAddress.getByName(zapis) } catch (_: Exception) { return true }
+        if (a is Inet4Address) return jeZasebenGostitelj(a.hostAddress)
+        return a.isLoopbackAddress || a.isAnyLocalAddress || a.isLinkLocalAddress || a.isSiteLocalAddress ||
+            (a.address[0].toInt() and 0xFE) == 0xFC
     }
 }

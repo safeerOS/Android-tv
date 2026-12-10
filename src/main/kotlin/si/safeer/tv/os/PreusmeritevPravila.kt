@@ -22,7 +22,9 @@ object PreusmeritevPravila {
         if (!cilj.userInfo.isNullOrEmpty()) return null
         // V-M2 (pregled 9. 12. 2026): javni gostitelj nas ne preusmeri v domace omrezje; zasebni dodatek v zasebno sme.
         val izvor = try { URL(trenutni).host } catch (_: Exception) { return null }
-        if (ZasebniNaslovi.jeZasebenGostitelj(cilj.host) && !ZasebniNaslovi.jeZasebenGostitelj(izvor) && !izvor.equals(cilj.host, ignoreCase = true)) return null
+        if (ZasebniNaslovi.jeNenavadenZapis(cilj.host)) return null
+        val izvorDomac = ZasebniNaslovi.jeZasebenGostitelj(izvor) && !ZasebniNaslovi.jeNenavadenZapis(izvor)
+        if (ZasebniNaslovi.jeZasebenGostitelj(cilj.host) && !izvorDomac && !izvor.equals(cilj.host, ignoreCase = true)) return null
         return cilj.toString()
     }
 

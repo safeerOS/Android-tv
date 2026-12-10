@@ -306,6 +306,10 @@ fun main(args: Array<String>) {
     // Neodvisni pregled 4. 11. 2026: navigate() z domace strani - obrezan cilj, prazen zavrnjen (kot telefon).
     check(P.ciljNavigacije("  https://a.si/ \n") == "https://a.si/") { "navigate: trim" }
     check(P.ciljNavigacije("   ") == null && P.ciljNavigacije("") == null && P.ciljNavigacije(null) == null) { "navigate: prazen cilj zavrnjen" }
+    // Pregled 9. 12. 2026, V-L1: most domace strani sme odpreti samo spletni naslov.
+    for (u in listOf("intent://x#Intent;end", "file:///data/data/x", "content://x/y", "javascript:alert(1)", "https://", "primer.si"))
+        check(P.ciljNavigacije(u) == null) { "navigate: shema zavrnjena: $u" }
+    check(P.ciljNavigacije("HTTP://a.si/x|y {z}") == "HTTP://a.si/x|y {z}") { "navigate: spletni naslov brez strogega razclenjevanja" }
     // Neodvisni pregled 4. 11. 2026: pripeti odtis Huba velja za isti izvor ne glede na zapis privzetih vrat in velike crke.
     val hub = "https://192.168.1.20/"
     check(P.istiIzvor("https://192.168.1.20:443/cast/x", hub)) { "privzeta vrata zapisana / nezapisana" }

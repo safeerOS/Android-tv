@@ -38,12 +38,36 @@ object DlnaPravila {
         } catch (_: Exception) { null }
     }
 
+    /** Na zastavico razclenjevalnika se na Androidu ne zanasamo (D-V1), zato DTD zavrnemo sami; nicle ven, da ga UTF-16 ne skrije. */
+    fun imaDtd(xml: ByteArray): Boolean {
+        val t = String(xml, Charsets.ISO_8859_1).replace("\u0000", "").trimStart { it.isWhitespace() || it.code >= 0xBB }
+        // Drugo kodiranje (UTF-7, EBCDIC) bi DTD skrilo pred tem iskanjem, razclenjevalnik pa bi ga bral.
+        if (!t.startsWith("<")) return true
+        // Deklaracija se mora ujemati v celoti: KXmlParser isce »encoding« drugace kot mi.
+        if (t.startsWith("<?xml") && t.getOrNull(5)?.isWhitespace() == true && !DEKLARACIJA.containsMatchIn(t)) return true
+        return "<!DOCTYPE" in t || "<!ENTITY" in t
+    }
+
+    private val DEKLARACIJA = Regex("^<\\?xml\\s+version\\s*=\\s*([\"'])1\\.\\d\\1" +
+        "(\\s+encoding\\s*=\\s*([\"'])(?i:utf-8|utf-16(le|be)?|us-ascii|iso-8859-\\d+|windows-125\\d)\\3)?" +
+        "(\\s+standalone\\s*=\\s*([\"'])(yes|no)\\6)?\\s*\\?>")
+
+    /** Odgovor zvocnika z mejo velikosti: naprava v omrezju nam ne sme zapolniti pomnilnika. */
+    fun preberiOmejeno(vhod: java.io.InputStream, meja: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val kos = ByteArray(8192)
+        while (true) {
+            val n = vhod.read(kos); if (n < 0) return out.toByteArray()
+            out.write(kos, 0, n); check(out.size() <= meja) { "prevelik odgovor zvocnika" }
+        }
+    }
+
     private fun dokument(xml: ByteArray) = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         // brez zunanjih entitet in DTD (opis prihaja iz omrezja)
         try { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) } catch (_: Exception) {}
         isExpandEntityReferences = false
-    }.newDocumentBuilder().parse(ByteArrayInputStream(xml))
+    }.newDocumentBuilder().also { require(!imaDtd(xml)) { "DTD v odgovoru" } }.parse(ByteArrayInputStream(xml))
 
     private fun Element.besedilo(ime: String): String {
         val n = getElementsByTagNameNS("*", ime)

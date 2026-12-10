@@ -116,10 +116,15 @@ object TrgovineAplikacij {
     }
 
     private fun json(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 15000; c.readTimeout = 20000
-        c.setRequestProperty("Accept", "application/json")
-        c.setRequestProperty("User-Agent", "SafeerOS")
+        // Preusmeritve rocno: https se ne spusti na http (P-L3).
+        val c = PreusmeritevPravila.sledi(url, { n, _, _ ->
+            (URL(n).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 15000; readTimeout = 20000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "SafeerOS")
+            }
+        }, { it.responseCode }, { it.getHeaderField("Location") }, { it.disconnect() })
         if (c.responseCode !in 200..299) throw IllegalStateException("HTTP ${c.responseCode}")
         return c.inputStream.bufferedReader().use { it.readText() }
     }
