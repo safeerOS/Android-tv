@@ -712,7 +712,9 @@ class CastReceiverService : Service() {
     /** Pot do vstopnice, kot jo je objavil Hub (privzeto /cast/ticket). */
     private fun ticketPath(): String =
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_TICKET_PATH, "/cast/ticket") ?: "/cast/ticket"
+            .getString(KEY_TICKET_PATH, null)
+            // Starejse iskanje huba je kot privzeto shranilo pot, ki je Hub nima.
+            ?.takeIf { it != "/api/auth/ws-ticket" } ?: "/cast/ticket"
 
     private fun scheduleReconnect() {
         if (!isRunning) return

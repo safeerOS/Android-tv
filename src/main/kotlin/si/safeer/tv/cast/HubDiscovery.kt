@@ -286,7 +286,7 @@ object HubDiscovery {
                 }
                 val lastnosti = info.attributes ?: emptyMap<String, ByteArray>()
                 val wsPot = lastnosti["ws"]?.toString(Charsets.UTF_8) ?: "/cast/ws"
-                val ticketPot = lastnosti["ticket"]?.toString(Charsets.UTF_8) ?: "/api/auth/ws-ticket"
+                val ticketPot = lastnosti["ticket"]?.toString(Charsets.UTF_8) ?: "/cast/ticket"
                 // Hub brez TLS ne pride v postev: po povezavi gredo zetoni, datoteke in zaslon.
                 val tls = lastnosti["tls"]?.toString(Charsets.UTF_8) == "1"
                 if (!tls) {

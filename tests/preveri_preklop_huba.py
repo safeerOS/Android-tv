@@ -26,6 +26,8 @@ preverbe = {
     "izvolitev: clan kroga mora pokazati svoj kljuc in oglaseni odtis": "preveriHub(\"https://$gostitelj:${info.port}\", hub.odtis.takeIf" in k
         and "preveriHub(\"https://$gostitelj:${info.port}\", null)" not in k,
     "prezrt hub na shranjenem naslovu se se vrne iskalcu": re.search(r"izid == IzvolitevHuba\.Preklop\.PREZRI\) \{\s*(//[^\n]*\s*)?if \(istiHub\(znani, naslov\)\) zakljuci\(naslov\)", k),
+    "privzeta pot za vstopnico je /cast/ticket": '?: "/cast/ticket"' in k and "/api/auth/ws-ticket\"" not in k,
+    "ze shranjena stara pot se bere kot /cast/ticket": "/api/auth/ws-ticket" in sprejemnik,
 }
 for opis, ok in preverbe.items():
     print("  OK  " if ok else "  NAPAKA", opis)

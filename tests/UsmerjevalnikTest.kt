@@ -1409,39 +1409,117 @@ private fun preizkusQrPrijave() {
 
 private fun preizkusKodeNaprave() {
     // 11. 10. 2026 (lastnik): »vsaka naprava se lahko spari z vsako napravo« - naprava, ki se prijavlja, pokaze
-    // poleg QR svojo 6-mestno kodo, clan Linka jo vpise (approve brez qr_id). Isto kot na Linuxu.
+    // poleg QR svojo 6-mestno kodo, clan Linka jo vpise (approve brez qr_id).
+    // 10. 12. 2026: koda ne gre po omrezju (niti kot SHA-256); sredisce in naprava jo drug drugemu dokazeta s SPAKE2.
     println("- koda naprave (prijava s QR, potrditev z vpisom kode)")
     val u = usmerjevalnik(LazniPomnilnik())
+    u.lastniOdtis = "ab".repeat(32)
+    u.cakanjeKodeMs = 3_000L
     val telefon = u.zagotoviLastniZeton("fon-lastnik", "Telefon")
     val zTel = mapOf("x-safeer-token" to telefon)
-    val prevzem = "prevzem-samo-racunalnik-42"
     fun qr(pot: String, telo: String, glave: Map<String, String> = emptyMap()) =
         u.odgovori(zahteva("POST", "/cast/pair/qr/$pot", telo, "192.168.0.50", glave))
-    val start = qr("start", """{"device_id":"n-nov","name":"Nov PC","platform":"linux","secret_sha256":"${sha256("dolga-skrivnost-qr-0123")}","poll_secret":"$prevzem","code_sha256":"${sha256("123456")}"}""")
-    val qrId = polje(start?.telo.orEmpty(), "qr_id")
-    preveri("prijava s kodo se odpre", start?.koda == 200 && qrId.isNotEmpty())
+
+    class Naprava(val id: String, val koda: String, val prevzem: String, val odtis: String = u.lastniOdtis) {
+        val spake = Spake2.odjemalec(koda, id, HubUsmerjevalnik.IDENTITETA_HUBA, odtis.toByteArray(), id.toByteArray())
+        var qrId = ""
+        var izzivi = 0
+        var zadnjiPa = ""
+        var zeton = ""
+        fun zacni(dodatno: String = ""): Int? {
+            val o = qr("start", """{"device_id":"$id","name":"Nov PC","platform":"linux","secret_sha256":"${sha256("skrivnost-$prevzem")}","poll_secret":"$prevzem","pake_pb":"${Spake2.hex(spake.sporocilo())}"$dodatno}""")
+            qrId = polje(o?.telo.orEmpty(), "qr_id")
+            return o?.koda
+        }
+        fun stanje(cb: String = ""): String = qr("status", """{"qr_id":"$qrId","device_id":"$id","poll_secret":"$prevzem","pake_cb":"$cb"}""")?.telo.orEmpty()
+        /** En krog povprasevanja, kot ga naredi odjemalec: cb poslje le, ce je sredisce dokazalo, da pozna kodo. */
+        fun korak() {
+            val t = stanje()
+            if (polje(t, "token").isNotEmpty()) zeton = polje(t, "token")
+            val pa = polje(t, "pake_pa")
+            // Isti izziv se ponavlja, dokler caka: preveri se enkrat (tudi odjemalec steje le razlicne).
+            if (pa.isEmpty() || pa == zadnjiPa) return
+            zadnjiPa = pa
+            izzivi++
+            val cb = spake.zakljuci(Spake2.hex(pa))
+            if (spake.preveri(Spake2.hex(polje(t, "pake_ca")))) stanje(Spake2.hex(cb))
+        }
+    }
+
+    fun vpisi(pot: String, koda: String, vararg naprave: Naprava): HubStreznik.Odgovor? {
+        var izid: HubStreznik.Odgovor? = null
+        val nit = Thread { izid = qr(pot, """{"qr_id":"","secret":"$koda"}""", zTel) }
+        nit.start()
+        while (nit.isAlive) { naprave.forEach { it.korak() }; Thread.sleep(50) }
+        nit.join()
+        return izid
+    }
+
+    val nova = Naprava("n-nov", "123456", "prevzem-samo-racunalnik-42")
+    preveri("prijava s kodo se odpre", nova.zacni() == 200 && nova.qrId.isNotEmpty())
+    preveri("pred vpisom kode ni izziva", !nova.stanje().contains("pake_"))
     preveriEnako("kodo potrdi samo seznanjena naprava", 401, qr("approve", """{"qr_id":"","secret":"123456"}""")?.koda)
-    preveriEnako("napacna koda je 404", 404, qr("approve", """{"qr_id":"","secret":"654321"}""", zTel)?.koda)
+    preveriEnako("napacna koda je 404", 404, vpisi("approve", "654321", nova)?.koda)
+    preveri("naprava je dobila izziv, a ni verjela", nova.izzivi == 1 && nova.zeton.isEmpty())
     preveriEnako("prekratka koda je 404", 404, qr("approve", """{"qr_id":"","secret":"12345"}""", zTel)?.koda)
-    val info = qr("info", """{"qr_id":"","secret":"123456"}""", zTel)
+    val info = vpisi("info", "123456", nova)
     preveri("telefon vidi ime naprave po kodi", info?.koda == 200 && polje(info.telo, "name") == "Nov PC")
-    val ok = qr("approve", """{"qr_id":"","secret":"123456"}""", zTel)
+    preveri("info zetona ne izda", u.seznanjeneNaprave().none { it.deviceId == "n-nov" })
+    // Vsiljivec z istim device_id in svojo kodo: prave prijave ne izpodrine in zetona ne dobi.
+    val vsiljivec = Naprava("n-nov", "999999", "prevzem-vsiljivca-000000")
+    preveriEnako("druga prijava z istim device_id se odpre", 200, vsiljivec.zacni())
+    val ok = vpisi("approve", "123456", vsiljivec, nova)
     preveri("telefon dovoli s kodo", ok?.koda == 200 && ok.telo.contains("\"approved\":true"))
-    val prevzeto = qr("status", """{"qr_id":"$qrId","device_id":"n-nov","poll_secret":"$prevzem"}""")
-    preveri("nova naprava prevzame zeton", u.napravaZeZetona(polje(prevzeto?.telo.orEmpty(), "token")) == "n-nov")
-    // Star odjemalec brez kode: QR deluje, koda ne obstaja.
-    val star = qr("start", """{"device_id":"n-star","secret_sha256":"${sha256("dolga-skrivnost-qr-4567")}","poll_secret":"$prevzem"}""")
-    preveriEnako("star odjemalec: koda ne obstaja", 404, qr("approve", """{"qr_id":"","secret":"000000"}""", zTel)?.koda)
+    nova.korak(); vsiljivec.korak()
+    preveri("zeton dobi samo naprava, ki pozna kodo", u.napravaZeZetona(nova.zeton) == "n-nov" && vsiljivec.zeton.isEmpty())
+
+    // Star odjemalec (code_sha256): QR deluje, vpis kode ne vec.
+    val star = qr("start", """{"device_id":"n-star","secret_sha256":"${sha256("dolga-skrivnost-qr-4567")}","poll_secret":"prevzem-samo-racunalnik-42","code_sha256":"${sha256("000000")}"}""")
+    preveriEnako("star odjemalec: koda se ne sprejme", 404, qr("approve", """{"qr_id":"","secret":"000000"}""", zTel)?.koda)
     preveriEnako("star odjemalec: QR deluje", 200,
         qr("approve", """{"qr_id":"${polje(star?.telo.orEmpty(), "qr_id")}","secret":"dolga-skrivnost-qr-4567"}""", zTel)?.koda)
-    // Ugibanje: po NAJVEC_KODA_NAPAK napacnih na minuto je 429 tudi za pravo kodo, cez minuto spet gre.
-    qr("start", """{"device_id":"n-tretji","secret_sha256":"${sha256("dolga-skrivnost-qr-8910")}","poll_secret":"$prevzem","code_sha256":"${sha256("777777")}"}""")
-    var zadnja = 0
-    repeat(HubUsmerjevalnik.NAJVEC_KODA_NAPAK - 2) { zadnja = qr("approve", """{"qr_id":"","secret":"${900000 + it}"}""", zTel)?.koda ?: 0 }
-    preveriEnako("se 404 pred mejo", 404, zadnja)
-    preveriEnako("prava koda po preveč ugibanjih je 429", 429, qr("approve", """{"qr_id":"","secret":"777777"}""", zTel)?.koda)
+
+    cas += HubUsmerjevalnik.PIN_VELJA_MS + 61_000L
+    // Posredovanje: naprava je videla drugo potrdilo kot sredisce (clovek v sredini) - brez zetona.
+    val posredovana = Naprava("n-mitm", "222222", "prevzem-posredovana-1111", odtis = "cd".repeat(32))
+    posredovana.zacni()
+    preveriEnako("drugo potrdilo TLS: kode ni mogoce potrditi", 404, vpisi("approve", "222222", posredovana)?.koda)
+    // Ponarejen cB ne velja.
+    val slepa = Naprava("n-slepa", "333333", "prevzem-slepa-2222222222")
+    slepa.zacni()
+    var ponaredek: Int? = null
+    val nit = Thread { ponaredek = qr("approve", """{"qr_id":"","secret":"333333"}""", zTel)?.koda }
+    nit.start()
+    while (nit.isAlive) { slepa.stanje("00".repeat(32)); Thread.sleep(50) }
+    preveriEnako("ponarejen cB ne da potrditve", 404, ponaredek)
+
+    cas += HubUsmerjevalnik.PIN_VELJA_MS + 61_000L
+    // Tipkarske napake in druge kode ne smejo ubiti cakajoce prijave.
+    u.cakanjeKodeMs = 300L
+    val tarca = Naprava("n-tarca", "444444", "prevzem-tarca-3333333333")
+    tarca.zacni()
+    repeat(HubUsmerjevalnik.NAJVEC_POSKUSOV) { vpisi("approve", "${900000 + it}", tarca) }
+    u.cakanjeKodeMs = 3_000L
+    preveriEnako("po tipkarskih napakah prava koda se velja", 200, vpisi("approve", "444444", tarca)?.koda)
+    // Hkrati tece le en vpis: drugi ne prepise izziva prvemu in ne obide meje ugibanja.
     cas += 61_000L
-    preveriEnako("cez minuto prava koda gre", 200, qr("approve", """{"qr_id":"","secret":"777777"}""", zTel)?.koda)
+    val hkrati = Naprava("n-hkrati", "555555", "prevzem-hkrati-5555555555")
+    hkrati.zacni()
+    var prvi: Int? = null
+    val nitPrvi = Thread { prvi = qr("approve", """{"qr_id":"","secret":"555555"}""", zTel)?.koda }
+    nitPrvi.start()
+    while (!hkrati.stanje().contains("pake_pa")) Thread.sleep(20)
+    preveriEnako("drugi hkratni vpis je zavrnjen", 429, qr("approve", """{"qr_id":"","secret":"121212"}""", zTel)?.koda)
+    while (nitPrvi.isAlive) { hkrati.korak(); Thread.sleep(50) }
+    preveriEnako("prvi vpis uspe", 200, prvi)
+    // Ugibanje clana: po NAJVEC_KODA_NAPAK napacnih na minuto je 429 tudi za pravo kodo, cez minuto spet gre.
+    cas += 61_000L
+    val tretji = Naprava("n-tretji", "777777", "prevzem-tretji-4444444444")
+    tretji.zacni()
+    var zadnja = 0
+    repeat(HubUsmerjevalnik.NAJVEC_KODA_NAPAK) { zadnja = qr("approve", """{"qr_id":"","secret":"12${3456 + it}"}""", zTel)?.koda ?: 0; if (it == 0) u.cakanjeKodeMs = 20L }
+    preveriEnako("se 404 do meje", 404, zadnja)
+    preveriEnako("prava koda po prevec ugibanjih je 429", 429, qr("approve", """{"qr_id":"","secret":"777777"}""", zTel)?.koda)
 }
 
 // N-H1 (pregled 9. 12. 2026): zeton, izdan po golem HTTP (spletna vrata), je kratkozivec in brez kroga.

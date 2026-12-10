@@ -904,10 +904,19 @@ class HubUsmerjevalnik(
         var zeton: String? = null,
         var odobril: String = "",
         var poskusov: Int = 0,
-        /** SHA-256 (hex) 6-mestne kode, ki jo naprava pokaze poleg QR (prazno pri starem odjemalcu). */
-        val odtisKode: String = ""
-    )
+        /** Prvo sporocilo SPAKE2 naprave, ki poleg QR pokaze 6-mestno kodo (null: odjemalec brez kode). Koda
+         *  sama ne gre po omrezju, niti kot zgoscena vrednost - 6 stevk bi se dalo uganiti brez povezave. */
+        val pb: ByteArray? = null
+    ) {
+        /** Tekoci izziv: clan je vpisal kodo, cakamo, da naprava dokaze isto. */
+        var spake: Spake2? = null
+        var ca: ByteArray? = null
+        var cakanje: java.util.concurrent.CountDownLatch? = null
+        var dokazal = false
+    }
 
+    /** Koliko casa vpis kode caka, da naprava s kodo dokaze, da jo pozna (clanov odjemalec caka 8 s). */
+    @Volatile internal var cakanjeKodeMs = 5_000L
     private val qrPrijave = LinkedHashMap<String, QrPrijava>()
     /** Casi neuspelih vnosov kode naprave (vse naprave skupaj) - omejitev ugibanja 6 stevk. */
     private val kodaNapake = ArrayList<Long>()
@@ -922,39 +931,25 @@ class HubUsmerjevalnik(
 
     /** Odpre prijavo s QR kodo. Vrne qr_id ali napako (prevec_prijav, neveljavno). */
     fun zacniQr(deviceId: String, ime: String, platforma: String, odtisSkrivnosti: String, prevzem: String,
-                odtisKode: String = ""): Pair<String?, String?> =
+                pakePb: String = ""): Pair<String?, String?> =
         synchronized(kljucnica) {
             if (!Regex("^[0-9a-f]{64}$").matches(odtisSkrivnosti) || prevzem.length !in 16..128) return null to "neveljavno"
-            val koda = if (Regex("^[0-9a-f]{64}$").matches(odtisKode)) odtisKode else ""
+            val pb = if (pakePb.isEmpty()) null else try {
+                (hexVBajte(pakePb) ?: return null to "neveljavno").also { Spake2.dekodiraj(it) }
+            } catch (_: IllegalArgumentException) { return null to "neveljavno" }
             pocistiQr()
-            qrPrijave.entries.removeAll { it.value.deviceId == deviceId }
+            // Prijavo zamenja samo, kdor pozna njeno skrivnost za prevzem; tuj z istim device_id je ne izpodrine.
+            qrPrijave.entries.removeAll { it.value.deviceId == deviceId && it.value.prevzem == prevzem }
             if (qrPrijave.size >= NAJVEC_CAKAJOCIH) return null to "prevec_prijav"
             val p = QrPrijava(nakljucni(12), deviceId, if (ime.isBlank()) deviceId else ime,
-                platforma.take(16), odtisSkrivnosti, prevzem, ura(), odtisKode = koda)
+                platforma.take(16), odtisSkrivnosti, prevzem, ura(), pb = pb)
             qrPrijave[p.qrId] = p
             return p.qrId to null
         }
 
-    /**
-     * Prijava, ce skrivnost iz QR drzi; sicer napaka (qr_ne_obstaja, prevec_poskusov). Klice se pod kljucnico.
-     * Brez [qrId] je [skrivnost] 6-mestna koda, ki jo naprava, ki se prijavlja, pokaze poleg QR (clan Linka jo vpise
-     * v »Vpiši kodo z druge naprave«). Neuspeli vnosi kode so omejeni na NAJVEC_KODA_NAPAK na minuto.
-     */
+    /** Prijava, ce skrivnost iz QR drzi; sicer napaka (qr_ne_obstaja, prevec_poskusov). Klice se pod kljucnico. */
     private fun qrZaSkrivnost(qrId: String, skrivnost: String): Pair<QrPrijava?, String?> {
         pocistiQr()
-        if (qrId.isEmpty()) {
-            if (skrivnost.length != 6 || !skrivnost.all { it in '0'..'9' }) return null to "qr_ne_obstaja"
-            val zdaj = ura()
-            kodaNapake.removeAll { zdaj - it > 60_000L }
-            if (kodaNapake.size >= NAJVEC_KODA_NAPAK) return null to "prevec_poskusov"
-            val odtis = sha256Hex(skrivnost)
-            val najdena = qrPrijave.values.firstOrNull { it.odtisKode.isNotEmpty() && enaka(it.odtisKode, odtis) }
-            if (najdena == null) {
-                kodaNapake.add(zdaj)
-                return null to "qr_ne_obstaja"
-            }
-            return najdena to null
-        }
         val p = qrPrijave[qrId] ?: return null to "qr_ne_obstaja"
         if (!enaka(sha256Hex(skrivnost), p.odtisSkrivnosti)) {
             p.poskusov += 1
@@ -967,11 +962,69 @@ class HubUsmerjevalnik(
         return p to null
     }
 
+    /**
+     * Clan Linka je vpisal 6-mestno kodo naprave (»Vpiši kodo z druge naprave«). Vsaka cakajoca prijava s kodo dobi
+     * izziv SPAKE2 (pa, ca; vezan na odtis nasega potrdila), prevzame ga z /cast/pair/qr/status. Prava je tista, ki
+     * v [cakanjeKodeMs] vrne veljaven cB. Neuspeli vpisi so omejeni na NAJVEC_KODA_NAPAK na minuto.
+     * Klice se BREZ kljucnice.
+     */
+    private fun qrPoKodi(koda: String): Pair<QrPrijava?, String?> {
+        val cakanje = java.util.concurrent.CountDownLatch(1)
+        val izzvane = synchronized(kljucnica) {
+            // En vpis naenkrat: drugi bi prepisal izziv prvemu in obsel mejo ugibanja.
+            if (qrPrijave.values.any { it.cakanje != null }) return null to "prevec_poskusov"
+            if (koda.length != 6 || !koda.all { it in '0'..'9' }) return null to "qr_ne_obstaja"
+            pocistiQr()
+            val zdaj = ura()
+            kodaNapake.removeAll { zdaj - it > 60_000L }
+            if (kodaNapake.size >= NAJVEC_KODA_NAPAK) return null to "prevec_poskusov"
+            qrPrijave.values.filter { it.pb != null && it.zeton == null }.onEach {
+                val s = Spake2.streznik(koda, IDENTITETA_HUBA, it.deviceId,
+                    lastniOdtis.toByteArray(Charsets.UTF_8), it.deviceId.toByteArray(Charsets.UTF_8))
+                it.ca = s.zakljuci(it.pb!!)
+                it.spake = s
+                it.cakanje = cakanje
+                it.dokazal = false
+            }.also { if (it.isEmpty()) kodaNapake.add(zdaj) }
+        }
+        if (izzvane.isEmpty()) return null to "qr_ne_obstaja"
+        cakanje.await(cakanjeKodeMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        return synchronized(kljucnica) {
+            val najdena = izzvane.firstOrNull { it.dokazal && qrPrijave[it.qrId] === it }
+            izzvane.forEach { it.spake = null; it.ca = null; it.cakanje = null }
+            if (najdena == null) {
+                kodaNapake.add(ura())
+                null to "qr_ne_obstaja"
+            } else {
+                najdena to null
+            }
+        }
+    }
+
+    /** Naprava s kodo: [cb] (ce ga poslje) potrdi tekoci izziv; vrne (pa, ca), dokler izziv caka. */
+    fun qrIzziv(qrId: String, deviceId: String, prevzem: String, cb: String): Pair<ByteArray, ByteArray>? = synchronized(kljucnica) {
+        val p = qrPrijave[qrId] ?: return null
+        if (p.deviceId != deviceId || !enaka(p.prevzem, prevzem)) return null
+        val s = p.spake ?: return null
+        if (cb.isNotEmpty()) {
+            p.spake = null
+            if (hexVBajte(cb)?.let { s.preveri(it) } == true) {
+                p.dokazal = true
+                p.cakanje?.countDown()
+            }
+            return null
+        }
+        s.sporocilo() to (p.ca ?: return null)
+    }
+
     /** Kdo se zeli prijaviti - za vprasanje na napravi, ki dovoljuje. */
-    fun qrPodatki(qrId: String, skrivnost: String): Pair<QrPodatki?, String?> = synchronized(kljucnica) {
-        val (p, napaka) = qrZaSkrivnost(qrId, skrivnost)
-        if (p == null) return null to napaka
-        return QrPodatki(p.deviceId, p.ime, p.platforma) to null
+    fun qrPodatki(qrId: String, skrivnost: String): Pair<QrPodatki?, String?> {
+        // Brez qr_id je skrivnost 6-mestna koda.
+        val poKodi = if (qrId.isEmpty()) qrPoKodi(skrivnost) else null
+        return synchronized(kljucnica) {
+            val (p, napaka) = poKodi ?: qrZaSkrivnost(qrId, skrivnost)
+            if (p == null) null to napaka else QrPodatki(p.deviceId, p.ime, p.platforma) to null
+        }
     }
 
     /**
@@ -979,8 +1032,9 @@ class HubUsmerjevalnik(
      * ga naprava, ki je prijavo zacela. Ponovna potrditev iste prijave nicesar ne spremeni.
      */
     fun odobriQr(qrId: String, skrivnost: String, odobril: String): Pair<QrPodatki?, String?> {
+        val poKodi = if (qrId.isEmpty()) qrPoKodi(skrivnost) else null
         val izid = synchronized(kljucnica) {
-            val (p, napaka) = qrZaSkrivnost(qrId, skrivnost)
+            val (p, napaka) = poKodi ?: qrZaSkrivnost(qrId, skrivnost)
             if (p == null) return null to napaka
             if (p.deviceId == odobril) return null to "ista_naprava"
             if (p.zeton == null) {

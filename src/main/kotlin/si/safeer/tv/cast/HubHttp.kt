@@ -459,7 +459,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             val ime = (telo?.niz("name") ?: "").trim().take(NAJVEC_IMENA)
             val platforma = (telo?.niz("platform") ?: "").trim()
             val (id, n) = zacniQr(deviceId, ime, platforma, (telo?.niz("secret_sha256") ?: "").trim().lowercase(), prevzem,
-                (telo?.niz("code_sha256") ?: "").trim().lowercase())
+                (telo?.niz("pake_pb") ?: "").trim().take(200))
             if (id == null) return napaka(n)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis()
                 .niz("qr_id", id)
@@ -472,7 +472,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             // Samo naprava, ki je ze v Safeer Linku (telefon, tablica), vidi in dovoli prijavo.
             val odobril = napravaZeZetona(zahteva.glave["x-safeer-token"])
                 ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
-            // Brez qr_id: clan je vpisal 6-mestno kodo naprave, ki se prijavlja (HubUsmerjevalnik.qrZaSkrivnost).
+            // Brez qr_id: clan je vpisal 6-mestno kodo naprave, ki se prijavlja (HubUsmerjevalnik.qrPoKodi).
             val koda = skrivnost.length == 6 && skrivnost.all { it in '0'..'9' }
             if (skrivnost.isEmpty() || qrId.isEmpty() && !koda) return napaka("qr_ne_obstaja")
             val (p, n) = if (pot.endsWith("/info")) qrPodatki(qrId, skrivnost) else odobriQr(qrId, skrivnost, odobril)
@@ -485,6 +485,9 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             val (stanje, zeton) = prevzemiQr(qrId, deviceId, prevzem)
             if (stanje == "qr_ne_obstaja") return napaka(stanje)
             val z = JsonLahki.Zapis().logicno("approved", zeton != null)
+            if (stanje == "caka") qrIzziv(qrId, deviceId, prevzem, (telo?.niz("pake_cb") ?: "").trim().take(128))?.let { (pa, ca) ->
+                z.niz("pake_pa", HubUsmerjevalnik.bajteVHex(pa)).niz("pake_ca", HubUsmerjevalnik.bajteVHex(ca))
+            }
             if (zeton != null) z.niz("token", zeton).niz("hub_id", IDENTITETA_HUBA).niz("fp", lastniOdtis)
             return HubStreznik.Odgovor(200, z.toString())
         }
