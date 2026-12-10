@@ -229,7 +229,7 @@ object Zvocniki {
         try {
             c.outputStream.use { it.write(telo) }
             val tok = if (c.responseCode in 200..299) c.inputStream else (c.errorStream ?: c.inputStream)
-            return tok.use { it.readBytes() }
+            return tok.use { DlnaPravila.preberiOmejeno(it, 256 * 1024) }
         } finally { c.disconnect() }
     }
 

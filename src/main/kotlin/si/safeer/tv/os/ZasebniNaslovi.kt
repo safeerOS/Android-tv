@@ -1,5 +1,7 @@
 package si.safeer.tv.os
 
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.Locale
 
 /**
@@ -21,15 +23,23 @@ object ZasebniNaslovi {
                 (s[0] == 169 && s[1] == 254) || (s[0] == 172 && s[1] in 16..31) || (s[0] == 192 && s[1] == 168) ||
                 (s[0] == 100 && s[1] in 64..127)
         }
+        // 127.1, 0x7f.0.0.1, 0177.0.0.1: stevilski zapisi, ki jih sistem lahko razresi v zanko ali domace omrezje.
+        if (deli.all { STEVILKA.matches(it) } && (deli.size != 4 || deli.any { it.length > 1 && it.startsWith("0") })) return true
         if (!g.contains('.')) return true // enojno ime (npr. »nas«): samo v domacem omrezju
         return g == "localhost" || LOKALNE_PRIPONE.any { g.endsWith(it) }
     }
 
     private val LOKALNE_PRIPONE = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa", ".localdomain", ".intranet")
 
+    private val STEVILKA = Regex("0x[0-9a-f]+|[0-9]+")
+
+    /** Po bajtih, ne po zapisu: ::0001 in ::ffff:c0a8:101 sta isti naslov. Dobesedni IPv6 ne sprozi poizvedbe DNS. */
     private fun jeZasebenIpv6(g: String): Boolean {
-        if (g == "::" || g == "::1") return true
-        if (g.startsWith("::ffff:")) return jeZasebenGostitelj(g.removePrefix("::ffff:"))
-        return g.startsWith("fc") || g.startsWith("fd") || g.startsWith("fe8") || g.startsWith("fe9") || g.startsWith("fea") || g.startsWith("feb")
+        val zapis = g.substringBefore('%')
+        if (!zapis.all { it in "0123456789abcdef:." }) return true
+        val a = try { InetAddress.getByName(zapis) } catch (_: Exception) { return true }
+        if (a is Inet4Address) return jeZasebenGostitelj(a.hostAddress)
+        return a.isLoopbackAddress || a.isAnyLocalAddress || a.isLinkLocalAddress || a.isSiteLocalAddress ||
+            (a.address[0].toInt() and 0xFE) == 0xFC
     }
 }

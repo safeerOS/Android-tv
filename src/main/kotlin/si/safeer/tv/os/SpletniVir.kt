@@ -630,13 +630,18 @@ object SpletniVir {
 
     private fun beriHtmlToka(naslov: String): Pair<String, String>? {
         val konec = System.currentTimeMillis() + 5_000
-        val p = try { URL(naslov).openConnection() as HttpURLConnection } catch (_: Exception) { return null }
-        p.connectTimeout = 5_000
-        p.readTimeout = 5_000
-        p.instanceFollowRedirects = true
         if (ua.isBlank()) ua = si.safeer.tv.ChromiumEngineView.MOBILE_USER_AGENT
-        p.setRequestProperty("User-Agent", ua)
-        p.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        // Javna stran nas s preusmeritvijo ne sme poslati v domace omrezje (D-V3).
+        val p = try {
+            PreusmeritevPravila.sledi(naslov, { n, _, _ ->
+                (URL(n).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 5_000; readTimeout = 5_000
+                    setRequestProperty("User-Agent", ua)
+                    setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                }
+            }, { it.responseCode }, { it.getHeaderField("Location") }, { it.disconnect() })
+        } catch (_: Exception) { return null }
         return try {
             if (p.responseCode !in 200..299) return null
             p.readTimeout = (konec - System.currentTimeMillis()).coerceIn(1, 5_000).toInt()
@@ -899,11 +904,18 @@ object SpletniVir {
     }
 
     private fun beri(c: Context, naslov: String, glava: Pair<String, String>? = null, agent: String? = null): String? {
-        val p = try { URL(naslov).openConnection() as HttpURLConnection } catch (_: Exception) { return null }
-        p.connectTimeout = 5_000; p.readTimeout = 6_000
         if (ua.isBlank()) ua = try { WebSettings.getDefaultUserAgent(c) } catch (_: Exception) { "" }
-        p.setRequestProperty("User-Agent", agent ?: ua)
-        glava?.let { p.setRequestProperty(it.first, it.second) }
+        // Preusmeritve rocno: glava s kljucem gre samo prvotnemu gostitelju (D-V2).
+        val p = try {
+            PreusmeritevPravila.sledi(naslov, { n, skrivne, _ ->
+                (URL(n).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 5_000; readTimeout = 6_000
+                    setRequestProperty("User-Agent", agent ?: ua)
+                    if (skrivne) glava?.let { setRequestProperty(it.first, it.second) }
+                }
+            }, { it.responseCode }, { it.getHeaderField("Location") }, { it.disconnect() })
+        } catch (_: Exception) { return null }
         return try { if (p.responseCode in 200..299) p.inputStream.bufferedReader().use { it.readText().take(1_000_000) } else null }
         catch (_: Exception) { null } finally { p.disconnect() }
     }

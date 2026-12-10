@@ -253,7 +253,8 @@ object SpletVarnostPravila {
      * Neodvisni pregled 4. 11. 2026 (TV): navigate() z domace strani je naslov podal WebViewu brez trim() in brez zavrnitve
      * praznega - telefon (ChromiumEngineView) ga od 4. 11. reze in prazen zavrne. Vrne obrezan cilj ali null.
      */
-    fun ciljNavigacije(url: String?): String? = url?.trim()?.takeIf { it.isNotEmpty() }
+    fun ciljNavigacije(url: String?): String? = url?.trim()?.takeIf { SPLETNI_CILJ.containsMatchIn(it) }
+    private val SPLETNI_CILJ = Regex("^https?://[^/?#]", RegexOption.IGNORE_CASE)
 
     /**
      * Neodvisni pregled 4. 11. 2026 (HubTls.jeNaslovHuba): pripeti odtis Huba ni veljal, ce je bil naslov zapisan z vrati

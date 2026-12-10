@@ -12,6 +12,20 @@ private const val OPIS = """<?xml version="1.0"?>
 </serviceList></device></root>"""
 
 fun main() {
+    // Pregled 9. 12. 2026, D-V1: Android ne pozna disallow-doctype-decl, zato DTD zavrnemo sami; odgovor ima mejo.
+    for (kodiranje in listOf(Charsets.UTF_8, Charsets.UTF_16, Charsets.UTF_16LE))
+        preveri(DlnaPravila.imaDtd("<?xml version=\"1.0\"?><!DOCTYPE a [<!ENTITY x SYSTEM \"file:///x\">]><a/>".toByteArray(kodiranje)), "DTD $kodiranje")
+    // Kodiranje, v katerem DTD ni viden kot ASCII (UTF-7, EBCDIC), zavrnemo.
+    preveri(DlnaPravila.imaDtd("<?xml version=\"1.0\" encoding=\"UTF-7\"?>+ADw-!DOCTYPE a><a/>".toByteArray()), "UTF-7")
+    preveri(DlnaPravila.imaDtd(byteArrayOf(0x4C, 0x6F, 0xA7.toByte(), 0x94.toByte(), 0x40)), "EBCDIC")
+    for (k in listOf("UTF-8", "iso-8859-1", "windows-1250"))
+        preveri(!DlnaPravila.imaDtd("<?xml version='1.0' encoding='$k'?><root/>".toByteArray()), "dovoljeno $k")
+    preveri(!DlnaPravila.imaDtd("\uFEFF <root/>".toByteArray()), "BOM in presledek")
+    preveri(!DlnaPravila.imaDtd("<?xml version=\"1.0\" encoding=\"UTF-16\"?><root/>".toByteArray(Charsets.UTF_16)), "UTF-16")
+    preveri(!DlnaPravila.imaDtd("<root><friendlyName>Zvocnik &amp; co</friendlyName></root>".toByteArray()), "navaden opis")
+    preveri(DlnaPravila.preberiOmejeno(java.io.ByteArrayInputStream(ByteArray(100)), 100).size == 100, "do meje")
+    preveri(runCatching { DlnaPravila.preberiOmejeno(java.io.ByteArrayInputStream(ByteArray(101)), 100) }.isFailure, "cez mejo")
+
     // SSDP: male crke glav, LOCATION samo na napravi, ki je odgovorila
     val odg = "HTTP/1.1 200 OK\r\nlocation: http://192.168.1.60:49152/description.xml\r\nst: x\r\n\r\n"
     preveri(DlnaPravila.lokacija(odg, "192.168.1.60") == "http://192.168.1.60:49152/description.xml", "lokacija")
