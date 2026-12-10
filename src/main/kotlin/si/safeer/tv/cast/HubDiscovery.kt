@@ -169,7 +169,10 @@ object HubDiscovery {
                     mesh = l[HubUsmerjevalnik.TXT_MESH]?.toString(Charsets.UTF_8).orEmpty(),
                 )
                 // Zapis v mDNS prezivi hub, ki ga ni vec: steje samo ziv hub.
-                preveriHub("https://$gostitelj:${info.port}", null) { ziv -> if (ziv && !koncano.get()) najdeni.add(hub) }
+                // Clan kroga: izvolitev pripne odtis iz oglasa, zato ga mora potrdilo potrditi skupaj s kljucem clana.
+                val kljuc = KrogNaprave.kljucHuba(app, hub.id)
+                if (kljuc != null && hub.odtis.isBlank()) return
+                preveriHub("https://$gostitelj:${info.port}", hub.odtis.takeIf { kljuc != null }, kljuc) { ziv -> if (ziv && !koncano.get()) najdeni.add(hub) }
             }
         }
         listener = object : NsdManager.DiscoveryListener {
@@ -308,16 +311,18 @@ object HubDiscovery {
                 val idHuba = lastnosti[IzvolitevHuba.TXT_ID]?.toString(Charsets.UTF_8).orEmpty()
                 val kljucKroga = if (preklop) KrogNaprave.kljucHuba(app, idHuba) else null
                 val izid = if (preklop) IzvolitevHuba.obPreklopu(znanZeton != null, kljucKroga != null, odtisOglasa, imaZeton(app)) else null
-                if (izid == IzvolitevHuba.Preklop.PREZRI) {
-                    Log.i(TAG, "Drug Hub zunaj kroga zaupanja; ostanemo pri svojem.")
-                    return
-                }
                 val poKrogu = izid == IzvolitevHuba.Preklop.KROG
                 // Po krogu: potrdilo mora imeti oglaseni odtis IN kljuc clana, sicer ne spremenimo nicesar.
                 val pripeti = if (poKrogu || znanZeton != null) odtisOglasa else if (preklop) null else pripetiZdaj
                 preveriHub("https://$gostitelj:${info.port}", pripeti, if (poKrogu) kljucKroga else null) { ziv ->
                     if (!ziv) {
                         Log.i(TAG, "Zapis za Hub obstaja, a to ni Safeer Hub: $gostitelj")
+                        return@preveriHub
+                    }
+                    if (izid == IzvolitevHuba.Preklop.PREZRI) {
+                        // Nic ne zapisemo; shranjeni naslov iskalec se dobi (seznanitev s kodo).
+                        if (istiHub(znani, naslov)) zakljuci(naslov)
+                        Log.i(TAG, "Drug Hub zunaj kroga zaupanja; ostanemo pri svojem.")
                         return@preveriHub
                     }
                     val ur = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()

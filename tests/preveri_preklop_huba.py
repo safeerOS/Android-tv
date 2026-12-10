@@ -23,6 +23,9 @@ preverbe = {
     "tuj oglas ne odstrani pripetja": "remove(HubTls.KEY_HUB_FP)" not in k,
     "po vrnitvi pripetega huba se zeton povrne": "Seznanitve.zeton(app, pripetiZdaj)" in k,
     "sprejemnik se brez pripetja ne poveze": re.search(r"fun connectToHub[\s\S]{0,1600}if \(HubTls\.pripetiOdtis\(this\) == null && HubKrmilnik\.kljucIzvoljenega\(this\) == null\)", sprejemnik),
+    "izvolitev: clan kroga mora pokazati svoj kljuc in oglaseni odtis": "preveriHub(\"https://$gostitelj:${info.port}\", hub.odtis.takeIf" in k
+        and "preveriHub(\"https://$gostitelj:${info.port}\", null)" not in k,
+    "prezrt hub na shranjenem naslovu se se vrne iskalcu": re.search(r"izid == IzvolitevHuba\.Preklop\.PREZRI\) \{\s*(//[^\n]*\s*)?if \(istiHub\(znani, naslov\)\) zakljuci\(naslov\)", k),
 }
 for opis, ok in preverbe.items():
     print("  OK  " if ok else "  NAPAKA", opis)
