@@ -988,7 +988,11 @@ class HubUsmerjevalnik(
             }.also { if (it.isEmpty()) kodaNapake.add(zdaj) }
         }
         if (izzvane.isEmpty()) return null to "qr_ne_obstaja"
-        cakanje.await(cakanjeKodeMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        try {
+            cakanje.await(cakanjeKodeMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()   // pospravimo spodaj, sicer bi vpis ostal zaseden
+        }
         return synchronized(kljucnica) {
             val najdena = izzvane.firstOrNull { it.dokazal && qrPrijave[it.qrId] === it }
             izzvane.forEach { it.spake = null; it.ca = null; it.cakanje = null }
