@@ -342,7 +342,7 @@ object HubDiscovery {
                     }
                     // Pripeti hub se je vrnil po tujem oglasu: zeton iz seznanitve spet velja.
                     if (!preklop && istiHubPoOdtisu && !imaZeton(app)) {
-                        Seznanitve.zeton(app, pripetiZdaj)?.let { ur.putString("control_token", it) }
+                        Seznanitve.zeton(app, pripetiZdaj.orEmpty())?.let { ur.putString("control_token", it) }
                     }
                     Log.i(TAG, "Najden Safeer Hub: $naslov")
                     ur.putString(KEY_HUB_URL, naslov)
