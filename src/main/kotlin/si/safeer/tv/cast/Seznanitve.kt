@@ -40,7 +40,7 @@ object Seznanitve {
         val zeton = p.getString("control_token", "") ?: ""
         val odtis = p.getString(HubTls.KEY_HUB_FP, "") ?: ""
         val hub = p.getString("hub_url", "") ?: ""
-        if (zeton.isNotBlank() && odtis.isNotBlank()) zapomni(context, odtis, zeton, hub)
+        if (IzvolitevHuba.jeZetonSeznanitve(zeton) && odtis.isNotBlank()) zapomni(context, odtis, zeton, hub)
     }
 
     fun pozabiVse(context: Context) {

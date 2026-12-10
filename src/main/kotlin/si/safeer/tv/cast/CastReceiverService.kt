@@ -428,7 +428,8 @@ class CastReceiverService : Service() {
      * Pravega zetona seznanitve (lasten hub, seznanitev s kodo) nikoli ne prepisemo.
      */
     private fun shraniSejo(seja: String) {
-        if (seja.isBlank() || HubKrmilnik.izvoljeniHub(this) == null) return
+        // Pripet odtis brez zetona = hub iz kroga zaupanja (preklop ali izvolitev): seja velja zanj.
+        if (seja.isBlank() || (HubKrmilnik.izvoljeniHub(this) == null && HubTls.pripetiOdtis(this) == null)) return
         val trenutni = controlToken().orEmpty()
         if (trenutni.isNotBlank() && !trenutni.startsWith("saf_seja_")) return
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_CONTROL_TOKEN, seja).apply()

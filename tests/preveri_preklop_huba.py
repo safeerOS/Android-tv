@@ -3,14 +3,18 @@ import pathlib
 import re
 import sys
 
-k = (pathlib.Path(__file__).parent.parent / "src/main/kotlin/si/safeer/tv/cast/HubDiscovery.kt").read_text()
+mapa = pathlib.Path(__file__).parent.parent / "src/main/kotlin/si/safeer/tv/cast"
+k, krmilnik, sprejemnik, seznanitve = ((mapa / f"{ime}.kt").read_text() for ime in ("HubDiscovery", "HubKrmilnik", "CastReceiverService", "Seznanitve"))
 preverbe = {
     "odlocitev IzvolitevHuba.obPreklopu": "IzvolitevHuba.obPreklopu(" in k,
     "kljuc huba iz kroga po id iz oglasa": re.search(r"KrogNaprave\.kljucHuba\(app, \w*[Ii]d\w*\)", k),
     "preverba huba pripne kljuc iz kroga": "HubTls.okhttp(g, pripeti, kljuc)" in k,
     "po zaupanju prek kroga steje tudi pripet odtis": re.search(r"fun jeSeznanjena[\s\S]{0,300}HubTls\.pripetiOdtis", k),
     "sejni zeton ne steje za seznanitev": "IzvolitevHuba.jeZetonSeznanitve(" in k,
-    "po krogu se posodobi tudi izvoljeni hub": "HubKrmilnik.KLJUC_IZVOLJENI_ID, idHuba" in k,
+    "deljena HubDiscovery ni odvisna od HubKrmilnik (ga ni v Link Core)": "HubKrmilnik." not in k,
+    "izvoljeni hub z drugim pripetim odtisom ne steje": re.search(r"fun izvoljeniHub\([\s\S]{0,900}HubTls\.pripetiOdtis", krmilnik),
+    "sejni zeton se shrani tudi po preklopu po krogu": re.search(r"fun shraniSejo[\s\S]{0,400}HubTls\.pripetiOdtis", sprejemnik),
+    "sejni zeton se ne shrani med seznanitve": "IzvolitevHuba.jeZetonSeznanitve(zeton)" in seznanitve,
     "odjemalec s kljucem iz kroga se ne kopici v predpomnilniku": "if (kljuc != null) novPreverjalnik" in k,
     "shranjen zeton se preveri s pripetim odtisom": "if (poKrogu || znanZeton != null) odtisOglasa" in k,
 }

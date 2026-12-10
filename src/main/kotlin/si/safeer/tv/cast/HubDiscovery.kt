@@ -329,12 +329,6 @@ object HubDiscovery {
                         } else if (poKrogu) {
                             Log.i(TAG, "Drug Hub iz kroga zaupanja; brez nove kode (prijava s podpisom).")
                             ur.remove("control_token").putString(HubTls.KEY_HUB_FP, odtisOglasa)
-                            // Izvoljeni hub je bil drug: sicer bi se ob povezavi zahteval kljuc starega.
-                            if (HubKrmilnik.izvoljeniHub(app) != null) {
-                                ur.putString(HubKrmilnik.KLJUC_IZVOLJENI_URL, naslov)
-                                    .putString(HubKrmilnik.KLJUC_IZVOLJENI_ODTIS, odtisOglasa)
-                                    .putString(HubKrmilnik.KLJUC_IZVOLJENI_ID, idHuba)
-                            }
                         } else {
                             Log.i(TAG, "Drug Hub; potrebna je nova seznanitev s kodo.")
                             ur.remove("control_token").remove(HubTls.KEY_HUB_FP)
