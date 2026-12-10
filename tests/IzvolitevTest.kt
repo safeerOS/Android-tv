@@ -51,6 +51,8 @@ fun main() {
     preveri("tuj hub ob seznanitvi z zetonom: nova koda", p(false, false) == IzvolitevHuba.Preklop.NOVA_KODA)
     preveri("tuj hub ob zaupanju po krogu: prezremo, pripetje ostane", p(false, false, imam = false) == IzvolitevHuba.Preklop.PREZRI)
     preveri("oglas clana brez odtisa se ne steje za krog", p(false, true, odtis = "", imam = false) == IzvolitevHuba.Preklop.PREZRI)
+    preveri("sejni zeton ni seznanitev", !IzvolitevHuba.jeZetonSeznanitve("saf_seja_x") && !IzvolitevHuba.jeZetonSeznanitve("")
+        && !IzvolitevHuba.jeZetonSeznanitve(null) && IzvolitevHuba.jeZetonSeznanitve("saf_x"))
     println(if (napak == 0) "\nVse v redu." else "\nNapak: $napak")
     if (napak > 0) System.exit(1)
 }

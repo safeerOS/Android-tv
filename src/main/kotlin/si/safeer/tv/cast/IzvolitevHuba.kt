@@ -62,6 +62,9 @@ object IzvolitevHuba {
         else -> Preklop.PREZRI
     }
 
+    /** Zeton iz seznanitve s kodo ali od lastnega huba; sejni zeton (prijava s podpisom) to ni. */
+    fun jeZetonSeznanitve(zeton: String?): Boolean = !zeton.isNullOrBlank() && !zeton.startsWith("saf_seja_")
+
     /** Hub, ki se oglasa (ali mi sami). */
     data class Kandidat(val id: String, val prioriteta: Int, val naslov: String = "", val odtis: String = "", val ime: String = "")
 
