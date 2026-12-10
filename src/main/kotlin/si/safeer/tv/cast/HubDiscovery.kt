@@ -331,8 +331,13 @@ object HubDiscovery {
                             ur.remove("control_token").putString(HubTls.KEY_HUB_FP, odtisOglasa)
                         } else {
                             Log.i(TAG, "Drug Hub; potrebna je nova seznanitev s kodo.")
-                            ur.remove("control_token").remove(HubTls.KEY_HUB_FP)
+                            // Pripetje ostane: oglas ga ne odstrani, zamenja ga sele uspela seznanitev (HubPairing).
+                            ur.remove("control_token")
                         }
+                    }
+                    // Pripeti hub se je vrnil po tujem oglasu: zeton iz seznanitve spet velja.
+                    if (!preklop && istiHubPoOdtisu && !imaZeton(app)) {
+                        Seznanitve.zeton(app, pripetiZdaj)?.let { ur.putString("control_token", it) }
                     }
                     Log.i(TAG, "Najden Safeer Hub: $naslov")
                     ur.putString(KEY_HUB_URL, naslov)

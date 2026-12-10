@@ -20,6 +20,9 @@ preverbe = {
     "sejni zeton se ne shrani med seznanitve": "IzvolitevHuba.jeZetonSeznanitve(zeton)" in seznanitve,
     "odjemalec s kljucem iz kroga se ne kopici v predpomnilniku": "if (kljuc != null) novPreverjalnik" in k,
     "shranjen zeton se preveri s pripetim odtisom": "if (poKrogu || znanZeton != null) odtisOglasa" in k,
+    "tuj oglas ne odstrani pripetja": "remove(HubTls.KEY_HUB_FP)" not in k,
+    "po vrnitvi pripetega huba se zeton povrne": "Seznanitve.zeton(app, pripetiZdaj)" in k,
+    "sprejemnik se brez pripetja ne poveze": re.search(r"fun connectToHub[\s\S]{0,1600}if \(HubTls\.pripetiOdtis\(this\) == null && HubKrmilnik\.kljucIzvoljenega\(this\) == null\)", sprejemnik),
 }
 for opis, ok in preverbe.items():
     print("  OK  " if ok else "  NAPAKA", opis)

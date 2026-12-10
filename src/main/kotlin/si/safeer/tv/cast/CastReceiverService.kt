@@ -307,6 +307,12 @@ class CastReceiverService : Service() {
             Log.w(TAG, "Hub brez TLS ($hubUrl) - povezava zavrnjena; posodobi Safeer na gostitelju.")
             return
         }
+        // Brez pripetega odtisa ali kljuca iz kroga bi sprejeli katerokoli potrdilo (tuj oglas mDNS) in od njega krog.
+        if (HubTls.pripetiOdtis(this) == null && HubKrmilnik.kljucIzvoljenega(this) == null) {
+            Log.w(TAG, "Hub se ni seznanjen (ni odtisa potrdila); ne povezujem se.")
+            scheduleReconnect()
+            return
+        }
         client = zgradiOdjemalca()
         val naslovHuba = aktivniUrl()
         Log.i(TAG, "Povezujem se na Safeer Cast Hub: $naslovHuba (naprava: $deviceId)")
