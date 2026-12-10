@@ -902,6 +902,8 @@ class HubUsmerjevalnik(
         val prevzem: String,
         var nastala: Long,
         var zeton: String? = null,
+        /** HMAC-SHA256(skrivnost iz QR, nas odtis): dokaz napravi, da zetona ne ponuja lazno sredisce. */
+        var dokazQr: String = "",
         var odobril: String = "",
         var poskusov: Int = 0,
         /** Prvo sporocilo SPAKE2 naprave, ki poleg QR pokaze 6-mestno kodo (null: odjemalec brez kode). Koda
@@ -1041,6 +1043,12 @@ class HubUsmerjevalnik(
             val (p, napaka) = poKodi ?: qrZaSkrivnost(qrId, skrivnost)
             if (p == null) return null to napaka
             if (p.deviceId == odobril) return null to "ista_naprava"
+            // Pot s kodo ima dokaz ze v SPAKE2; po poti QR ga damo iz skrivnosti, ki jo zdaj prvic vidimo.
+            if (qrId.isNotEmpty() && p.dokazQr.isEmpty()) {
+                val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+                mac.init(javax.crypto.spec.SecretKeySpec(skrivnost.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+                p.dokazQr = bajteVHex(mac.doFinal(lastniOdtis.toByteArray(Charsets.UTF_8)))
+            }
             if (p.zeton == null) {
                 val zeton = "saf_tv_" + nakljucni(24)
                 vpisiZeton(zeton, SeznanjenaNaprava(p.deviceId, p.ime, ura() / 1000.0))
@@ -1066,6 +1074,12 @@ class HubUsmerjevalnik(
         val zeton = p.zeton ?: return "caka" to null
         qrPrijave.remove(qrId)
         return "odobreno" to zeton
+    }
+
+    /** Dokaz za pot QR (prazno, ce je prijavo potrdila koda). Brati PRED [prevzemiQr], ki prijavo odstrani. */
+    fun qrDokazZa(qrId: String, deviceId: String, prevzem: String): String = synchronized(kljucnica) {
+        val p = qrPrijave[qrId] ?: return ""
+        if (p.deviceId != deviceId || !enaka(p.prevzem, prevzem)) "" else p.dokazQr
     }
 
     /** Naprava je okno zaprla ali QR osvezila: stara prijava ne sme viseti do poteka. */

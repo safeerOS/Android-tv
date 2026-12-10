@@ -482,6 +482,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             return HubStreznik.Odgovor(200, z.toString())
         }
         "/cast/pair/qr/status" -> {
+            val dokazQr = qrDokazZa(qrId, deviceId, prevzem)
             val (stanje, zeton) = prevzemiQr(qrId, deviceId, prevzem)
             if (stanje == "qr_ne_obstaja") return napaka(stanje)
             val z = JsonLahki.Zapis().logicno("approved", zeton != null)
@@ -489,6 +490,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
                 z.niz("pake_pa", HubUsmerjevalnik.bajteVHex(pa)).niz("pake_ca", HubUsmerjevalnik.bajteVHex(ca))
             }
             if (zeton != null) z.niz("token", zeton).niz("hub_id", IDENTITETA_HUBA).niz("fp", lastniOdtis)
+            if (zeton != null && dokazQr.isNotEmpty()) z.niz("qr_dokaz", dokazQr)
             return HubStreznik.Odgovor(200, z.toString())
         }
         "/cast/pair/qr/join" -> {

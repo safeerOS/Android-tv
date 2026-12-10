@@ -1375,6 +1375,11 @@ private fun preizkusQrPrijave() {
         run { qr("approve", """{"qr_id":"$qrId","secret":"$skrivnost"}""", zTel); u.seznanjeneNaprave().count { it.deviceId == "n-pc" } })
     val prevzeto = stanje()
     val zeton = polje(prevzeto?.telo.orEmpty(), "token")
+    // Lazno sredisce skrivnosti iz QR ne pozna (ima le SHA-256), zato tega dokaza ne more narediti.
+    val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+    mac.init(javax.crypto.spec.SecretKeySpec(skrivnost.toByteArray(), "HmacSHA256"))
+    preveriEnako("sredisce dokaze, da je dobilo skrivnost iz QR (vezano na odtis)",
+        Spake2.hex(mac.doFinal(u.lastniOdtis.toByteArray())), polje(prevzeto?.telo.orEmpty(), "qr_dokaz"))
     preveri("racunalnik prevzame zeton", prevzeto?.koda == 200 && zeton.startsWith("saf_tv_") && u.napravaZeZetona(zeton) == "n-pc")
     preveriEnako("zeton se prevzame samo enkrat", 404, stanje()?.koda)
 
