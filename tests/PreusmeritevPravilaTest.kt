@@ -8,7 +8,7 @@ fun main() {
     val P = PreusmeritevPravila
     // Pregled popravkov 10. 12. 2026: drugi zapisi istega naslova ne smejo mimo zapore domacega omrezja.
     for (h in listOf("[0:0:0:0:0:0:0:1]", "[::0001]", "[::ffff:c0a8:101]", "[0:0:0:0:0:ffff:7f00:1]", "[fe80::1%25wlan0]",
-            "127.1", "0x7f.0.0.1", "0177.0.0.1"))
+            "127.1", "0x7f.0.0.1", "0177.0.0.1", "%31%32%37.0.0.1", "%31%39%32.168.1.1", "\uFF11\uFF12\uFF17.0.0.1"))
         preveri(ZasebniNaslovi.jeZasebenGostitelj(h), "zaseben: $h")
     // Nenavaden zapis ne sme dobiti zaupanja domacega izvora, kot cilj pa se vedno zavrne.
     for (u in listOf("http://0x08.8.8.8/x", "http://012.0.0.1/x"))

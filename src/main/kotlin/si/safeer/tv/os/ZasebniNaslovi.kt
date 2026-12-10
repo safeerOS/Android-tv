@@ -1,5 +1,6 @@
 package si.safeer.tv.os
 
+import java.net.IDN
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.Locale
@@ -30,7 +31,11 @@ object ZasebniNaslovi {
 
     /** 127.1, 0x7f.0.0.1, 012.0.0.1: sistem jih lahko razresi drugam, kot kaze zapis. Kot cilj in kot izvor brez zaupanja. */
     fun jeNenavadenZapis(gostitelj: String): Boolean {
-        val deli = gostitelj.lowercase(Locale.ROOT).trimEnd('.').split('.')
+        // %31%32%37.0.0.1 in polsiroke stevke: Android jih pred povezavo dekodira.
+        if ('%' in gostitelj && ':' !in gostitelj) return true
+        val ascii = try { IDN.toASCII(gostitelj, IDN.ALLOW_UNASSIGNED) } catch (_: Exception) { return true }
+        val deli = ascii.lowercase(Locale.ROOT).trimEnd('.').split('.')
+        if (ascii != gostitelj && deli.all { STEVILKA.matches(it) }) return true
         return deli.size > 1 && deli.all { STEVILKA.matches(it) } &&
             (deli.size != 4 || deli.any { it.startsWith("0x") || (it.length > 1 && it.startsWith("0")) })
     }

@@ -18,6 +18,8 @@ fun main() {
     // Kodiranje, v katerem DTD ni viden kot ASCII (UTF-7, EBCDIC), zavrnemo.
     preveri(DlnaPravila.imaDtd("<?xml version=\"1.0\" encoding=\"UTF-7\"?>+ADw-!DOCTYPE a><a/>".toByteArray()), "UTF-7")
     preveri(DlnaPravila.imaDtd(byteArrayOf(0x4C, 0x6F, 0xA7.toByte(), 0x94.toByte(), 0x40)), "EBCDIC")
+    preveri(DlnaPravila.imaDtd("<?xml version=\"encoding'UTF-7'\" encoding=\"UTF-8\"?><a/>".toByteArray()), "ponarejena deklaracija")
+    preveri(!DlnaPravila.imaDtd("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><a/>".toByteArray()), "celotna deklaracija")
     for (k in listOf("UTF-8", "iso-8859-1", "windows-1250"))
         preveri(!DlnaPravila.imaDtd("<?xml version='1.0' encoding='$k'?><root/>".toByteArray()), "dovoljeno $k")
     preveri(!DlnaPravila.imaDtd("\uFEFF <root/>".toByteArray()), "BOM in presledek")

@@ -43,13 +43,14 @@ object DlnaPravila {
         val t = String(xml, Charsets.ISO_8859_1).replace("\u0000", "").trimStart { it.isWhitespace() || it.code >= 0xBB }
         // Drugo kodiranje (UTF-7, EBCDIC) bi DTD skrilo pred tem iskanjem, razclenjevalnik pa bi ga bral.
         if (!t.startsWith("<")) return true
-        val kodiranje = KODIRANJE.find(t)?.groupValues?.get(1)
-        if (kodiranje != null && !DOVOLJENA.matches(kodiranje)) return true
+        // Deklaracija se mora ujemati v celoti: KXmlParser isce »encoding« drugace kot mi.
+        if (t.startsWith("<?xml") && t.getOrNull(5)?.isWhitespace() == true && !DEKLARACIJA.containsMatchIn(t)) return true
         return "<!DOCTYPE" in t || "<!ENTITY" in t
     }
 
-    private val KODIRANJE = Regex("^<\\?xml[^>]*?encoding\\s*=\\s*[\"']([^\"']*)")
-    private val DOVOLJENA = Regex("utf-8|utf-16(le|be)?|us-ascii|iso-8859-\\d+|windows-125\\d", RegexOption.IGNORE_CASE)
+    private val DEKLARACIJA = Regex("^<\\?xml\\s+version\\s*=\\s*([\"'])1\\.\\d\\1" +
+        "(\\s+encoding\\s*=\\s*([\"'])(?i:utf-8|utf-16(le|be)?|us-ascii|iso-8859-\\d+|windows-125\\d)\\3)?" +
+        "(\\s+standalone\\s*=\\s*([\"'])(yes|no)\\6)?\\s*\\?>")
 
     /** Odgovor zvocnika z mejo velikosti: naprava v omrezju nam ne sme zapolniti pomnilnika. */
     fun preberiOmejeno(vhod: java.io.InputStream, meja: Int): ByteArray {
