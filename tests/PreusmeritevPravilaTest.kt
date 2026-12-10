@@ -10,6 +10,11 @@ fun main() {
     for (h in listOf("[0:0:0:0:0:0:0:1]", "[::0001]", "[::ffff:c0a8:101]", "[0:0:0:0:0:ffff:7f00:1]", "[fe80::1%25wlan0]",
             "127.1", "0x7f.0.0.1", "0177.0.0.1"))
         preveri(ZasebniNaslovi.jeZasebenGostitelj(h), "zaseben: $h")
+    // Nenavaden zapis ne sme dobiti zaupanja domacega izvora, kot cilj pa se vedno zavrne.
+    for (u in listOf("http://0x08.8.8.8/x", "http://012.0.0.1/x"))
+        preveri(P.naslednji(u, "http://192.168.1.1/") == null, "nenavaden izvor: $u")
+    preveri(P.naslednji("http://192.168.1.5/x", "http://012.0.0.1/") == null, "nenavaden cilj")
+    preveri(ZasebniNaslovi.jeZasebenGostitelj("012.0.0.1"), "osmiski zapis")
     for (h in listOf("[2606:4700::1111]", "[::ffff:808:808]", "8.8.8.8", "a.si", "1.pool.ntp.org"))
         preveri(!ZasebniNaslovi.jeZasebenGostitelj(h), "javen: $h")
     preveri(P.jePreusmeritev(302) && P.jePreusmeritev(307) && !P.jePreusmeritev(304) && !P.jePreusmeritev(200), "kode preusmeritev")

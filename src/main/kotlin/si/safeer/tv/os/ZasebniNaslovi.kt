@@ -15,6 +15,7 @@ object ZasebniNaslovi {
         if (g.startsWith("[") && g.endsWith("]")) g = g.substring(1, g.length - 1)
         if (g.isEmpty()) return false
         if (g.contains(':')) return jeZasebenIpv6(g)
+        if (jeNenavadenZapis(g)) return true
         val deli = g.split('.')
         if (deli.size == 4 && deli.all { it.isNotEmpty() && it.all(Char::isDigit) && it.length <= 3 }) {
             val s = deli.map { it.toInt() }
@@ -23,10 +24,15 @@ object ZasebniNaslovi {
                 (s[0] == 169 && s[1] == 254) || (s[0] == 172 && s[1] in 16..31) || (s[0] == 192 && s[1] == 168) ||
                 (s[0] == 100 && s[1] in 64..127)
         }
-        // 127.1, 0x7f.0.0.1, 0177.0.0.1: stevilski zapisi, ki jih sistem lahko razresi v zanko ali domace omrezje.
-        if (deli.all { STEVILKA.matches(it) } && (deli.size != 4 || deli.any { it.length > 1 && it.startsWith("0") })) return true
         if (!g.contains('.')) return true // enojno ime (npr. »nas«): samo v domacem omrezju
         return g == "localhost" || LOKALNE_PRIPONE.any { g.endsWith(it) }
+    }
+
+    /** 127.1, 0x7f.0.0.1, 012.0.0.1: sistem jih lahko razresi drugam, kot kaze zapis. Kot cilj in kot izvor brez zaupanja. */
+    fun jeNenavadenZapis(gostitelj: String): Boolean {
+        val deli = gostitelj.lowercase(Locale.ROOT).trimEnd('.').split('.')
+        return deli.size > 1 && deli.all { STEVILKA.matches(it) } &&
+            (deli.size != 4 || deli.any { it.startsWith("0x") || (it.length > 1 && it.startsWith("0")) })
     }
 
     private val LOKALNE_PRIPONE = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa", ".localdomain", ".intranet")

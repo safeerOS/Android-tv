@@ -38,7 +38,7 @@ object DlnaPravila {
         } catch (_: Exception) { null }
     }
 
-    /** Android ne pozna disallow-doctype-decl (D-V1), zato DTD zavrnemo sami; nicle ven, da ga UTF-16 ne skrije. */
+    /** Na zastavico razclenjevalnika se na Androidu ne zanasamo (D-V1), zato DTD zavrnemo sami; nicle ven, da ga UTF-16 ne skrije. */
     fun imaDtd(xml: ByteArray): Boolean {
         val t = String(xml, Charsets.ISO_8859_1).replace("\u0000", "").trimStart { it.isWhitespace() || it.code >= 0xBB }
         // Drugo kodiranje (UTF-7, EBCDIC) bi DTD skrilo pred tem iskanjem, razclenjevalnik pa bi ga bral.

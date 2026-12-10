@@ -12,7 +12,7 @@ private const val OPIS = """<?xml version="1.0"?>
 </serviceList></device></root>"""
 
 fun main() {
-    // Pregled 9. 12. 2026, D-V1: Android ne pozna disallow-doctype-decl, zato DTD zavrnemo sami; odgovor ima mejo.
+    // Pregled 9. 12. 2026, D-V1: na zastavico razclenjevalnika se ne zanasamo, DTD zavrnemo sami; odgovor ima mejo.
     for (kodiranje in listOf(Charsets.UTF_8, Charsets.UTF_16, Charsets.UTF_16LE))
         preveri(DlnaPravila.imaDtd("<?xml version=\"1.0\"?><!DOCTYPE a [<!ENTITY x SYSTEM \"file:///x\">]><a/>".toByteArray(kodiranje)), "DTD $kodiranje")
     // Kodiranje, v katerem DTD ni viden kot ASCII (UTF-7, EBCDIC), zavrnemo.

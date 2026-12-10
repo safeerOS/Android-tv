@@ -17,6 +17,7 @@ PREVERBE = [
     ("P-L3 API trgovin", "os/TrgovineAplikacij.kt", "private fun json(", ["PreusmeritevPravila.sledi", "instanceFollowRedirects = false"]),
     ("D-V2 glava samo prvotnemu gostitelju", "os/SpletniVir.kt", "private fun beri(", ["PreusmeritevPravila.sledi", "instanceFollowRedirects = false", "if (skrivne)"]),
     ("D-V3 stran toka", "os/SpletniVir.kt", "private fun beriHtmlToka(", ["PreusmeritevPravila.sledi", "instanceFollowRedirects = false"]),
+    ("D-V1 DTD pred razclenjevalnikom", "os/DlnaPravila.kt", "private fun dokument(", ["require(!imaDtd(xml))"]),
     ("D-V1 meja odgovora zvocnika", "os/Zvocniki.kt", "private fun klic(", ["DlnaPravila.preberiOmejeno"]),
 ]
 
