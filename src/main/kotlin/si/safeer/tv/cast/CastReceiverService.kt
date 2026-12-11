@@ -344,29 +344,38 @@ class CastReceiverService : Service() {
         obnavljam = true
         val shranjen = shranjenNaslov.substringAfter("://").substringBefore('/')
         HubDiscovery.poisciVse(this) { najdeni ->
-            obnavljam = false
-            // Najprej hub na shranjenem naslovu, sicer kateri koli clan kroga.
-            val h = najdeni.sortedByDescending { it.naslov.contains("//$shranjen/") }
-                .firstOrNull { it.odtis.isNotBlank() && KrogNaprave.kljucHuba(this, it.id) != null } ?: return@poisciVse
-            val kljuc = KrogNaprave.kljucHuba(this, h.id) ?: return@poisciVse
-            val odjemalec = HubTls.okhttp(okhttp3.OkHttpClient.Builder(), h.odtis, kljuc).first.build()
-            val naslov = "https://" + h.naslov.substringAfter("://").substringBefore('/') + "/cast/health"
-            odjemalec.newCall(okhttp3.Request.Builder().url(naslov).build()).enqueue(object : okhttp3.Callback {
-                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
-                    Log.i(TAG, "Hub iz kroga se ni potrdil: ${e.javaClass.simpleName}")
-                }
-                // Kakrsenkoli odgovor pomeni, da je rokovanje TLS z odtisom in kljucem uspelo.
-                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
-                    response.close()
-                    mainHandler.post {
-                        if (!isRunning || HubTls.pripetiOdtis(this@CastReceiverService) != null) return@post
-                        HubTls.shraniOdtis(this@CastReceiverService, h.odtis)
-                        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_HUB_URL, h.naslov).apply()
-                        hubUrl = h.naslov
-                        reconnectAttempts = 0
+            // Najprej hub na shranjenem naslovu, nato drugi clani kroga.
+            val kandidati = najdeni.sortedByDescending { it.naslov.contains("//$shranjen/") }
+                .filter { it.odtis.isNotBlank() && KrogNaprave.kljucHuba(this, it.id) != null }
+            fun poskusi(i: Int) {
+                val h = kandidati.getOrNull(i)
+                val kljuc = h?.let { KrogNaprave.kljucHuba(this, it.id) }
+                if (h == null || kljuc == null) { obnavljam = false; return }
+                val odjemalec = HubTls.okhttp(okhttp3.OkHttpClient.Builder(), h.odtis, kljuc).first.build()
+                val naslov = "https://" + h.naslov.substringAfter("://").substringBefore('/') + "/cast/health"
+                odjemalec.newCall(okhttp3.Request.Builder().url(naslov).build()).enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                        Log.i(TAG, "Hub iz kroga se ni potrdil: ${e.javaClass.simpleName}")
+                        mainHandler.post { poskusi(i + 1) }
                     }
-                }
-            })
+                    // Kakrsenkoli odgovor pomeni, da je rokovanje TLS z odtisom in kljucem uspelo.
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        response.close()
+                        mainHandler.post {
+                            obnavljam = false
+                            if (!isRunning || HubTls.pripetiOdtis(this@CastReceiverService) != null) return@post
+                            // Med preverjanjem je lahko uporabnik izbral drug hub ali pozabil napravo.
+                            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                            if (prefs.getString(KEY_HUB_URL, null).orEmpty() != shranjenNaslov) return@post
+                            HubTls.shraniOdtis(this@CastReceiverService, h.odtis)
+                            prefs.edit().putString(KEY_HUB_URL, h.naslov).apply()
+                            hubUrl = h.naslov
+                            reconnectAttempts = 0
+                        }
+                    }
+                })
+            }
+            poskusi(0)
         }
     }
 

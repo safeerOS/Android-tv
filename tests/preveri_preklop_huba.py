@@ -30,6 +30,8 @@ preverbe = {
     "sprejemnik brez pripetja ga obnovi samo clanu kroga (odtis in kljuc)": "obnoviPripetje()" in sprejemnik
         and "HubTls.okhttp(okhttp3.OkHttpClient.Builder(), h.odtis, kljuc)" in sprejemnik and "HubTls.shraniOdtis(this" in sprejemnik,
     "po Pozabi napravo (brez hub_url) pripetja ne obnavlja; eno iskanje naenkrat": "if (obnavljam || shranjenNaslov.isBlank()) return" in sprejemnik,
+    "obnova pripetja: pozen odgovor ne prepise novejsega naslova": "!= shranjenNaslov) return@post" in sprejemnik,
+    "obnova pripetja: po neuspehu poskusi naslednjega clana kroga": "poskusi(i + 1)" in sprejemnik,
     "ze shranjena stara pot se bere kot /cast/ticket": "/api/auth/ws-ticket" in sprejemnik,
 }
 for opis, ok in preverbe.items():
