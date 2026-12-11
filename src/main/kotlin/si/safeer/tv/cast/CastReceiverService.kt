@@ -310,6 +310,7 @@ class CastReceiverService : Service() {
         // Brez pripetega odtisa ali kljuca iz kroga bi sprejeli katerokoli potrdilo (tuj oglas mDNS) in od njega krog.
         if (HubTls.pripetiOdtis(this) == null && HubKrmilnik.kljucIzvoljenega(this) == null) {
             Log.w(TAG, "Hub se ni seznanjen (ni odtisa potrdila); ne povezujem se.")
+            obnoviPripetje()
             scheduleReconnect()
             return
         }
@@ -327,6 +328,45 @@ class CastReceiverService : Service() {
                 if (uspelo) zVstopnicoSPodpisom(naslovHuba) { naslov -> odpriPovezavo(naslov, moj) }
                 else zVstopnico(naslovHuba, controlToken()) { naslov -> odpriPovezavo(naslov, moj) }
             } else zVstopnico(naslovHuba, controlToken()) { naslov -> odpriPovezavo(naslov, moj) }
+        }
+    }
+
+    private var obnavljam = false
+
+    /**
+     * Do 2.1.239 je preklop na drug hub brez zetona izbrisal pripetje, sprejemnik pa se je vseeno povezal. Taki napravi
+     * pripetje vrnemo, a samo hubu iz kroga zaupanja, ki to dokaze s potrdilom: oglaseni odtis IN kljuc clana.
+     */
+    private fun obnoviPripetje() {
+        // Brez shranjenega naslova (npr. po "Pozabi napravo") ne pripenjamo nicesar.
+        val shranjenNaslov = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_HUB_URL, null).orEmpty()
+        if (obnavljam || shranjenNaslov.isBlank()) return
+        obnavljam = true
+        val shranjen = shranjenNaslov.substringAfter("://").substringBefore('/')
+        HubDiscovery.poisciVse(this) { najdeni ->
+            obnavljam = false
+            // Najprej hub na shranjenem naslovu, sicer kateri koli clan kroga.
+            val h = najdeni.sortedByDescending { it.naslov.contains("//$shranjen/") }
+                .firstOrNull { it.odtis.isNotBlank() && KrogNaprave.kljucHuba(this, it.id) != null } ?: return@poisciVse
+            val kljuc = KrogNaprave.kljucHuba(this, h.id) ?: return@poisciVse
+            val odjemalec = HubTls.okhttp(okhttp3.OkHttpClient.Builder(), h.odtis, kljuc).first.build()
+            val naslov = "https://" + h.naslov.substringAfter("://").substringBefore('/') + "/cast/health"
+            odjemalec.newCall(okhttp3.Request.Builder().url(naslov).build()).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    Log.i(TAG, "Hub iz kroga se ni potrdil: ${e.javaClass.simpleName}")
+                }
+                // Kakrsenkoli odgovor pomeni, da je rokovanje TLS z odtisom in kljucem uspelo.
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    response.close()
+                    mainHandler.post {
+                        if (!isRunning || HubTls.pripetiOdtis(this@CastReceiverService) != null) return@post
+                        HubTls.shraniOdtis(this@CastReceiverService, h.odtis)
+                        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_HUB_URL, h.naslov).apply()
+                        hubUrl = h.naslov
+                        reconnectAttempts = 0
+                    }
+                }
+            })
         }
     }
 

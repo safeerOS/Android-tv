@@ -27,6 +27,9 @@ preverbe = {
         and "preveriHub(\"https://$gostitelj:${info.port}\", null)" not in k,
     "prezrt hub na shranjenem naslovu se se vrne iskalcu": re.search(r"izid == IzvolitevHuba\.Preklop\.PREZRI\) \{\s*(//[^\n]*\s*)?if \(istiHub\(znani, naslov\)\) zakljuci\(naslov\)", k),
     "privzeta pot za vstopnico je /cast/ticket": '?: "/cast/ticket"' in k and "/api/auth/ws-ticket\"" not in k,
+    "sprejemnik brez pripetja ga obnovi samo clanu kroga (odtis in kljuc)": "obnoviPripetje()" in sprejemnik
+        and "HubTls.okhttp(okhttp3.OkHttpClient.Builder(), h.odtis, kljuc)" in sprejemnik and "HubTls.shraniOdtis(this" in sprejemnik,
+    "po Pozabi napravo (brez hub_url) pripetja ne obnavlja; eno iskanje naenkrat": "if (obnavljam || shranjenNaslov.isBlank()) return" in sprejemnik,
     "ze shranjena stara pot se bere kot /cast/ticket": "/api/auth/ws-ticket" in sprejemnik,
 }
 for opis, ok in preverbe.items():
