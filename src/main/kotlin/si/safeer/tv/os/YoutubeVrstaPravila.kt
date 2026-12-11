@@ -44,7 +44,7 @@ object YoutubeVrstaPravila {
 
     /**
      * Sledenje nepreverjenemu znaku okvirja drugega izvora (SpletniIgralec): [igra] = znak v zadnjih [NEPREVERJENO_ROK_MS];
-     * [dolgIgra] = poleg tega trajanje (d) vsaj [NEPREVERJENO_DOLGO_S] in cas t v zadnjih [NEPREVERJENO_ENAKOMERNIH]
+     * [dolgIgra] = poleg tega cas t (trajanje d se ne uposteva vec, 11. 12. 2026) v zadnjih [NEPREVERJENO_ENAKOMERNIH]
      * porocilih narasca enakomerno (prirastek t med 0,5- in 1,5-kratnikom casa med porociloma po uri strani, [cas] = cas
      * prejema v ms). Samo za odlog zastoja: dolgIgra ga odlozi brez meje (skladba, ki igra, se ne preskoci), igra najvec za
      * [NEPREVERJENO_PODALJSEK_MS]. Stoji t (zamrznjen oglas, prazen predvajalnik) - stevec na 0, velja meja.
@@ -54,11 +54,9 @@ object YoutubeVrstaPravila {
         private var prejT = -1.0
         private var prejCas = -1.0
         private var enakomernih = 0
-        private var trajanje = 0.0
 
         fun znak(t: Double, d: Double, cas: Double, zdajMs: Long) {
             zadnjiZnak = zdajMs
-            trajanje = if (d.isFinite() && d > 0.0) d else 0.0
             if (!t.isFinite() || t <= 0.0 || !cas.isFinite() || cas < 0.0) { enakomernih = 0; prejT = -1.0; prejCas = -1.0; return }
             if (cas == prejCas) return  // isto porocilo okvirja kot ob prejsnjem tiku
             if (prejT >= 0.0 && cas > prejCas) {
@@ -72,8 +70,9 @@ object YoutubeVrstaPravila {
 
         fun igra(zdajMs: Long): Boolean = nepreverjenoIgra(zadnjiZnak, zdajMs)
 
-        fun dolgIgra(zdajMs: Long): Boolean =
-            igra(zdajMs) && trajanje >= NEPREVERJENO_DOLGO_S && enakomernih >= NEPREVERJENO_ENAKOMERNIH
+        // Lastnik 11. 12. 2026: trajanja ne zahtevamo vec (okvir ga pogosto ne javi ali je kratko) - skladba, ki igra, se ni
+        // smela po 45 s znova nalagati. Zamrznjen oglas ali prazen predvajalnik ima t, ki stoji, in ga stevec ne sprejme.
+        fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) && enakomernih >= NEPREVERJENO_ENAKOMERNIH
     }
 
     /**

@@ -53,9 +53,11 @@ fun main() {
         return null
     }
     preveriEnako("N4: CDN skladba d=200 s igra 3 min: ni preskoka", null, prviZastojOb(180, 200.0, tTece = true))
-    preveriEnako("N4: oglas d=30 s igra 2 min: zastoj pri 45 s", 45_000L, prviZastojOb(120, 30.0, tTece = true))
+    // Lastnik 11. 12. 2026 (TV): glasba se je vsako skladbo po ~45 s ustavila in zacela znova (zapis »vgradni predvajalnik brez
+    // polozaja v 15 s, polna stran« ob skladbi, ki je igrala). Okvir, ki enakomerno steje cas, igra - ne glede na javljeno trajanje.
+    preveriEnako("11. 12.: okvir z enakomernim casom (d=30 s) igra 2 min: ni ponovnega nalaganja", null, prviZastojOb(120, 30.0, tTece = true))
     preveriEnako("N4: d=200 s, t stoji: zastoj pri 45 s", 45_000L, prviZastojOb(120, 200.0, tTece = false))
-    preveriEnako("N4: brez trajanja (d=0): zastoj pri 45 s", 45_000L, prviZastojOb(120, 0.0, tTece = true))
+    preveriEnako("11. 12.: okvir z enakomernim casom brez trajanja (d=0) igra 2 min: ni ponovnega nalaganja", null, prviZastojOb(120, 0.0, tTece = true))
     // Isto porocilo dvakrat (tik pred novim porocilom) ne podre stetja; skok t (preskok v posnetku) ga podre.
     val sl = YoutubeVrstaPravila.NepreverjenoSledenje()
     for (s in 0..3) { sl.znak(1.0 + s, 200.0, 1_000.0 + s * 1_000, 10_000L + s * 1_000); sl.znak(1.0 + s, 200.0, 1_000.0 + s * 1_000, 10_500L + s * 1_000) }
