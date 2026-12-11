@@ -62,7 +62,7 @@ object EmudhraOpozorilo {
         if (!zastavica.prviZaNavigacijo(safeUrl)) return true
 
         zastavica.zabeleziBlokiraniUrl(safeUrl)
-        android.util.Log.e("SafeerSecurity", "BLOKIRANO eMudhra: kompromitiran vmesni overitelj za $safeUrl")
+        android.util.Log.e("SafeerSecurity", "BLOKIRANO eMudhra: kompromitiran vmesni overitelj za ${si.safeer.tv.os.Zasebno.zaDnevnik(safeUrl)}")
         view.stopLoading()
 
         val host = try {

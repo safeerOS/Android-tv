@@ -29,7 +29,7 @@ class SpletIkone(context: Context, private val obSpremembi: () -> Unit) {
         if (preberi(url).isNotEmpty() || !zacete.add(url)) return
         opravila.execute {
             val ikona = try { prenesiIkono(url) } catch (e: Throwable) {
-                Log.d("SafeerSpletIkone", "Ikone za ${url.take(80)} ni bilo mogoce dobiti: ${e.message}"); ""
+                Log.d("SafeerSpletIkone", "Ikone za ${si.safeer.tv.os.Zasebno.zaDnevnik(url)} ni bilo mogoce dobiti: ${e.javaClass.simpleName}"); ""
             }
             if (ikona.isNotEmpty()) {
                 try {

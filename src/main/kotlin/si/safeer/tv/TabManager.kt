@@ -124,7 +124,7 @@ class TabManager(
             val idx = tabs.indexOf(victim)
             roki.remove(victim.id)?.let(glavna::removeCallbacks)
             try { victim.webView?.destroy() } catch (_: Exception) {}
-            Log.i(TAG, "zavrzen zavihek: ${victim.url.take(60)}")
+            Log.i(TAG, "zavrzen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(victim.url)}")
             if (idx >= 0) tabs.removeAt(idx)
         }
     }
@@ -411,7 +411,7 @@ class TabManager(
         try { w.stopLoading(); w.onPause(); w.destroy() } catch (e: Exception) {
             Log.w(TAG, "Pogleda ni bilo mogoce uniciti: ${e.message}")
         }
-        Log.i(TAG, "zamrznjen zavihek: ${naslov.take(60)}")
+        Log.i(TAG, "zamrznjen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
         Log.i(TAG, "unicen WebView: zamrznjen zavihek")
         if (zivihPogledov() == 0) try { naVsiSpijo?.invoke() } catch (e: Exception) { Log.w(TAG, "sprostitev po spanju: ${e.message}") }
     }
@@ -462,7 +462,7 @@ class TabManager(
         } catch (e: Exception) {
             Log.w(TAG, "Zavihka ni bilo mogoce prebuditi: ${e.message}")
         }
-        Log.i(TAG, "obnovljen zavihek: ${naslov.take(60)}")
+        Log.i(TAG, "obnovljen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
         return w
     }
 
@@ -547,14 +547,14 @@ class TabManager(
             container.addView(nov)
             tab.spi = false
             nov.loadUrl(zaNalozit)
-            Log.i(TAG, "obnovljen zavihek po smrti rendererja: ${zaNalozit.take(60)}")
+            Log.i(TAG, "obnovljen zavihek po smrti rendererja: ${si.safeer.tv.os.Zasebno.zaDnevnik(zaNalozit)}")
         } else {
             // Zavihka v ozadju ne budimo: naj pocaka, da ga uporabnik res zeli.
             tab.webView = null
             tab.spi = true
             tab.pogledSvez = true
             tab.spalniNaslov = zaNalozit
-            Log.i(TAG, "zamrznjen zavihek po smrti rendererja: ${zaNalozit.take(60)}")
+            Log.i(TAG, "zamrznjen zavihek po smrti rendererja: ${si.safeer.tv.os.Zasebno.zaDnevnik(zaNalozit)}")
         }
         notifyUpdated()
     }
@@ -570,7 +570,7 @@ class TabManager(
         // Pregled lupine 5. 11. 2026: WebView najprej iz drevesa pogledov, nato destroy (Android: unicen pogled ne sme
         // ostati pripet - aktivni zavihek je bil se v vsebniku).
         tabToClose.webView?.let { wv -> (wv.parent as? ViewGroup)?.removeView(wv); wv.destroy() }
-        Log.i(TAG, "zavrzen zavihek: ${tabToClose.url.take(60)}")
+        Log.i(TAG, "zavrzen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(tabToClose.url)}")
         tabs.removeAt(idx)
         nedavni.remove(tabId)
         if (prejsnjiId == tabId) prejsnjiId = null
@@ -590,7 +590,7 @@ class TabManager(
         for (tab in tabs) {
             roki.remove(tab.id)?.let(glavna::removeCallbacks)
             tab.webView?.let { wv -> (wv.parent as? ViewGroup)?.removeView(wv); wv.destroy() }
-            Log.i(TAG, "zavrzen zavihek: ${tab.url.take(60)}")
+            Log.i(TAG, "zavrzen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(tab.url)}")
         }
         tabs.clear()
         nedavni.clear()

@@ -1255,7 +1255,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 val msg = consoleMessage?.message() ?: ""
                 val line = consoleMessage?.lineNumber() ?: 0
                 val src = consoleMessage?.sourceId() ?: ""
-                android.util.Log.d("SafeerConsole", "[$src:$line] $msg")
+                android.util.Log.d("SafeerConsole", "[${si.safeer.tv.os.Zasebno.zaDnevnik(src)}:$line] ${if (BuildConfig.DEBUG) msg else ""}")
                 return true
             }
         }

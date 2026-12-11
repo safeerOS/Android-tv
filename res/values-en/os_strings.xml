@@ -733,6 +733,8 @@
     <string name="apk_vir_naprava">this device</string>
     <string name="apk_podrobno">Package: %1$s · source: %2$s · %3$s MB</string>
     <string name="apk_podpisnik">Signer (SHA-256): %1$s</string>
+    <string name="apk_drug_podpisnik">%1$s was not installed: it is not signed by the same publisher as the app already on this device. If you really want to switch, uninstall the old app first.</string>
+    <string name="apk_ni_safeer">%1$s was not installed: it uses a Safeer app name but is not signed by Safeer.</string>
     <string name="apk_znizanje">Warning: this is an OLDER version than the installed one.</string>
     <string name="apk_posodobitve">Safeer does not update this app by itself.</string>
     <string name="apk_namescena">“%1$s” is installed.</string>

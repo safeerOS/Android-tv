@@ -2283,7 +2283,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         var odloceno = false
 
         fun zavrzi(razlog: String, naslov: String) {
-            android.util.Log.i("SafeerPojavno", "$razlog: ${naslov.take(90)}")
+            android.util.Log.i("SafeerPojavno", "$razlog: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
             // Pogleda ne unicujemo znotraj njegovega lastnega povratnega klica - Chromium
             // je takrat se sredi obdelave navigacije. Pospravimo ga v naslednjem obhodu.
             pogled.post { tabManager.zavrziPojavni(pogled) }
@@ -2306,7 +2306,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 }
                 odlocitev == SpletVarnostPravila.PojavnoOkno.ISTI_ZAVIHEK -> {
                     zadnjePojavno = naslov to zdaj
-                    android.util.Log.i("SafeerPojavno", "Povezava v istem zavihku: ${naslov.take(90)}")
+                    android.util.Log.i("SafeerPojavno", "Povezava v istem zavihku: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
                     pogled.post {
                         tabManager.zavrziPojavni(pogled)
                         try { starsevski?.loadUrl(naslov) } catch (_: Throwable) {}
@@ -2315,7 +2315,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 }
                 odlocitev == SpletVarnostPravila.PojavnoOkno.NOV_ZAVIHEK -> {
                     zadnjePojavno = naslov to zdaj
-                    android.util.Log.i("SafeerPojavno", "Povezava v novem zavihku: ${naslov.take(90)}")
+                    android.util.Log.i("SafeerPojavno", "Povezava v novem zavihku: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
                     pogled.post {
                         tabManager.zavrziPojavni(pogled)
                         // Tuja domena iz spletne aplikacije: navaden zavihek brskalnika z naslovno vrstico.
@@ -2342,7 +2342,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                     // kot je - tako ostane povezava z izvorno stranjo (window.opener).
                     val lupina = (pogled.url ?: "") == "about:blank"
                     if (lupina) {
-                        android.util.Log.i("SafeerPojavno", "Prijava v novem zavihku: ${naslov.take(90)}")
+                        android.util.Log.i("SafeerPojavno", "Prijava v novem zavihku: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
                         pogled.post {
                             tabManager.zavrziPojavni(pogled)
                             try {
@@ -2359,7 +2359,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                         pogled.post {
                             try {
                                 tabManager.posvoji(pogled, naslov, odpiralec)
-                                android.util.Log.i("SafeerPojavno", "Prijavno okno odprto: ${naslov.take(90)}")
+                                android.util.Log.i("SafeerPojavno", "Prijavno okno odprto: ${si.safeer.tv.os.Zasebno.zaDnevnik(naslov)}")
                             } catch (e: Throwable) {
                                 android.util.Log.w("SafeerPojavno", "Zavihka ni bilo mogoce odpreti: ${e.message}")
                                 tabManager.zavrziPojavni(pogled)

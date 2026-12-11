@@ -174,6 +174,15 @@ object NamestiApk {
                 .setPositiveButton(android.R.string.ok, null))
             return
         }
+        // Neodvisni pregled 9. 12. 2026 (P-H1): tuj podpisnik namescene aplikacije in ponarejen Safeer se ne namestita.
+        NamestitevPravila.zavrnitev(paket, NamestitevSeja.rodovnikApk(a, f), NamestitevSeja.podpisnikiPaketa(a, paket),
+            NamestitevSeja.nasiPodpisniki(a))?.let { z ->
+            f.delete()
+            val besedilo = if (z == NamestitevPravila.Zavrnitev.DRUG_PODPISNIK) R.string.apk_drug_podpisnik else R.string.apk_ni_safeer
+            pokazi(graditelj(a).setTitle(R.string.apk_naslov).setMessage(a.getString(besedilo, ime))
+                .setPositiveButton(android.R.string.ok, null))
+            return
+        }
         val namescena = try { a.packageManager.getPackageInfo(paket, 0).versionName } catch (_: Throwable) { null }
         val sporocilo = if (namescena != null) a.getString(R.string.apk_vprasanje_posodobi, ime, razlicica.ifBlank { "?" }, namescena)
             else a.getString(R.string.apk_vprasanje, ime, razlicica.ifBlank { "?" })

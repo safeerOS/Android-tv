@@ -735,6 +735,8 @@
     <string name="apk_vir_naprava">ta naprava</string>
     <string name="apk_podrobno">Paket: %1$s · vir: %2$s · %3$s MB</string>
     <string name="apk_podpisnik">Podpisnik (SHA-256): %1$s</string>
+    <string name="apk_drug_podpisnik">Aplikacije %1$s nisem namestil: nima istega podpisnika kot aplikacija, ki je že na napravi. Če jo res želiš zamenjati, najprej odstrani staro.</string>
+    <string name="apk_ni_safeer">Aplikacije %1$s nisem namestil: uporablja ime Safeerjeve aplikacije, a je ni podpisal Safeer.</string>
     <string name="apk_znizanje">Opozorilo: to je STAREJŠA različica od nameščene.</string>
     <string name="apk_posodobitve">Safeer te aplikacije ne posodablja sam.</string>
     <string name="apk_namescena">»%1$s« je nameščena.</string>

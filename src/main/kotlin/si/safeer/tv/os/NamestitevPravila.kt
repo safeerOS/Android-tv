@@ -83,6 +83,29 @@ object NamestitevPravila {
     /** Safeerjeve aplikacije (applicationId okusov v build.gradle in Safeer Browser za telefon) - Grok 8, S8. */
     val SAFEER_PAKETI = setOf("si.safeer.tv", "si.safeer.os", "si.safeer.tablet", "si.safeer.phone", "si.safeer.player", "com.safeer.mobile.browser")
 
+    /** Odtis kljuca izdaje Safeer Browser za telefon (drug kljuc kot Safeer OS). */
+    const val PODPIS_MOBILNEGA = "442b4a455551887ddb7bb2f2f62cc1574ee3ef0eebb56246a2e425c9e9d9cc55"
+
+    enum class Zavrnitev { DRUG_PODPISNIK, NI_SAFEER }
+
+    /**
+     * P-H1 (pregled 9. 12. 2026): APK, ki ga ne ponudimo v namestitev. [apk]: podpisniki APK z zgodovino zamenjave
+     * kljuca; [namescena]: podpisniki namescene aplikacije istega paketa (null = ni namescena); [nasi]: podpisniki tega
+     * Safeerja. Kadar Android podpisa APK ne da, odloci sistem.
+     */
+    fun zavrnitev(paket: String, apk: Collection<String>, namescena: Collection<String>?, nasi: Collection<String>): Zavrnitev? {
+        val a = apk.map { it.lowercase() }.toSet()
+        // Najprej ponarejen Safeer (tudi brez podpisa): ob njem ne svetujemo, naj se pravi odstrani.
+        if (paket in SAFEER_PAKETI && nasi.isNotEmpty()) {
+            val dovoljeni = nasi.map { it.lowercase() } +
+                if (paket == "com.safeer.mobile.browser") listOf(PODPIS_MOBILNEGA) else emptyList()
+            if (dovoljeni.none { it in a }) return Zavrnitev.NI_SAFEER
+        }
+        // Tuja aplikacija, ki ji Android podpisa ne da: odloci sistem.
+        val stari = namescena.orEmpty().map { it.lowercase() }
+        return if (a.isNotEmpty() && stari.isNotEmpty() && stari.none { it in a }) Zavrnitev.DRUG_PODPISNIK else null
+    }
+
     /**
      * SessionParams.setRequireUserAction: Safeerjeve aplikacije (posodobitev iz safeer.si ali nas podpis) brez
      * dodatnega okna Androida - uporabnik je »Namesti« ze potrdil v Safeerju. Android okno vseeno pokaze, ce pogoji niso

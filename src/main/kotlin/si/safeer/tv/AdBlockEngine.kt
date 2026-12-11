@@ -373,7 +373,7 @@ object AdBlockEngine {
 
         if (vgrajeno || poSeznamih) {
             blockedAdsCount.incrementAndGet()
-            android.util.Log.d("SafeerAdBlock", "blokirano: ${url.take(120)}")
+            android.util.Log.d("SafeerAdBlock", "blokirano: ${si.safeer.tv.os.Zasebno.zaDnevnik(url)}")
             onAdBlocked?.invoke()
 
             val blokada = vrstaBlokade(lower, accept, isMainFrame)

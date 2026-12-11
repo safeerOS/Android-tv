@@ -3,6 +3,7 @@ package si.safeer.tv.os
 import si.safeer.tv.os.NamestitevPravila.Izvor
 import si.safeer.tv.os.NamestitevPravila.Odziv
 import si.safeer.tv.os.NamestitevPravila.Podpis
+import si.safeer.tv.os.NamestitevPravila.Zavrnitev
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -103,6 +104,26 @@ fun main() {
     check(!NamestitevPravila.pravaPosodobitev("si.safeer.os", 136, "si.safeer.os", 134, 135))
     check(!NamestitevPravila.pravaPosodobitev("si.safeer.tv", 135, "si.safeer.os", 134, 135))
     check(NamestitevPravila.pravaPosodobitev("si.safeer.os", 135, "si.safeer.os", 134, 0))
+
+    // P-H1: tuj podpisnik namescene aplikacije in ponarejen Safeer se zavrneta; nova tuja aplikacija ne.
+    val nasMali = listOf("ab".repeat(32))
+    val mobilni = listOf(NamestitevPravila.PODPIS_MOBILNEGA)
+    fun z(paket: String, apk: List<String>, namescena: List<String>?, n: List<String> = nas) =
+        NamestitevPravila.zavrnitev(paket, apk, namescena, n)
+    check(z("com.primer", tuj, nas) == Zavrnitev.DRUG_PODPISNIK)
+    check(z("com.primer", tuj, tuj) == null)
+    check(z("com.primer", nas + tuj, tuj) == null) // zamenjan kljuc: stari je v zgodovini APK
+    check(z("com.primer", emptyList(), tuj) == null) // Android podpisa ni dal: odloci sistem
+    check(z("com.primer", tuj, null) == null)
+    check(z("si.safeer.os", tuj, null) == Zavrnitev.NI_SAFEER)
+    check(z("si.safeer.os", nasMali, null) == null)
+    check(z("si.safeer.os", emptyList(), null) == Zavrnitev.NI_SAFEER) // Safeerjevo ime brez podpisa: ne
+    check(z("si.safeer.os", tuj, nas) == Zavrnitev.NI_SAFEER) // ponaredku ne svetujemo odstranitve pravega
+    check(z("si.safeer.os", tuj, null, emptyList()) == null)
+    check(z("com.safeer.mobile.browser", mobilni, null) == null)
+    check(z("com.safeer.mobile.browser", nasMali, null) == null)
+    check(z("com.safeer.mobile.browser", tuj, null) == Zavrnitev.NI_SAFEER)
+    check(z("si.safeer.os", mobilni, null) == Zavrnitev.NI_SAFEER)
 
     println("NamestitevPravilaTest: OK")
 }

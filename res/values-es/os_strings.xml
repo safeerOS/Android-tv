@@ -725,6 +725,8 @@
     <string name="apk_vir_naprava">este dispositivo</string>
     <string name="apk_podrobno">Paquete: %1$s · origen: %2$s · %3$s MB</string>
     <string name="apk_podpisnik">Firmante (SHA-256): %1$s</string>
+    <string name="apk_drug_podpisnik">No se ha instalado %1$s: no está firmada por el mismo editor que la aplicación ya instalada. Si quieres cambiarla, desinstala primero la antigua.</string>
+    <string name="apk_ni_safeer">No se ha instalado %1$s: usa un nombre de Safeer, pero no está firmada por Safeer.</string>
     <string name="apk_znizanje">Aviso: esta es una versión ANTERIOR a la instalada.</string>
     <string name="apk_posodobitve">Safeer no actualiza esta aplicación por sí solo.</string>
     <string name="apk_namescena">«%1$s» está instalada.</string>

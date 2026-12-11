@@ -467,7 +467,7 @@ object ThreatBlockEngine {
             // "sites.google.com" kot malware, ki ga nikoli ne uporabimo, ne sme prepreciti obvoza ene lazne poti.
             val m = checkThreat(if (isUrl) clean else "https://$clean/")
             if (m != null && isCriticalThreat(m.category)) {
-                android.util.Log.w("SafeerSecurity", "Zero-Bypass: zavrnjen obvoz za kritično grožnjo '$clean'")
+                android.util.Log.w("SafeerSecurity", "Zero-Bypass: zavrnjen obvoz za kritično grožnjo '$host'")
                 return
             }
             sessionBypassedDomains.add(clean)
@@ -476,7 +476,7 @@ object ThreatBlockEngine {
         val local = lokalno(host)
         val signed = signedMatch(if (isUrl) clean else "https://$clean/", host)
         if (listOfNotNull(local, signed).any { isCriticalThreat(it.category) }) {
-            android.util.Log.w("SafeerSecurity", "Zero-Bypass: zavrnjen obvoz za kritično grožnjo '$clean'")
+            android.util.Log.w("SafeerSecurity", "Zero-Bypass: zavrnjen obvoz za kritično grožnjo '$host'")
             return
         }
         sessionBypassedDomains.add(clean)

@@ -725,6 +725,8 @@
     <string name="apk_vir_naprava">dieses Gerät</string>
     <string name="apk_podrobno">Paket: %1$s · Quelle: %2$s · %3$s MB</string>
     <string name="apk_podpisnik">Signierer (SHA-256): %1$s</string>
+    <string name="apk_drug_podpisnik">%1$s wurde nicht installiert: Die App stammt nicht vom selben Herausgeber wie die bereits installierte. Zum Wechseln zuerst die alte App deinstallieren.</string>
+    <string name="apk_ni_safeer">%1$s wurde nicht installiert: Die App verwendet einen Safeer-Namen, ist aber nicht von Safeer signiert.</string>
     <string name="apk_znizanje">Warnung: Dies ist eine ÄLTERE Version als die installierte.</string>
     <string name="apk_posodobitve">Safeer aktualisiert diese App nicht selbst.</string>
     <string name="apk_namescena">„%1$s“ ist installiert.</string>

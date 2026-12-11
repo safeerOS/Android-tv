@@ -69,13 +69,30 @@ object NamestitevSeja {
 
     /** Odtisi SHA-256 potrdil APK v datoteki; prazno, ce jih Android ne da. */
     fun podpisnikiApk(ctx: Context, f: File): List<String> = try {
-        odtisi(ctx.packageManager.getPackageArchiveInfo(f.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES))
+        odtisi(ctx.packageManager.getPackageArchiveInfo(f.absolutePath, ZASTAVICE_ARHIVA))
     } catch (_: Throwable) { emptyList() }
 
-    private fun odtisi(pi: PackageInfo?): List<String> {
-        val si = pi?.signingInfo ?: return emptyList()
+    /** Odtisi podpisnikov namescene aplikacije; null, ce ni namescena. */
+    fun podpisnikiPaketa(ctx: Context, paket: String): List<String>? = try {
+        odtisi(ctx.packageManager.getPackageInfo(paket, PackageManager.GET_SIGNING_CERTIFICATES))
+    } catch (_: Throwable) { null }
+
+    /** Kot [podpisnikiApk], z zgodovino zamenjave kljuca (posodobitev z novim kljucem ostane dovoljena). */
+    fun rodovnikApk(ctx: Context, f: File): List<String> = try {
+        odtisi(ctx.packageManager.getPackageArchiveInfo(f.absolutePath, ZASTAVICE_ARHIVA), zgodovina = true)
+    } catch (_: Throwable) { emptyList() }
+
+    /** Android 9 potrdil arhiva ne zbere brez GET_SIGNATURES (signingInfo je null). */
+    @Suppress("DEPRECATION")
+    private const val ZASTAVICE_ARHIVA = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+
+    @Suppress("DEPRECATION")
+    private fun odtisi(pi: PackageInfo?, zgodovina: Boolean = false): List<String> {
+        val si = pi?.signingInfo ?: return pi?.signatures.orEmpty()
+            .map { NamestitevPravila.hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }
         // Trenutni podpisniki (brez potrdil iz zgodovine zamenjave kljuca): za posodobitev mora biti podpis isti.
-        val potrdila = si.apkContentsSigners ?: return emptyList()
+        val trenutni = si.apkContentsSigners ?: return emptyList()
+        val potrdila = if (zgodovina) trenutni + si.signingCertificateHistory.orEmpty() else trenutni
         return potrdila.map { NamestitevPravila.hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }
     }
 
