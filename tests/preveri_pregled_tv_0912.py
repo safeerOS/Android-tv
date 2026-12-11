@@ -29,11 +29,12 @@ telo = dat[j:dat.find("\n    }\n", j)]
 preveri("A-H2: zetonVelja preveri dostop tudi brez zahtevaDeljenje", "if (ctx != null && !zahtevaDeljenje)" in telo and "Zmoznost.PREDVAJALNIK" in telo)
 
 nam = (SRC / "os/NamestiApk.kt").read_text(encoding="utf-8")
-preveri("P-H1: pogovor namestitve pokaze podpisnika APK", "NamestitevSeja.podpisnikiApk(a, f)" in nam and "R.string.apk_podpisnik" in nam)
+preveri("P-H1: pogovor namestitve pokaze podpisnika APK", "podpisniki.firstOrNull()" in nam and "R.string.apk_podpisnik" in nam)
 preveri("P-H1: pogovor namestitve zavrne tujega podpisnika in ponarejen Safeer", "NamestitevPravila.zavrnitev(" in nam)
 for d in ("values", "values-en", "values-sl", "values-de", "values-es", "values-fr", "values-it"):
     sd = (KOREN / "res" / d / "os_strings.xml").read_text(encoding="utf-8")
     preveri(f"P-H1: besedili zavrnitve v {d}", 'name="apk_drug_podpisnik"' in sd and 'name="apk_ni_safeer"' in sd)
+preveri("P-H1: podpis APK se bere v niti prenosa, enkrat", nam.count("rodovnikApk(") == 1 and "NamestitevSeja.rodovnikApk(a, cilj)" in nam)
 preveri("P-M3: pogovor opozori pri nizji razlicici", "jeZnizanje(a, f, paket)" in nam and "R.string.apk_znizanje" in nam)
 for d in ("values", "values-en", "values-sl", "values-de", "values-es", "values-fr", "values-it"):
     sd = (KOREN / "res" / d / "os_strings.xml").read_text(encoding="utf-8")

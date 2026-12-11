@@ -134,9 +134,11 @@ object NamestiApk {
                     if (!NamestitevPravila.popolnPrenos(vse, skupaj)) throw IllegalStateException("nepopoln")
                     h
                 }
+                // Podpis beremo tu: pri velikem APK (Android 9 preveri vso datoteko) glavna nit ne sme cakati.
+                val podpisniki = NamestitevSeja.rodovnikApk(a, cilj)
                 glavna.post {
                     try { okno.dismiss() } catch (_: Throwable) { }
-                    if (!prekinjeno.get() && !a.isFinishing) vprasaj(a, cilj, vir, vsota, izvor, pricakovanPaket)
+                    if (!prekinjeno.get() && !a.isFinishing) vprasaj(a, cilj, vir, vsota, izvor, pricakovanPaket, podpisniki)
                 }
             } catch (t: Throwable) {
                 cilj.delete()
@@ -158,7 +160,7 @@ object NamestiApk {
         }
     } catch (_: Throwable) { null }
 
-    private fun vprasaj(a: Activity, f: File, vir: String, vsota: String, izvor: Izvor, pricakovanPaket: String?) {
+    private fun vprasaj(a: Activity, f: File, vir: String, vsota: String, izvor: Izvor, pricakovanPaket: String?, podpisniki: List<String>) {
         val p = podatki(a, f)
         if (p == null) {
             f.delete()
@@ -175,7 +177,7 @@ object NamestiApk {
             return
         }
         // Neodvisni pregled 9. 12. 2026 (P-H1): tuj podpisnik namescene aplikacije in ponarejen Safeer se ne namestita.
-        NamestitevPravila.zavrnitev(paket, NamestitevSeja.rodovnikApk(a, f), NamestitevSeja.podpisnikiPaketa(a, paket),
+        NamestitevPravila.zavrnitev(paket, podpisniki, NamestitevSeja.podpisnikiPaketa(a, paket),
             NamestitevSeja.nasiPodpisniki(a))?.let { z ->
             f.delete()
             val besedilo = if (z == NamestitevPravila.Zavrnitev.DRUG_PODPISNIK) R.string.apk_drug_podpisnik else R.string.apk_ni_safeer
@@ -190,7 +192,7 @@ object NamestiApk {
         val mb = String.format(java.util.Locale.getDefault(), "%.1f", f.length() / 1048576.0)
         var podrobno = a.getString(R.string.apk_podrobno, paket, vir, mb)
         // Neodvisni pregled 9. 12. 2026 (P-H1, P-M3): podpisnik APK je viden pred namestitvijo, nizja razlicica je oznacena.
-        NamestitevSeja.podpisnikiApk(a, f).firstOrNull()?.let { podrobno += "\n" + a.getString(R.string.apk_podpisnik, it.take(32)) }
+        podpisniki.firstOrNull()?.let { podrobno += "\n" + a.getString(R.string.apk_podpisnik, it.take(32)) }
         if (jeZnizanje(a, f, paket)) podrobno += "\n" + a.getString(R.string.apk_znizanje)
         pokazi(graditelj(a).setTitle(R.string.apk_naslov)
             .setMessage(sporocilo + "\n\n" + podrobno + "\n\n" + a.getString(R.string.apk_opozorilo) + " " + a.getString(R.string.apk_posodobitve))
