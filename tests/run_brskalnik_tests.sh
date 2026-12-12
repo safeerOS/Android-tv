@@ -29,6 +29,7 @@ pozeni() {
 }
 
 pozeni BesediloVelikostPravilaTest "" "$S/BesediloVelikostPravila.kt" "$TEST_DIR/BesediloVelikostPravilaTest.kt"
+pozeni ObnovaPoSmrtiPravilaTest "" "$S/ObnovaPoSmrtiPravila.kt" "$TEST_DIR/ObnovaPoSmrtiPravilaTest.kt"
 
 if [ "$PADLO" -gt 0 ]; then echo "PADLO: $PADLO"; exit 1; fi
 echo "VSE OK"

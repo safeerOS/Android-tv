@@ -1,0 +1,19 @@
+package si.safeer.tv
+
+/**
+ * Obnova zavihka po smrti izrisovalnika (pregled 2.1.241, A6; na 2 GB TV je smrt izrisovalnika običajna). Cista odločitev za
+ * [TabManager.obnoviPoSmrti], preizkus tests/ObnovaPoSmrtiPravilaTest.kt.
+ */
+object ObnovaPoSmrtiPravila {
+    /**
+     * [fokus]: novi pogled zahteva fokus (daljinec ne sme na orodno vrstico). [zgodovinaIzStarega]: zgodovina se prenese iz starega
+     * pogleda (saveState/restoreState) namesto golega loadUrl. [pocistiShranjeno]: shranjeno stanje zavihka se zavrže, sicer ga
+     * zbudi() obnovi z restoreState in znova naloži stran, ki je podrla izrisovalnik (zaobide zaščito pred zanko sesutij).
+     */
+    class Odlocitev(val fokus: Boolean, val zgodovinaIzStarega: Boolean, val pocistiShranjeno: Boolean)
+
+    /** [ponovitev]: ista stran je izrisovalnik podrla ze v [TabManager] nastavljenem casu; nalozi se domaca stran. */
+    fun odlocitev(bilAktiven: Boolean, ponovitev: Boolean): Odlocitev =
+        if (bilAktiven) Odlocitev(fokus = true, zgodovinaIzStarega = !ponovitev, pocistiShranjeno = false)
+        else Odlocitev(fokus = false, zgodovinaIzStarega = false, pocistiShranjeno = true)
+}

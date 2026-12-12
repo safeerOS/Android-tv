@@ -533,10 +533,18 @@ class TabManager(
             (if (ponovitev) "stran se je sesula dvakrat, odpiram domaco stran: "
              else "obnavljam zavihek ") + naslov.take(60))
 
+        val odl = ObnovaPoSmrtiPravila.odlocitev(bilAktiven, ponovitev)
+        // Zgodovino zavihka vzamemo iz starega pogleda, dokler ga se ne unicimo (navigacijski seznam je v procesu brskalnika, ne v izrisovalniku).
+        val zgodovina = if (odl.zgodovinaIzStarega) Bundle().also { b ->
+            try { stari.saveState(b) } catch (_: Exception) { b.clear() }
+        }.takeIf { !it.isEmpty } else null
+
         try { (stari.parent as? ViewGroup)?.removeView(stari) } catch (_: Exception) {}
         try { stari.destroy() } catch (_: Exception) {}
 
         tab.url = zaNalozit
+        // Shranjeno stanje bi zbudi() obnovilo z restoreState in znova nalozilo stran, ki je podrla izrisovalnik (zanka).
+        if (odl.pocistiShranjeno) tab.shranjenoStanje = null
 
         if (bilAktiven) {
             val nov = ustvariPogled(container.context)
@@ -546,7 +554,9 @@ class TabManager(
             container.removeAllViews()
             container.addView(nov)
             tab.spi = false
-            nov.loadUrl(zaNalozit)
+            if (zgodovina == null || nov.restoreState(zgodovina) == null) nov.loadUrl(zaNalozit)
+            // Daljinec: nov pogled se ni imel fokusa (brez tega krmili orodno vrstico).
+            if (odl.fokus) try { nov.requestFocus() } catch (_: Exception) {}
             Log.i(TAG, "obnovljen zavihek po smrti rendererja: ${si.safeer.tv.os.Zasebno.zaDnevnik(zaNalozit)}")
         } else {
             // Zavihka v ozadju ne budimo: naj pocaka, da ga uporabnik res zeli.
