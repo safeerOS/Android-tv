@@ -3957,11 +3957,25 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
     /** Kratko vprasanje pred brisanjem, da en napacen pritisk ne pobrise vsega. */
     private fun potrdiCiscenjeZgodovine() {
+        // B7 (2.1.242): skupni TV - zgodovina brez piskotkov in lokalne shrambe pusti prijave. Kljukica je privzeto vklopljena,
+        // besedilo pove, da gre za odjavo s strani.
+        var tudiPodatke = CiscenjePodatkovPravila.PRIVZETO_TUDI_PODATKE
         AlertDialog.Builder(this)
-            .setTitle(UiText.get(R.string.ui_clear_history))
-            .setMessage(UiText.get(R.string.ui_history_clear_confirm))
+            .setTitle(UiText.get(R.string.ui_history_clear_confirm))
+            .setMultiChoiceItems(arrayOf(UiText.get(R.string.ui_history_clear_podatki)), booleanArrayOf(tudiPodatke)) { _, _, vklopljeno ->
+                tudiPodatke = vklopljeno
+            }
             .setPositiveButton(UiText.get(R.string.ui_ok)) { _, _ ->
-                repository.clearHistory()
+                for (opravilo in CiscenjePodatkovPravila.opravila(tudiPodatke)) when (opravilo) {
+                    CiscenjePodatkovPravila.Opravilo.ZGODOVINA -> repository.clearHistory()
+                    CiscenjePodatkovPravila.Opravilo.PISKOTKI -> try {
+                        android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                        android.webkit.CookieManager.getInstance().flush()
+                    } catch (_: Throwable) {}
+                    CiscenjePodatkovPravila.Opravilo.LOKALNA_SHRAMBA -> try { android.webkit.WebStorage.getInstance().deleteAllData() } catch (_: Throwable) {}
+                    // Predpomnilnik HTTP je skupen vsem pogledom procesa; dovolj je klic na enem.
+                    CiscenjePodatkovPravila.Opravilo.PREDPOMNILNIK -> try { tabManager.getActiveTab()?.webView?.clearCache(true) } catch (_: Throwable) {}
+                }
                 Toast.makeText(this, UiText.get(R.string.ui_history_cleared), Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(UiText.get(R.string.ui_cancel), null)
