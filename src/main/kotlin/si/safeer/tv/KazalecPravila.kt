@@ -289,5 +289,11 @@ object KazalecPravila {
      * Lastnik 12. 12. 2026 (TV): kazalec stoji nad zgornjo vrstico, OK pa je klik poslal strani na negativnih koordinatah - gumbi
      * vrstice se niso odzvali. Klik v pasu vrstice ([spodnjiRob] v zaslonskih slicnih pikah) gre pogledu pod kazalcem.
      */
+    /**
+     * Lastnik 12. 12. 2026 (TV): ob odprti strani ima polje naslova naslov strani, lupa pa ga je samo ponovno naložila - naslova ni bilo
+     * mogoce spremeniti. Lupa išče, samo ce je uporabnik v polju že vpisal besedilo (polje ima fokus); sicer polje uredi.
+     */
+    fun lupaUrediNaslov(poljeImaFokus: Boolean, imaBesedilo: Boolean): Boolean = !(poljeImaFokus && imaBesedilo)
+
     fun klikVOrodniVrstici(kazalecY: Float, spodnjiRob: Int, vrsticaVidna: Boolean): Boolean = vrsticaVidna && kazalecY < spodnjiRob
 }

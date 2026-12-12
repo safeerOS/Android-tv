@@ -2730,15 +2730,17 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
         btnSearchTrigger.setOnClickListener {
             val text = editUrl.text.toString().trim()
-            if (text.isNotEmpty()) {
+            if (KazalecPravila.lupaUrediNaslov(editUrl.hasFocus(), text.isNotEmpty())) {
+                // Polje ima naslov odprte strani: lupa ga odpre za urejanje (prej ga je samo ponovno naložila).
+                editUrl.requestFocus()
+                editUrl.selectAll()
+                showKeyboard()
+            } else if (text.isNotEmpty()) {
                 performNavigation(text)
                 hideKeyboard()
                 editUrl.clearFocus()
                 searchSuggestionsOverlay.visibility = View.GONE
                 tabManager.getActiveTab()?.webView?.requestFocus()
-            } else {
-                editUrl.requestFocus()
-                showKeyboard()
             }
         }
     }

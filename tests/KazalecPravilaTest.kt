@@ -108,6 +108,11 @@ fun main() {
         K.stranZaTv(false, false, true, false, false) && K.stranZaTv(false, false, false, true, false)) { "ogled, nasa stran, YouTube za TV, PDF: puscice" }
     check(!K.stranZaTv(false, false, false, false, false)) { "navadna stran ni za TV" }
     check(!K.privzetoKazalec(true, "https://accounts.google.com/", zaTv = K.stranZaTv(false, false, false, false, true), zapomnjeno = null)) { "Googlova prijava: puscice" }
+    // Lastnik 12. 12. 2026 (TV): lupa ob odprti strani je naslov samo ponovno naložila (polje ima naslov strani); uredi ga samo, ce polje nima fokusa.
+    check(K.lupaUrediNaslov(poljeImaFokus = false, imaBesedilo = true)) { "lupa, polje brez fokusa z naslovom strani: urejanje" }
+    check(K.lupaUrediNaslov(poljeImaFokus = false, imaBesedilo = false)) { "lupa, prazno polje: urejanje" }
+    check(!K.lupaUrediNaslov(poljeImaFokus = true, imaBesedilo = true)) { "lupa, uporabnik je vpisal besedilo: iskanje" }
+    check(K.lupaUrediNaslov(poljeImaFokus = true, imaBesedilo = false)) { "lupa, polje s fokusom brez besedila: urejanje" }
     println("KazalecPravilaTest: OK")
     // Lastnik 12. 12. 2026 (TV): kazalec je nad zgornjo vrstico, gumbi se ne odzovejo - klik je sel strani na negativnih koordinatah.
     check(K.klikVOrodniVrstici(kazalecY = 40f, spodnjiRob = 112, vrsticaVidna = true)) { "kazalec v pasu vrstice: klik gre vrstici" }
