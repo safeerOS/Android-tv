@@ -2126,6 +2126,22 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
             dodajVVrsto(v)
         }
         
+        // Sklop 4 (2.1.242): stalna ploscica Safeer Store (ni v vrstaDomov: se ne premika in ne odstrani).
+        if (PokrajinaPravila.trgovinaPloscica(Sosed.jeTelevizor(this), Sosed.smoOs(this), vrsta)) {
+            val v = kartica(Aplikacije.ikonaIzPomnilnika(Sosed.TRGOVINA), R.drawable.os_ikona_mreza, getString(R.string.os_trgovina_ime)) { _ ->
+                if (premikam != null) { koncajPremikanje(); return@kartica }
+                when (PokrajinaPravila.trgovinaKlik(Sosed.namescen(this, Sosed.TRGOVINA))) {
+                    PokrajinaPravila.TrgovinaKlik.ODPRI -> {
+                        val zagon = packageManager.getLeanbackLaunchIntentForPackage(Sosed.TRGOVINA) ?: packageManager.getLaunchIntentForPackage(Sosed.TRGOVINA)
+                        if (zagon != null) preveriInOdpri(Sosed.TRGOVINA, zagon.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    PokrajinaPravila.TrgovinaKlik.NAMESTI -> KompletNamestitev.namesti(this, listOf(Sosed.TRGOVINA))
+                }
+            }
+            v.tag = "trgovina"
+            dodajVVrsto(v)
+        }
+
         // Naloga 48 E: zacasna ploscica USB - ni v vrstaDomov, zato se ne premika in ne shrani v vrstni red.
         try {
             for (usb in usbs) {

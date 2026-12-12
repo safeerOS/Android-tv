@@ -21,8 +21,21 @@ private fun preveriSirinoDoka() {
     println("  ok  pot po spodnji vrstici")
 }
 
+/** Sklop 4 (2.1.242): stalna ploscica Safeer Store v vrstici doma. */
+private fun preveriTrgovino() {
+    val t = Sosed.TRGOVINA
+    preveriEnako("trgovina: TV + Safeer OS + ni pripeta -> ploscica", true, PokrajinaPravila.trgovinaPloscica(true, true, listOf("yt")))
+    preveriEnako("trgovina: prazna vrstica -> ploscica", true, PokrajinaPravila.trgovinaPloscica(true, true, emptyList()))
+    preveriEnako("trgovina: ze pripeta -> brez podvojene", false, PokrajinaPravila.trgovinaPloscica(true, true, listOf("yt", t)))
+    preveriEnako("trgovina: telefon/tablica -> brez", false, PokrajinaPravila.trgovinaPloscica(false, true, emptyList()))
+    preveriEnako("trgovina: ne smo Safeer OS (TV brskalnik) -> brez", false, PokrajinaPravila.trgovinaPloscica(true, false, emptyList()))
+    preveriEnako("trgovina: klik, namescena -> odpri", PokrajinaPravila.TrgovinaKlik.ODPRI, PokrajinaPravila.trgovinaKlik(true))
+    preveriEnako("trgovina: klik, ni namescena -> ponudi namestitev", PokrajinaPravila.TrgovinaKlik.NAMESTI, PokrajinaPravila.trgovinaKlik(false))
+}
+
 fun main() {
     preveriSirinoDoka()
+    preveriTrgovino()
     // Lastnik 5. 11. 2026 05:24: shranjen »razdelek:« se ne pokaze vec (podvojen v spodnji vrstici).
     check(PokrajinaPravila.vrstaPriljubljenih(listOf("razdelek:mediji", "com.netflix.ninja"), listOf("com.netflix.ninja")) == listOf("com.netflix.ninja"))
     println("Preizkus zaganjalnika Pokrajina")

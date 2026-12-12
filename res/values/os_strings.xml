@@ -824,4 +824,5 @@
     <string name="os_krog_odobreno">%1$s granted you full access.</string>
     <string name="os_krog_dovoljeno">Full access allowed for %1$s.</string>
     <string name="os_krog_odgovor_ni">%1$s could not be notified; ask again from there.</string>
+    <string name="os_trgovina_ime" translatable="false">Safeer Store</string>
 </resources>

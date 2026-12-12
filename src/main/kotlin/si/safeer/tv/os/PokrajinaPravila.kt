@@ -251,6 +251,18 @@ object PokrajinaPravila {
         return izid
     }
 
+    /**
+     * Sklop 4 (2.1.242, lastnik: »Safeer store manjka v tv zaganjalnik«): stalna ploscica Safeer Store v vrstici doma - samo
+     * v Safeer OS na televizorju; ce jo je uporabnik ze pripel (je v [vrsta]), ne podvajamo. Ni del [vrstaDomov]
+     * (se ne premika, ne shrani v vrstni red, ne odstrani).
+     */
+    fun trgovinaPloscica(jeTv: Boolean, smoOs: Boolean, vrsta: List<String>): Boolean = jeTv && smoOs && Sosed.TRGOVINA !in vrsta
+
+    enum class TrgovinaKlik { ODPRI, NAMESTI }
+
+    /** Klik na ploscico: namescena trgovina se odpre, sicer ponudimo namestitev (KompletNamestitev, brez novih odvisnosti). */
+    fun trgovinaKlik(namescena: Boolean): TrgovinaKlik = if (namescena) TrgovinaKlik.ODPRI else TrgovinaKlik.NAMESTI
+
     /** Premik plosce [id] za [korak] mest (-1 levo, +1 desno); null, ce se nic ne spremeni (rob vrstice, ni v vrstici). */
     fun premakni(vrsta: List<String>, id: String, korak: Int): List<String>? {
         val i = vrsta.indexOf(id)
