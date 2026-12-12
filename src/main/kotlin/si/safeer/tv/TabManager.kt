@@ -94,6 +94,9 @@ class TabManager(
     /** Zavihki po zadnji uporabi (najnovejsi prvi): budni ostanejo prvi, zapremo zadnjega. */
     private val nedavni = ArrayDeque<String>()
 
+    /** Obvestilo uporabniku, ko je bil zavihek zaprt zaradi omejitve stevila zavihkov (naslov zavihka). */
+    var naZavrzenZavihek: ((String) -> Unit)? = null
+
     /** Zadnja smrt izrisovalnika po zavihkih: naslov in cas. Proti zankam sesutja. */
     private val zadnjaSmrt = HashMap<String, Pair<String, Long>>()
 
@@ -116,16 +119,19 @@ class TabManager(
     private fun sprostiProstor() {
         val najvec = BrowserMemoryPolicy.za(container.context).najvecZavihkov
         while (tabs.size >= najvec) {
-            // Zapremo najdlje neuporabljenega (ne aktivnega).
-            val victim = tabs.filter { it.id != activeTabId }
-                .maxByOrNull { nedavni.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-                ?: tabs.firstOrNull() ?: break
+            // Zapremo najdlje neuporabljenega (ne aktivnega); zavihek, ki predvaja ali ima neoddan obrazec, sele ko ni drugega (A4).
+            val izbran = ZrtevZavihkaPravila.izberi(tabs.filter { it.id != activeTabId }.map {
+                ZrtevZavihkaPravila.Kandidat(it.id, nedavni.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i }, it.predvaja, it.umazanObrazec)
+            })?.id
+            val victim = tabs.firstOrNull { it.id == izbran } ?: tabs.firstOrNull() ?: break
             nedavni.remove(victim.id)
             val idx = tabs.indexOf(victim)
             roki.remove(victim.id)?.let(glavna::removeCallbacks)
             try { victim.webView?.destroy() } catch (_: Exception) {}
             Log.i(TAG, "zavrzen zavihek: ${si.safeer.tv.os.Zasebno.zaDnevnik(victim.url)}")
             if (idx >= 0) tabs.removeAt(idx)
+            // A4: zavihek se ne sme zapreti tiho; uporabnik dobi obvestilo, kateri zavihek je moral stran.
+            try { naZavrzenZavihek?.invoke(victim.title.ifBlank { victim.url }) } catch (_: Exception) {}
         }
     }
 

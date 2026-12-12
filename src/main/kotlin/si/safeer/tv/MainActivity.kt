@@ -2238,6 +2238,12 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             }
             osveziGumbAplikacije(fokus = false)
         }
+        // A4 (2.1.242): zavihek, zaprt zaradi omejitve stevila zavihkov, ne izgine tiho.
+        tabManager.naZavrzenZavihek = { naslov ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) Toast.makeText(this, getString(R.string.ui_zavihek_zaprt, naslov.take(40)), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** Zadnje prepusceno pojavno okno; en pritisk na daljincu sprozi vec dogodkov klika. */
