@@ -91,11 +91,23 @@ class TvKeyRouter(private val host: MainActivity) {
                 host.virtualPointerView.cakaKlik = false
                 val vrstica = host.mobileTopBar
                 val kaz = host.virtualPointerView
-                if (kaz.isPointerVisible && si.safeer.tv.KazalecPravila.klikVOrodniVrstici(kaz.pointerY, vrstica.bottom, vrstica.visibility == View.VISIBLE)) {
+                if (kaz.isPointerVisible && vrstica.visibility == View.VISIBLE) {
                     // Kazalec nad orodno vrstico: klik gre gumbu pod konico, ne strani (ta bi dobila negativne koordinate).
+                    // Meje vrstice so zaslonske (YouTube TV jo skrije s translationY, ostane VISIBLE); ce pod konico ni pogleda,
+                    // klik gre strani kot prej.
                     val jaz = IntArray(2).also { kaz.getLocationOnScreen(it) }
-                    pogledPodTocko(vrstica, jaz[0] + kaz.pointerX.toInt(), jaz[1] + kaz.pointerY.toInt())?.performClick()
-                    return true
+                    val vl = IntArray(2).also { vrstica.getLocationOnScreen(it) }
+                    val x = jaz[0] + kaz.pointerX.toInt()
+                    val y = jaz[1] + kaz.pointerY.toInt()
+                    if (si.safeer.tv.KazalecPravila.klikVOrodniVrstici(y.toFloat(), vl[1] + vrstica.height, true)) {
+                        val cilj = pogledPodTocko(vrstica, x, y)
+                        if (cilj != null) {
+                            // performClick fokusa ne prenese (Android 9): polje naslova brez fokusa ne bi dobilo tipkovnice.
+                            cilj.requestFocus()
+                            cilj.performClick()
+                            return true
+                        }
+                    }
                 }
                 host.activeWebView()?.let { host.virtualPointerView.performClickOnWebView(it) }
                 return true
