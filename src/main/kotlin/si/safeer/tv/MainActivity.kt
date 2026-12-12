@@ -2670,7 +2670,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         // je fokus prisel na predlog, in naslov strani je prepisal vneseno besedilo.
         editUrl.viewTreeObserver.addOnGlobalFocusChangeListener { _, novi ->
             if (!urejanjePolja) return@addOnGlobalFocusChangeListener
-            if (!OmniboxTipke.koncajUrejanje(novi === editUrl, novi != null && jeVPlosciPredlogov(novi))) return@addOnGlobalFocusChangeListener
+            if (!OmniboxTipke.koncajUrejanje(novi === editUrl, novi != null && jeVPlosciPredlogov(novi), novi === btnSearchTrigger)) return@addOnGlobalFocusChangeListener
             urejanjePolja = false
             run {
                 omniboxContainer.setBackgroundResource(if (SpletDomaca.jeSafeerOs(this)) R.drawable.splet_naslov else R.drawable.bg_mobile_omnibox)
@@ -2730,7 +2730,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
         btnSearchTrigger.setOnClickListener {
             val text = editUrl.text.toString().trim()
-            if (KazalecPravila.lupaUrediNaslov(editUrl.hasFocus(), text.isNotEmpty())) {
+            if (KazalecPravila.lupaUrediNaslov(urejanjePolja, text.isNotEmpty())) {
                 // Polje ima naslov odprte strani: lupa ga odpre za urejanje (prej ga je samo ponovno naložila).
                 editUrl.requestFocus()
                 editUrl.selectAll()

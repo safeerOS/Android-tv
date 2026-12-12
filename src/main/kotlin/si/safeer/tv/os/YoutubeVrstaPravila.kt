@@ -33,9 +33,21 @@ object YoutubeVrstaPravila {
      * pa zeli, da igra (pavza ni zastoj). Prej je tak posnetek ostal v BUFFERING za vedno, brez sporocila.
      */
     fun zastoj(odNalaganjaMs: Long, polozajMs: Long, pripravljeno: Boolean, zelja: Boolean, nepreverjenoIgra: Boolean = false,
-               nepreverjenoDolgo: Boolean = false): Boolean =
+               nepreverjenoDolgo: Boolean = false, trajanjeDolgo: Boolean = false): Boolean =
         zelja && !pripravljeno && polozajMs <= 0L && odNalaganjaMs >= ROK_ZASTOJA_MS &&
-            !(nepreverjenoIgra && (nepreverjenoDolgo || odNalaganjaMs < ROK_ZASTOJA_MS + NEPREVERJENO_PODALJSEK_MS))
+            !(nepreverjenoIgra && (
+                odNalaganjaMs < ROK_ZASTOJA_MS + NEPREVERJENO_PODALJSEK_MS ||
+                    // dolg posnetek (okvir javi vsaj 90 s) z enakomernim casom: brez meje (skladba, ki igra, se ne preskoci)
+                    (nepreverjenoDolgo && trajanjeDolgo) ||
+                    // enakomeren cas brez dolgega trajanja (11. 12.: skladba ob kratkem ali neznanem d): odlog le do zgornje meje
+                    (nepreverjenoDolgo && odNalaganjaMs < NEPREVERJENO_ZGORNJA_MS)))
+
+    /**
+     * Pregled 2.1.241 (S1): okvir drugega izvora z enakomerno tekocim casom, a brez javljenega dolgega trajanja (skladba brez d,
+     * oglas, zanka, promocijski video), zastoja ne odlozi za vedno - najvec do te meje od nalaganja (dolga skladba, ki bi presegla
+     * mejo, ob njej poskusi znova, kot pred 11. 12.; oglas ali zanka se tako ne zadrzita neomejeno).
+     */
+    const val NEPREVERJENO_ZGORNJA_MS = 600_000L
 
     /** Odlocitev vodje 5. 11. 2026 (N4): oglasi so obicajno krajsi od 60 s; posnetek z vsaj tem trajanjem je verjetno skladba. */
     const val NEPREVERJENO_DOLGO_S = 90.0
@@ -44,9 +56,9 @@ object YoutubeVrstaPravila {
 
     /**
      * Sledenje nepreverjenemu znaku okvirja drugega izvora (SpletniIgralec): [igra] = znak v zadnjih [NEPREVERJENO_ROK_MS];
-     * [dolgIgra] = poleg tega cas t (trajanje d se ne uposteva vec, 11. 12. 2026) v zadnjih [NEPREVERJENO_ENAKOMERNIH]
+     * [dolgIgra] = poleg tega cas t (trajanje d ni pogoj za odlog, 11. 12. 2026) v zadnjih [NEPREVERJENO_ENAKOMERNIH]
      * porocilih narasca enakomerno (prirastek t med 0,5- in 1,5-kratnikom casa med porociloma po uri strani, [cas] = cas
-     * prejema v ms). Samo za odlog zastoja: dolgIgra ga odlozi brez meje (skladba, ki igra, se ne preskoci), igra najvec za
+     * prejema v ms). Samo za odlog zastoja: dolgIgra ga odlozi (brez meje samo ob [trajanjeDolgo], sicer do [NEPREVERJENO_ZGORNJA_MS]), igra najvec za
      * [NEPREVERJENO_PODALJSEK_MS]. Stoji t (zamrznjen oglas, prazen predvajalnik) - stevec na 0, velja meja.
      */
     class NepreverjenoSledenje {
@@ -54,9 +66,11 @@ object YoutubeVrstaPravila {
         private var prejT = -1.0
         private var prejCas = -1.0
         private var enakomernih = 0
+        private var zadnjiD = 0.0
 
         fun znak(t: Double, d: Double, cas: Double, zdajMs: Long) {
             zadnjiZnak = zdajMs
+            zadnjiD = if (d.isFinite()) d else 0.0
             if (!t.isFinite() || t <= 0.0 || !cas.isFinite() || cas < 0.0) { enakomernih = 0; prejT = -1.0; prejCas = -1.0; return }
             if (cas == prejCas) return  // isto porocilo okvirja kot ob prejsnjem tiku
             if (prejT >= 0.0 && cas > prejCas) {
@@ -69,6 +83,9 @@ object YoutubeVrstaPravila {
         }
 
         fun igra(zdajMs: Long): Boolean = nepreverjenoIgra(zadnjiZnak, zdajMs)
+
+        /** Okvir je javil trajanje vsaj [NEPREVERJENO_DOLGO_S] (odlocitev vodje 5. 11. 2026): verjetno skladba, ne oglas. */
+        fun trajanjeDolgo(): Boolean = zadnjiD >= NEPREVERJENO_DOLGO_S
 
         // Lastnik 11. 12. 2026: trajanja ne zahtevamo vec (okvir ga pogosto ne javi ali je kratko) - skladba, ki igra, se ni
         // smela po 45 s znova nalagati. Zamrznjen oglas ali prazen predvajalnik ima t, ki stoji, in ga stevec ne sprejme.

@@ -48,7 +48,7 @@ fun main() {
             val ms = s * 1_000L
             sl.znak(if (tTece) 1.0 + s else 7.0, d, 1_000_000.0 + ms, 5_000_000L + ms)
             if (P.zastoj(ms, 0L, pripravljeno = false, zelja = true, nepreverjenoIgra = sl.igra(5_000_000L + ms),
-                    nepreverjenoDolgo = sl.dolgIgra(5_000_000L + ms))) return ms
+                    nepreverjenoDolgo = sl.dolgIgra(5_000_000L + ms), trajanjeDolgo = sl.trajanjeDolgo())) return ms
         }
         return null
     }
@@ -56,6 +56,12 @@ fun main() {
     // Lastnik 11. 12. 2026 (TV): glasba se je vsako skladbo po ~45 s ustavila in zacela znova (zapis »vgradni predvajalnik brez
     // polozaja v 15 s, polna stran« ob skladbi, ki je igrala). Okvir, ki enakomerno steje cas, igra - ne glede na javljeno trajanje.
     preveriEnako("11. 12.: okvir z enakomernim casom (d=30 s) igra 2 min: ni ponovnega nalaganja", null, prviZastojOb(120, 30.0, tTece = true))
+    // Pregled 2.1.241 (S1): okvir, ki enakomerno steje cas, brez javljenega dolgega trajanja (oglas, zanka, promocijski video)
+    // ne sme zadrzati zastoja za vedno - meja NEPREVERJENO_ZGORNJA_MS (10 min). Dolg posnetek (d >= 90 s) ostane brez meje.
+    preveriEnako("S1: d=30 s, cas tece 15 min: zastoj ob zgornji meji", YoutubeVrstaPravila.NEPREVERJENO_ZGORNJA_MS, prviZastojOb(900, 30.0, tTece = true))
+    preveriEnako("S1: d=0, cas tece 15 min: zastoj ob zgornji meji", YoutubeVrstaPravila.NEPREVERJENO_ZGORNJA_MS, prviZastojOb(900, 0.0, tTece = true))
+    preveriEnako("S1: d=200 s, cas tece 15 min: ni preskoka (dolg posnetek)", null, prviZastojOb(900, 200.0, tTece = true))
+    preveriEnako("S1: d=30 s, cas tece 9 min: se ni zastoja", null, prviZastojOb(540, 30.0, tTece = true))
     preveriEnako("N4: d=200 s, t stoji: zastoj pri 45 s", 45_000L, prviZastojOb(120, 200.0, tTece = false))
     preveriEnako("11. 12.: okvir z enakomernim casom brez trajanja (d=0) igra 2 min: ni ponovnega nalaganja", null, prviZastojOb(120, 0.0, tTece = true))
     // Isto porocilo dvakrat (tik pred novim porocilom) ne podre stetja; skok t (preskok v posnetku) ga podre.

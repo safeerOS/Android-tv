@@ -32,6 +32,9 @@ object OmniboxTipke {
         else -> Cilj.SISTEM
     }
 
-    /** Fokus je zapustil polje: urejanje (vneseno besedilo, plosca) se konca samo, ce ni sel v plosco ali nazaj v polje. */
-    fun koncajUrejanje(vPolju: Boolean, vPlosci: Boolean): Boolean = !vPolju && !vPlosci
+    /**
+     * Fokus je zapustil polje: urejanje (vneseno besedilo, plosca) se konca samo, ce ni sel v plosco, nazaj v polje ali na lupo
+     * (pregled 2.1.241, S2: brez tega se je vneseno besedilo izgubilo, ze preden je lupa iskala).
+     */
+    fun koncajUrejanje(vPolju: Boolean, vPlosci: Boolean, vLupi: Boolean = false): Boolean = !vPolju && !vPlosci && !vLupi
 }

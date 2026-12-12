@@ -20,5 +20,7 @@ fun main() {
     check(!OmniboxTipke.koncajUrejanje(vPolju = false, vPlosci = true))
     check(!OmniboxTipke.koncajUrejanje(vPolju = true, vPlosci = false))
     check(OmniboxTipke.koncajUrejanje(vPolju = false, vPlosci = false))
+    // Pregled 2.1.241 (S2): fokus na lupi (klik ali D-pad) ne konca urejanja, sicer se vneseno besedilo izgubi, preden lupa išče.
+    check(!OmniboxTipke.koncajUrejanje(vPolju = false, vPlosci = false, vLupi = true))
     println("OmniboxTipkeTest: OK")
 }

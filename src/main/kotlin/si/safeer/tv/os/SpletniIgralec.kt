@@ -169,7 +169,7 @@ open class SpletniIgralec protected constructor(
         if (zastojJavljen || obZastoju == null || nalozenoOd == 0L) return
         val zdaj = SystemClock.uptimeMillis()
         if (!YoutubeVrstaPravila.zastoj(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno.igra(zdaj),
-                nepreverjeno.dolgIgra(zdaj))) return
+                nepreverjeno.dolgIgra(zdaj), nepreverjeno.trajanjeDolgo())) return
         if (YoutubeVrstaPravila.poZastojuPolnaStran(vgradno)) {
             // Pregled 3. 11. 2026: okvir v roku ni dal polozaja - polna stran watch?v= v isti pogled (nov rok).
             vgradno = false
