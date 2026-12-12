@@ -284,4 +284,10 @@ object KazalecPravila {
 
     /** Tipka gor gre v naslovno vrstico samo, ko je kazalec na samem vrhu (konica je lahko na robu 0, KazalecOblika.omejiKonico) in stran navzgor ne more. */
     fun vNaslovnoVrstico(kazalecY: Float, stranLahkoGor: Boolean): Boolean = kazalecY <= 10.5f && !stranLahkoGor
+
+    /**
+     * Lastnik 12. 12. 2026 (TV): kazalec stoji nad zgornjo vrstico, OK pa je klik poslal strani na negativnih koordinatah - gumbi
+     * vrstice se niso odzvali. Klik v pasu vrstice ([spodnjiRob] v zaslonskih slicnih pikah) gre pogledu pod kazalcem.
+     */
+    fun klikVOrodniVrstici(kazalecY: Float, spodnjiRob: Int, vrsticaVidna: Boolean): Boolean = vrsticaVidna && kazalecY < spodnjiRob
 }

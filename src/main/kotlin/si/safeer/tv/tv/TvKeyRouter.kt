@@ -89,6 +89,14 @@ class TvKeyRouter(private val host: MainActivity) {
             host.virtualPointerView.okSpustPogoltni = false
             if (spust == si.safeer.tv.KazalecPravila.OkSpust.KLIK) {
                 host.virtualPointerView.cakaKlik = false
+                val vrstica = host.mobileTopBar
+                val kaz = host.virtualPointerView
+                if (kaz.isPointerVisible && si.safeer.tv.KazalecPravila.klikVOrodniVrstici(kaz.pointerY, vrstica.bottom, vrstica.visibility == View.VISIBLE)) {
+                    // Kazalec nad orodno vrstico: klik gre gumbu pod konico, ne strani (ta bi dobila negativne koordinate).
+                    val jaz = IntArray(2).also { kaz.getLocationOnScreen(it) }
+                    pogledPodTocko(vrstica, jaz[0] + kaz.pointerX.toInt(), jaz[1] + kaz.pointerY.toInt())?.performClick()
+                    return true
+                }
                 host.activeWebView()?.let { host.virtualPointerView.performClickOnWebView(it) }
                 return true
             }
@@ -373,5 +381,16 @@ class TvKeyRouter(private val host: MainActivity) {
         if (profile.handleKey(event, host)) return true
 
         return host.superDispatchKey(event)
+    }
+
+    /** Najglobji viden, omogocen in klikljiv pogled pod zaslonsko tocko ([x], [y]); gumbi vrstice, vkljucno s poljem naslova. */
+    private fun pogledPodTocko(koren: View, x: Int, y: Int): View? {
+        if (koren.visibility != View.VISIBLE) return null
+        val lega = IntArray(2).also { koren.getLocationOnScreen(it) }
+        if (x < lega[0] || y < lega[1] || x >= lega[0] + koren.width || y >= lega[1] + koren.height) return null
+        if (koren is android.view.ViewGroup) {
+            for (i in koren.childCount - 1 downTo 0) pogledPodTocko(koren.getChildAt(i), x, y)?.let { return it }
+        }
+        return koren.takeIf { it.isClickable && it.isEnabled }
     }
 }

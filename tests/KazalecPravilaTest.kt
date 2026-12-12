@@ -109,4 +109,9 @@ fun main() {
     check(!K.stranZaTv(false, false, false, false, false)) { "navadna stran ni za TV" }
     check(!K.privzetoKazalec(true, "https://accounts.google.com/", zaTv = K.stranZaTv(false, false, false, false, true), zapomnjeno = null)) { "Googlova prijava: puscice" }
     println("KazalecPravilaTest: OK")
+    // Lastnik 12. 12. 2026 (TV): kazalec je nad zgornjo vrstico, gumbi se ne odzovejo - klik je sel strani na negativnih koordinatah.
+    check(K.klikVOrodniVrstici(kazalecY = 40f, spodnjiRob = 112, vrsticaVidna = true)) { "kazalec v pasu vrstice: klik gre vrstici" }
+    check(!K.klikVOrodniVrstici(kazalecY = 112f, spodnjiRob = 112, vrsticaVidna = true)) { "kazalec tik pod vrstico: klik gre strani" }
+    check(!K.klikVOrodniVrstici(kazalecY = 300f, spodnjiRob = 112, vrsticaVidna = true)) { "kazalec v strani: klik gre strani" }
+    check(!K.klikVOrodniVrstici(kazalecY = 40f, spodnjiRob = 112, vrsticaVidna = false)) { "vrstica skrita: klik gre strani" }
 }
