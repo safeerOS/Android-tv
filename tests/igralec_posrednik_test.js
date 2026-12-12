@@ -163,7 +163,7 @@ function stanjeVrha(v) {
         [...Object.keys(st), st.u, st.ut, st.ud, typeof st.uc]);
     preveri('5 (N-E): Kotlin znak uporabi SAMO za zastoj', true,
         /if \(o\.optInt\("u"\) == 1\) nepreverjeno\.znak\(o\.optDouble\("ut", -1\.0\), o\.optDouble\("ud", 0\.0\), o\.optDouble\("uc", -1\.0\),/.test(KT) &&
-        /YoutubeVrstaPravila\.zastoj\(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno\.igra\(zdaj\),\s*nepreverjeno\.dolgIgra\(zdaj\)\)/.test(KT) &&
+        /YoutubeVrstaPravila\.zastoj\(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno\.igra\(zdaj\),\s*nepreverjeno\.dolgIgra\(zdaj\), nepreverjeno\.trajanjeDolgo\(\)\)/.test(KT) &&
         (KT.match(/nepreverjeno\./g) || []).length === 3);
     // Okvir poslje necislo trajanje ali niz: v stanje gre samo stevilo.
     const v4 = okno(null, 'https://glasba.primer.test');
