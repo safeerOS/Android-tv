@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Pravila brskalnika 2.1.242 (sklop 3: velikost besedila, obnova po smrti izrisovalnika, stran napake omrezja, ciscenje podatkov,
+# blokator oglasov, izbira zavihka za zaprtje; sklop 5: nacin klika) v navadnem JVM, brez Androida. Vsak preizkus se prevede
+# posebej; padec enega ne skrije drugih (izhod 1, ce kaj pade).
+#   KOTLINC=/pot/do/kotlinc tests/run_brskalnik_tests.sh
+set -uo pipefail
+TEST_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(dirname "$TEST_DIR")"
+SRC="$PROJECT_DIR/src/main/kotlin"
+S="$SRC/si/safeer/tv"
+BC="$PROJECT_DIR/libs/bcprov-ed25519-1.78.1.jar:$PROJECT_DIR/libs/okhttp-4.12.0.jar:$PROJECT_DIR/libs/okio-jvm-3.6.0.jar"
+TOOLS_DIR="${SAFEER_TOOLS_DIR:-$PROJECT_DIR/.tools}"
+KOTLINC="${KOTLINC:-$TOOLS_DIR/kotlinc/bin/kotlinc}"
+command -v "$KOTLINC" >/dev/null 2>&1 || KOTLINC="kotlinc"
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
+PADLO=0
+
+# pozeni <razred> <argument za main ali ""> <datoteke...>
+pozeni() {
+    local razred="$1" arg="$2"; shift 2
+    local jar="$OUT/$razred.jar"
+    if "$KOTLINC" -J-Xmx3g -cp "$BC" "$@" -include-runtime -d "$jar" >"$OUT/$razred.log" 2>&1 \
+        && java -cp "$jar:$BC" "si.safeer.tv.${razred}Kt" $arg >>"$OUT/$razred.log" 2>&1; then
+        tail -1 "$OUT/$razred.log"
+    else
+        PADLO=$((PADLO + 1)); echo "PADLO $razred"; tail -12 "$OUT/$razred.log"
+    fi
+}
+
+pozeni BesediloVelikostPravilaTest "" "$S/BesediloVelikostPravila.kt" "$TEST_DIR/BesediloVelikostPravilaTest.kt"
+
+if [ "$PADLO" -gt 0 ]; then echo "PADLO: $PADLO"; exit 1; fi
+echo "VSE OK"

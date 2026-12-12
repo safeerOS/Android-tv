@@ -778,12 +778,13 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
         // Televizor: siroka postavitev, namizni pogled in predvajanje brez dotika so pravilni
         // povsod. Prej so te nastavitve dobile samo nastete strani, kar je pomenilo, da je
         // brskalnik delal dobro tam, kjer smo stran poznali - zdaj jih dobi vsaka.
-        settings.textZoom = 100
         settings.useWideViewPort = !AbStikala.stikala.wideIzklop
         settings.loadWithOverviewMode = !AbStikala.stikala.wideIzklop
         val brezSirine = KazalecPravila.brezSirine(dotik, isYoutubeTv,
             GooglePravila.googleIdentiteta(url) || GooglePravila.chromeAndroidStran(url), PdfPregledovalnik.jePregledovalnik(url),
             url.startsWith("http://") || url.startsWith("https://"))
+        // C2 (2.1.242): stran v sirini 1280 je na TV ~75 %; uporabnik izbere povecavo besedila, privzeto 100 (videz kot doslej).
+        settings.textZoom = BesediloVelikostPravila.zaStran(BesediloNastavitve.stopnja(context), brezSirine)
         setInitialScale(KazalecPravila.zacetnaPovecava(namiznaSirina, brezSirine, false, if (namiznaSirina > 0) namiznaPovecava() else 100))
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true

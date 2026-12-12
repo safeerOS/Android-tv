@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brskalnik TV 2.1.242: velikost besedila, stran napake omrezja, ciscenje podatkov, zaprt zavihek. -->
+<resources>
+    <string name="menu_besedilo_velikost">Tamaño del texto</string>
+    <string name="besedilo_velikost_0">Normal</string>
+    <string name="besedilo_velikost_1">Grande</string>
+    <string name="besedilo_velikost_2">Muy grande</string>
+    <string name="ui_napaka_omrezja_naslov">No se puede abrir la página</string>
+    <string name="ui_napaka_omrezja_sporocilo">La conexión con %1$s ha fallado.</string>
+    <string name="ui_napaka_omrezja_razlog_dns">No se encontró la dirección de la página. Compruebe la conexión a internet.</string>
+    <string name="ui_napaka_omrezja_razlog_povezava">No se puede acceder al servidor o no hay conexión a internet.</string>
+    <string name="ui_napaka_omrezja_razlog_cas">El servidor tardó demasiado en responder.</string>
+    <string name="ui_napaka_omrezja_ponovi">Reintentar</string>
+    <string name="ui_history_clear_podatki">Borrar también cookies, datos de sitios y caché (cierra la sesión en los sitios)</string>
+    <string name="ui_zavihek_zaprt">La pestaña «%1$s» se cerró porque hay demasiadas pestañas abiertas.</string>
+</resources>

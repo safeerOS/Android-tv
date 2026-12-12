@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brskalnik TV 2.1.242: velikost besedila, stran napake omrezja, ciscenje podatkov, zaprt zavihek. -->
+<resources>
+    <string name="menu_besedilo_velikost">Velikost besedila</string>
+    <string name="besedilo_velikost_0">Običajna</string>
+    <string name="besedilo_velikost_1">Velika</string>
+    <string name="besedilo_velikost_2">Zelo velika</string>
+    <string name="ui_napaka_omrezja_naslov">Strani ni mogoče odpreti</string>
+    <string name="ui_napaka_omrezja_sporocilo">Povezava s stranjo %1$s ni uspela.</string>
+    <string name="ui_napaka_omrezja_razlog_dns">Naslova strani ni bilo mogoče najti. Preverite internetno povezavo.</string>
+    <string name="ui_napaka_omrezja_razlog_povezava">Strežnik ni dosegljiv ali ni internetne povezave.</string>
+    <string name="ui_napaka_omrezja_razlog_cas">Strežnik se je predolgo odzival.</string>
+    <string name="ui_napaka_omrezja_ponovi">Poskusi znova</string>
+    <string name="ui_history_clear_podatki">Počisti tudi piškotke, podatke strani in predpomnilnik (odjava s strani)</string>
+    <string name="ui_zavihek_zaprt">Zavihek »%1$s« je bil zaprt, ker je odprtih preveč zavihkov.</string>
+</resources>

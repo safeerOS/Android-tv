@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brskalnik TV 2.1.242: velikost besedila, stran napake omrezja, ciscenje podatkov, zaprt zavihek. -->
+<resources>
+    <string name="menu_besedilo_velikost">Textgröße</string>
+    <string name="besedilo_velikost_0">Normal</string>
+    <string name="besedilo_velikost_1">Groß</string>
+    <string name="besedilo_velikost_2">Sehr groß</string>
+    <string name="ui_napaka_omrezja_naslov">Die Seite kann nicht geöffnet werden</string>
+    <string name="ui_napaka_omrezja_sporocilo">Die Verbindung zu %1$s ist fehlgeschlagen.</string>
+    <string name="ui_napaka_omrezja_razlog_dns">Die Adresse der Seite wurde nicht gefunden. Prüfen Sie die Internetverbindung.</string>
+    <string name="ui_napaka_omrezja_razlog_povezava">Der Server ist nicht erreichbar oder es besteht keine Internetverbindung.</string>
+    <string name="ui_napaka_omrezja_razlog_cas">Der Server hat zu lange nicht geantwortet.</string>
+    <string name="ui_napaka_omrezja_ponovi">Erneut versuchen</string>
+    <string name="ui_history_clear_podatki">Auch Cookies, Websitedaten und Cache löschen (Abmeldung von Websites)</string>
+    <string name="ui_zavihek_zaprt">Tab „%1$s“ wurde geschlossen, weil zu viele Tabs geöffnet sind.</string>
+</resources>

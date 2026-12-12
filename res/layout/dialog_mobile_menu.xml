@@ -286,6 +286,21 @@
                 <TextView android:id="@+id/txtKazalecHitrost" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="?attr/osBesedilo" android:textSize="13sp" android:alpha="0.75" />
             </LinearLayout>
 
+            <!-- Velikost besedila (C2, 2.1.242): klik zakroži običajna / velika / zelo velika; vrstica samo na televizorju -->
+            <LinearLayout
+                android:id="@+id/rowMenuBesediloVelikost" android:focusable="true" android:clickable="true" android:descendantFocusability="blocksDescendants"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_menu_row"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                android:paddingHorizontal="10dp">
+                <TextView android:layout_width="22dp" android:layout_height="wrap_content" android:gravity="center" android:text="Aa" android:textColor="?attr/osBesedilo" android:textSize="14sp" android:importantForAccessibility="no" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="@string/menu_besedilo_velikost" android:textColor="?attr/osBesedilo" android:textSize="14sp" />
+                <TextView android:id="@+id/txtBesediloVelikost" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="?attr/osBesedilo" android:textSize="13sp" android:alpha="0.75" />
+            </LinearLayout>
+
             <!-- Safeer Scit: filter DNS za ves televizor (Toggle) -->
             <LinearLayout
                 android:id="@+id/rowMenuScit" android:focusable="true" android:clickable="true" android:descendantFocusability="blocksDescendants"

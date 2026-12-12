@@ -3649,6 +3649,24 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             txtKazalecHitrost.text = imeHitrosti(naslednja)
         }
 
+        // Velikost besedila (C2, 2.1.242): stran je na TV v sirini 1280 (odlocitev 9. 11. 2026), besedilo ~75 %. Tri stopnje 100 / 125 / 150 %,
+        // klik jih zakrozi; izbira se zapomni, stran se osvezi (textZoom se nastavi ob zacetku nalaganja). Vrstica samo na televizorju.
+        val rowBesedilo = dialog.findViewById<LinearLayout>(R.id.rowMenuBesediloVelikost)
+        val txtBesedilo = dialog.findViewById<android.widget.TextView>(R.id.txtBesediloVelikost)
+        rowBesedilo.visibility = if (si.safeer.tv.os.Naprava.jeTelevizor(this)) View.VISIBLE else View.GONE
+        fun imeVelikosti(stopnja: Int) = getString(when (stopnja) {
+            1 -> R.string.besedilo_velikost_1
+            2 -> R.string.besedilo_velikost_2
+            else -> R.string.besedilo_velikost_0
+        })
+        txtBesedilo.text = imeVelikosti(BesediloNastavitve.stopnja(this))
+        rowBesedilo.setOnClickListener {
+            val naslednja = BesediloVelikostPravila.naslednjaStopnja(BesediloNastavitve.stopnja(this))
+            BesediloNastavitve.nastavi(this, naslednja)
+            txtBesedilo.text = imeVelikosti(naslednja)
+            wv?.reload()
+        }
+
         // 🛡 Safeer Scit: filter DNS za ves televizor (vse aplikacije). Vklop odpre sistemsko okno z dovoljenjem (prvic).
         // Lastnik 4. 11. 2026: Scit je na napravi en sam. Kadar ga vodi Safeer OS (TV z namescenim Safeer OS), kljukica
         // kaze NJEGOVO stanje (ScitSorodnikStoritev, dovoljenje LINK istega podpisa) in klik ga krmili tam - brez
