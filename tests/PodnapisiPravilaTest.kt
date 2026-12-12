@@ -9,10 +9,15 @@ fun main() {
     check(!p.besedilnaSled("APPLICATION/PGS")) { "velike crke" }
     check(p.besedilnaSled("application/x-subrip") && p.besedilnaSled("text/vtt") && p.besedilnaSled("text/x-ssa"))
     check(p.besedilnaSled("application/x-media3-cues") && p.besedilnaSled("application/cea-608"))
+    // Razclenjevanje med branjem: vgrajena sled je x-media3-cues, izvirni mime je v codecs.
+    check(!p.besedilnaSled("application/x-media3-cues", "application/pgs")) { "PGS za cues (codecs)" }
+    check(!p.besedilnaSled("application/x-media3-cues", "application/dvbsubs")) { "DVB za cues (codecs)" }
+    check(p.besedilnaSled("application/x-media3-cues", "application/x-subrip")) { "SRT za cues" }
+    check(p.besedilnaSled("application/x-media3-cues", null) && p.besedilnaSled("application/x-media3-cues", ""))
     check(p.besedilnaSled(null) && p.besedilnaSled("")) { "neznan mime: ostane (kot doslej)" }
     // Datoteka z vdelano samo PGS sledjo v jeziku uporabnika: zunanjega iskanja ne smemo preskociti.
-    val sledi = listOf("application/pgs" to "slv", "application/x-subrip" to "eng")
-    val vdelani = sledi.filter { (m, _) -> p.besedilnaSled(m) }.map { (_, j) -> j }
+    val sledi = listOf(("application/x-media3-cues" to "application/pgs") to "slv", ("application/x-media3-cues" to "application/x-subrip") to "eng")
+    val vdelani = sledi.filter { (m, _) -> p.besedilnaSled(m.first, m.second) }.map { (_, j) -> j }
     check(!OsPravila.vdelanVJeziku(vdelani, "sl")) { "PGS sl ne blokira zunanjih podnapisov" }
     check(OsPravila.vdelanVJeziku(vdelani, "en")) { "besedilna en jih blokira kot doslej" }
     // 2.1: gumb je viden pri vsakem videu, tudi brez besedilne sledi in brez dodatka; pri glasbi ne.

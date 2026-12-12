@@ -4,8 +4,13 @@ package si.safeer.tv.os
 object PodnapisiPravila {
     private val SLIKOVNI = setOf("application/pgs", "application/dvbsubs", "application/vobsub")
 
-    /** Slikovne sledi (PGS, DVB, VobSub) prikaz podnapisov izpusti (Podnapisi.Prikaz.onCues), zato niso besedilne; neznan mime ostane. */
-    fun besedilnaSled(mime: String?): Boolean = mime?.lowercase() !in SLIKOVNI
+    /**
+     * Slikovne sledi (PGS, DVB, VobSub) prikaz podnapisov izpusti (Podnapisi.Prikaz.onCues), zato niso besedilne; neznan mime ostane.
+     * Pri razclenjevanju med branjem (setSubtitleParserFactory) Media3 vgrajeno sled pokaze kot application/x-media3-cues, izvirni mime pa
+     * ostane v [kodeki] (Format.codecs), zato gledamo oboje.
+     */
+    fun besedilnaSled(mime: String?, kodeki: String? = null): Boolean =
+        mime?.lowercase() !in SLIKOVNI && kodeki?.split(',')?.none { it.trim().lowercase() in SLIKOVNI } != false
 
     /** Gumb za podnapise je pri videu vedno viden: izklop mora biti dosegljiv tudi, ko sledi se ni (ali je samo slikovna). */
     @Suppress("UNUSED_PARAMETER")

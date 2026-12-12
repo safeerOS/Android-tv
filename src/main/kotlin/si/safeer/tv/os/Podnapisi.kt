@@ -311,7 +311,7 @@ object Podnapisi {
     fun posnetki(p: Player): List<Pair<Tracks.Group, Int>> =
         try {
             p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-                .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) && PodnapisiPravila.besedilnaSled(g.getTrackFormat(it).sampleMimeType) }.map { g to it } }
+                .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) && g.getTrackFormat(it).let { f -> PodnapisiPravila.besedilnaSled(f.sampleMimeType, f.codecs) } }.map { g to it } }
         } catch (_: Throwable) { emptyList() }
 
     /** Uporabnik je podnapise izklopil (velja tudi za naslednje videe, dokler jih spet ne vklopi). */
