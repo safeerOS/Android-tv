@@ -1256,6 +1256,9 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 val msg = consoleMessage?.message() ?: ""
                 val line = consoleMessage?.lineNumber() ?: 0
                 val src = consoleMessage?.sourceId() ?: ""
+                // POSKUS klika kot miska (sklop 5): samo natancna vrstica pointerType/isTrusted, drugega besedila strani ne.
+                val klikDiagnostika = if (AbStikala.stikala.klikMiska) KlikNacinPravila.diagnostika(msg) else null
+                if (klikDiagnostika != null) android.util.Log.i("SafeerKlikPE", klikDiagnostika)
                 android.util.Log.d("SafeerConsole", "[${si.safeer.tv.os.Zasebno.zaDnevnik(src)}:$line] ${if (BuildConfig.DEBUG) msg else ""}")
                 return true
             }

@@ -16,6 +16,7 @@ package si.safeer.tv
  *   anim=off        CSS: animation/transition none na vsaki strani
  *   kazalec=star    stari krog z zarecim obrocem in sencenjem (programski sloj) namesto puscice - meritev stroska risanja kazalca
  *   drsenje=poteg   drsenje ob robu s potegom prsta (dotik) namesto kolesca miske - meritvena varianta (VirtualPointerView)
+ *   klik=miska      POSKUS Pointer Events (2.1.242): klik kazalca kot miska (HOVER_MOVE, TOOL_TYPE_MOUSE) namesto dotika (KlikNacinPravila)
  */
 object AbStikala {
     const val LASTNOST = "debug.safeer.ab"
@@ -30,6 +31,7 @@ object AbStikala {
         val animIzklop: Boolean = false,
         val kazalecStar: Boolean = false,
         val drsenjePoteg: Boolean = false,
+        val klikMiska: Boolean = false,
     ) {
         /** Ali je kaj spremenjeno proti privzetemu vedenju. */
         val karkoli: Boolean get() = this != Stikala()
@@ -54,6 +56,7 @@ object AbStikala {
                 k == "anim" && v == "off" -> s.copy(animIzklop = true)
                 k == "kazalec" && v == "star" -> s.copy(kazalecStar = true)
                 k == "drsenje" && v == "poteg" -> s.copy(drsenjePoteg = true)
+                k == "klik" && v == "miska" -> s.copy(klikMiska = true)
                 else -> s
             }
         }
