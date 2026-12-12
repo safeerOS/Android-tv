@@ -45,6 +45,7 @@ class PredvajalnikActivity : OsActivity() {
     private lateinit var glasbaKartica: View
 
     private var predvajalnik: ExoPlayer? = null
+    private val podnapisi by lazy { Podnapisi.Prikaz(this) }
     private var zvok = false
     private val glavna = Handler(Looper.getMainLooper())
     private val skrij = Runnable { if (!zvok) prekritje.visibility = View.GONE }
@@ -70,6 +71,10 @@ class PredvajalnikActivity : OsActivity() {
         povrsina.visibility = if (zvok) View.GONE else View.VISIBLE
         Pomnilnik.pocistiOzadje(this, nasePredvajanje = true)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Podnapisi videa (vgrajeni): prikaz nad sliko; gor = izbira z vrstico »Izklopljeno«, CC = hitri izklop (kot PredvajanjeActivity).
+        if (!zvok) (povrsina.parent as? FrameLayout)?.addView(podnapisi.pogled,
+            FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = (48 * resources.displayMetrics.density).toInt(); leftMargin = (32 * resources.displayMetrics.density).toInt(); rightMargin = leftMargin })
     }
 
     override fun onStart() {
@@ -99,7 +104,7 @@ class PredvajalnikActivity : OsActivity() {
         p.setWakeMode(C.WAKE_MODE_NETWORK)
         // V dnevnik: ali gre zvok Dolby zvocniku nedotaknjen ali ga naprava dekodira (brez naslovov).
         p.addAnalyticsListener(ZvokIzhod.poslusalec(this) { })
-        if (!zvok) p.setVideoSurfaceView(povrsina)
+        if (!zvok) { p.setVideoSurfaceView(povrsina); p.addListener(podnapisi); Podnapisi.uveljavi(this, p) }
         p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 stanjeIkona.setImageResource(if (isPlaying) R.drawable.os_ikona_pavza else R.drawable.os_ikona_predvajaj)
@@ -193,7 +198,13 @@ class PredvajalnikActivity : OsActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> { premakni(10_000); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { premakni(-60_000); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { premakni(60_000); return true }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { pokaziPrekritje(true); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                val p = predvajalnik
+                if (!zvok && p != null) Podnapisi.izberi(this, p) else pokaziPrekritje(true)
+                return true
+            }
+            KeyEvent.KEYCODE_CAPTIONS -> { val p = predvajalnik; if (!zvok && p != null) Podnapisi.preklopi(this, p); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { pokaziPrekritje(true); return true }
         }
         return super.onKeyDown(keyCode, event)
     }

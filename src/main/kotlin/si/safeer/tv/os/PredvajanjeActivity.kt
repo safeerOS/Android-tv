@@ -591,7 +591,7 @@ class PredvajanjeActivity : OsActivity() {
         })
         gumbPodnapisi = okroglGumb(R.drawable.os_ikona_podnapisi, R.string.podnapisi_naslov, 52) {
             izbiraPodnapisov()
-        }.also { it.visibility = View.GONE; gumbi.addView(it) }
+        }.also { it.visibility = View.GONE; gumbi.addView(it) }   // viden pri videu: PodnapisiPravila.gumbViden
         // Naloga 104: zvocne sledi imajo svojo ikono (oblacek), ne zvocnika - ta je za izbiro zvocnika.
         gumbZvok = okroglGumb(R.drawable.os_ikona_zvocne_sledi, R.string.os_mediji_zvocna_sled, 52) {
             GlasbaStoritev.predvajalnik?.let { p -> ZvocneSledi.izberi(this, p) { posodobiPodnapise() } }
@@ -1891,8 +1891,8 @@ class PredvajanjeActivity : OsActivity() {
         val jeziki = OsPravila.jezikiPodnapisov(najdeni.map { it.jezik }, resources.configuration.locales[0].language)
         val videa = Podnapisi.imaPodnapise(p)
         if (jeziki.isEmpty() && !videa) {
+            // Meni se vseeno odpre: vrstica »Izklopljeno« mora biti dosegljiva tudi brez najdenih podnapisov.
             android.widget.Toast.makeText(this, R.string.podnapisi_ni_najdenih, android.widget.Toast.LENGTH_LONG).show()
-            return
         }
         val zamik = if (videa) 2 else 1
         val imena = listOf(getString(R.string.podnapisi_izklop)) + (if (videa) listOf(getString(R.string.podnapisi_videa)) else emptyList()) +
@@ -1974,8 +1974,12 @@ class PredvajanjeActivity : OsActivity() {
         val p0 = GlasbaStoritev.predvajalnik ?: return
         // Najden podnapis caka na premor: med predvajanjem nova priprava vira za hip prekine sliko in zvok (MediaTek).
         podnapisObPremoru?.let { (k, prvi) ->
-            if (k != kljuc) podnapisObPremoru = null
-            else if (OsPravila.podnapisZdajAliObPremoru(p0.playWhenReady)) { podnapisObPremoru = null; dodajSamodejno(prvi) }  // TV 6. 11. 16:09: med zatikom isPlaying=false - ni premor (39 s)
+            // TV 6. 11. 16:09: med zatikom isPlaying=false - ni premor (39 s). Izklop uporabnika cakajocega pocisti (2.1.242).
+            when (PodnapisiPravila.cakajoci(k, kljuc, OsPravila.podnapisZdajAliObPremoru(p0.playWhenReady), Podnapisi.jeIzklopljen(this))) {
+                PodnapisiPravila.ObPremoru.POCISTI -> podnapisObPremoru = null
+                PodnapisiPravila.ObPremoru.DODAJ -> { podnapisObPremoru = null; dodajSamodejno(prvi) }
+                PodnapisiPravila.ObPremoru.CAKAJ -> {}
+            }
         }
         val jezik = Podnapisi.jezikZaSamodejno(this)
         if (jezik == null) {
@@ -2056,6 +2060,8 @@ class PredvajanjeActivity : OsActivity() {
 
     private fun dodajSamodejno(prvi: Stremio.PodnapisDodatka) {
         val p = GlasbaStoritev.predvajalnik ?: return
+        // Iskanje je lahko teklo, ko je uporabnik podnapise izklopil: vklopiJezik bi izklop razveljavil.
+        if (!PodnapisiPravila.samodejniDovoljen(Podnapisi.jeIzklopljen(this))) return
         if (GlasbaStoritev.dodajPodnapise(listOf(Podnapisi.izDodatka(this, prvi)))) Podnapisi.vklopiJezik(this, p, prvi.jezik)
     }
 
@@ -2194,7 +2200,7 @@ class PredvajanjeActivity : OsActivity() {
     /** Gumb in namig za podnapise samo, kadar jih video ima (ali jih da dodatek uporabnika - naloga 72). */
     private fun posodobiPodnapise() {
         samodejniPodnapisi()
-        val ima = jeVideo() && (Podnapisi.imaPodnapise(GlasbaStoritev.predvajalnik) || imaDodatekPodnapisov())
+        val ima = PodnapisiPravila.gumbViden(jeVideo(), Podnapisi.imaPodnapise(GlasbaStoritev.predvajalnik), imaDodatekPodnapisov())
         GlasbaStoritev.predvajalnik?.let { p -> android.util.Log.d("SafeerPodnapisi", "Posnetki: " + Podnapisi.posnetki(p).joinToString { (g, i) -> "${g.getTrackFormat(i).sampleMimeType}/${g.getTrackFormat(i).language}/${g.isTrackSelected(i)}" }) }
         gumbPodnapisi?.visibility = if (ima) View.VISIBLE else View.GONE
         // Zunanji pregled 3. 11. 2026: pri toku HLS gumb pove, da podnapisov iz dodatka ni mogoce dodati (prej tiho).

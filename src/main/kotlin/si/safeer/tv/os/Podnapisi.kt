@@ -311,8 +311,11 @@ object Podnapisi {
     fun posnetki(p: Player): List<Pair<Tracks.Group, Int>> =
         try {
             p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-                .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+                .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) && PodnapisiPravila.besedilnaSled(g.getTrackFormat(it).sampleMimeType) }.map { g to it } }
         } catch (_: Throwable) { emptyList() }
+
+    /** Uporabnik je podnapise izklopil (velja tudi za naslednje videe, dokler jih spet ne vklopi). */
+    fun jeIzklopljen(ctx: Context): Boolean = prefs(ctx).getBoolean("izklop", false)
 
     fun imaPodnapise(p: Player?): Boolean = p != null && posnetki(p).isNotEmpty()
 
@@ -320,8 +323,7 @@ object Podnapisi {
 
     /** Izbira: Izklopljeno ali eden od podnapisov. Izbira velja tudi za naslednje videe. */
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
-        val posnetki = posnetki(p)
-        if (posnetki.isEmpty()) return
+        val posnetki = posnetki(p)   // tudi brez sledi: vrstica »Izklopljeno« ostane
         val imena = listOf(a.getString(R.string.podnapisi_izklop)) + posnetki.mapIndexed { k, (g, i) ->
             val f = g.getTrackFormat(i)
             listOfNotNull(f.label?.ifBlank { null } ?: imeJezika(a, f.language.orEmpty()).ifBlank { null },
@@ -387,7 +389,12 @@ object Podnapisi {
     /** Hitri vklop/izklop (tipka CC na daljincu): izklopi, ali vklopi zadnje oziroma prve. */
     fun preklopi(a: Activity, p: Player) {
         val posnetki = posnetki(p)
-        if (posnetki.isEmpty()) return
+        if (posnetki.isEmpty()) {   // brez sledi: tipka CC samo preklopi izklop (sled, ki pride pozneje, se upošteva)
+            val izklop = !jeIzklopljen(a)
+            prefs(a).edit().putBoolean("izklop", izklop).apply()
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, izklop).build()
+            return
+        }
         val gradnik = p.trackSelectionParameters.buildUpon()
         if (vklopljeni(p)) {
             gradnik.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
