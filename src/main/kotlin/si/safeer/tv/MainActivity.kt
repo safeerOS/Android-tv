@@ -217,6 +217,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         // Lastnik 15. 11. 2026: predpomnilnik spletnih strani na USB disku, ce ga uporabnik ima (pred prvim WebView); disk se
         // izmeri v ozadju, odlocitev velja od naslednjega zagona.
         BrskalnikPredpomnilnik.priklopi(this)
+        // B8 (2.1.242): stikalo blokatorja oglasov se ohrani po zagonu (prej je bilo spet vklopljeno).
+        AdBlockNastavitve.nalozi(this)
         si.safeer.tv.os.UsbPredpomnilnik.osveziStanje(this)
         // Safeer OS: brskalnik ima isto temo kot domaci zaslon (lastnik, 11. 10. 2026: »zdaj je videti kot 2 razlicni
         // temi«). Barve brskalnika so atributi teme (?attr/osX); Safeer Browser ostane v svoji zeleni AppTheme.
@@ -3545,6 +3547,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         cbAdBlock.isChecked = AdBlockEngine.isEnabled
         dialog.findViewById<LinearLayout>(R.id.rowMenuAdBlock).setOnClickListener {
             AdBlockEngine.isEnabled = !AdBlockEngine.isEnabled
+            AdBlockNastavitve.shrani(this, AdBlockEngine.isEnabled)
             cbAdBlock.isChecked = AdBlockEngine.isEnabled
             Toast.makeText(
                 this,

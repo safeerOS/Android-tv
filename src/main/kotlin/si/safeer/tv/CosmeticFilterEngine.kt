@@ -105,7 +105,8 @@ object CosmeticFilterEngine {
      * Zgradi strnjen CSS niz za injiciranje v spletno stran.
      */
     fun buildCosmeticCss(pageUrl: String? = null): String {
-        if (!isEnabled || AbStikala.stikala.cssIzklop) return ""
+        // B8 (2.1.242): ob izklopljenem blokatorju oglasov tudi kozmetika ne skriva nicesar (prej je splosna pravila vstavljala se naprej).
+        if (!isEnabled || !AdBlockEngine.isEnabled || AbStikala.stikala.cssIzklop) return ""
         // Pravila iz seznamov (EasyList in drugi), vezana na to domeno. Doslej smo jih
         // prenesli in zavrgli; zaradi njih so na tujih straneh ostajale prazne luknje.
         val listRules = try {
