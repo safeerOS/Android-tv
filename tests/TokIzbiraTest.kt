@@ -153,5 +153,13 @@ fun main() {
     val navaden = TokIzbira.uredi(listOf("A 1080p x265 0.9 GB", "B 1080p x264 1.5 GB"), { it }, tablica)
     check(navaden.first() == "A 1080p x265 0.9 GB") { "navaden (8-bitni) HEVC ostane prvi tudi brez Main10: $navaden" }
     check(TokIzbira.Zmoznosti().hevc10) { "privzeto (brez podatka) kot doslej: Main10 velja" }
+    // Lastnik 10. 11. 2026: oznaka izvirnika (»Legendado«) pri viru ENEGA dodatka ne kaznuje neoznacenih virov DRUGIH dodatkov;
+    // »neoznacen = sinhronizacija« velja samo znotraj istega dodatka (parameter dodatek).
+    val mesano = listOf("A Legendado 1080p x264 2 GB", "A 1080p x264 2 GB", "B 1080p x264 2 GB")
+    val dodatekIz = { t: String -> t.substringBefore(' ') }
+    val poDodatkih = TokIzbira.uredi(mesano, { it }, telefon, zelenJezik = "en", izvirni = "en", dodatek = dodatekIz)
+    check(poDodatkih == listOf("A Legendado 1080p x264 2 GB", "B 1080p x264 2 GB", "A 1080p x264 2 GB")) { "dodatek B ni kaznovan zaradi A: $poDodatkih" }
+    val brezLoceVanja = TokIzbira.uredi(mesano, { it }, telefon, zelenJezik = "en", izvirni = "en")
+    check(brezLoceVanja.last() == "B 1080p x264 2 GB") { "brez dodatka (kot doslej) so vsi v isti skupini: $brezLoceVanja" }
     println("TokIzbiraTest: OK")
 }

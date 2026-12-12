@@ -195,5 +195,18 @@ fun main() {
     for (zasebno in listOf("movie|zp:123", "series|kitsu:5", "Posebno|tt0111161", "movie|tt0111161|brez", "movie|tt12", "movie|" + "tt1".repeat(40)))
         check(!P.zaDelitev(zasebno)) { zasebno }
 
+    // ---- Lastnik 12. 12. 2026 (TV 2.1.242): 3D izdaja ni tok, ki bi ga naprava predvajala
+    check(P.potreba(true, false, 0.0, je3d = true) == null) { "neposredna 3D povezava ni tok" }
+    check(P.potreba(false, true, 4.0, je3d = true) == null) { "3D torrent ni tok" }
+    check(P.potreba(true, false, 0.0, je3d = false) == 0L && P.potreba(false, true, 0.0, je3d = false) == P.VSE)
+
+    // ---- Lastnik 12. 12. 2026: dodatek, ki do roka ne odgovori, je »ne vemo« - nikoli »nima« (brez negativnega zapisa)
+    check(P.izidOdgovorov(listOf(emptyList(), null), neznano = false) == null) { "en dodatek odgovoril prazno, drugi molci: ne vemo" }
+    check(P.izidOdgovorov(listOf(null), neznano = false) == null) { "nihce ni odgovoril: ne vemo" }
+    check(P.izidOdgovorov(listOf(emptyList(), emptyList()), neznano = false) == P.Izid(niDo = P.VSE)) { "vsi odgovorili prazno: nima" }
+    check(P.izidOdgovorov(listOf(emptyList()), neznano = true) == null) { "dodatek brez manifesta/zetona: ne vemo" }
+    check(P.izidOdgovorov(listOf(listOf(0L), null), neznano = false) == P.Izid(jeOd = 0L)) { "neposreden tok ostane pozitiven tudi ob molku drugega" }
+    check(P.izidOdgovorov(listOf(listOf(5L), null), neznano = false) == P.Izid(jeOd = 5L)) { "torrent: je od 5, »ni do« se ne zapise" }
+
     println("RazpolozljivostPravilaTest OK")
 }

@@ -229,10 +229,12 @@ object TokIzbira {
      */
     fun <T> uredi(tokovi: List<T>, besedilo: (T) -> String, z: Zmoznosti, naslov: ((T) -> String)? = null,
                   zdajS: Long = System.currentTimeMillis() / 1000, zelenJezik: String = "", izvirni: String = "",
-                  roj: (T) -> Boolean = { true }): List<T> {
-        val izvirnikOznacen = zelenJezik.isNotBlank() && tokovi.any { jezikZvoka(besedilo(it)) == "izvirnik" }
+                  roj: (T) -> Boolean = { true },
+                  /** Kateri dodatek je tok dal: oznaka izvirnika velja samo znotraj istega dodatka (lastnik 10. 11. 2026). */
+                  dodatek: (T) -> String = { "" }): List<T> {
+        val oznaceniDodatki = if (zelenJezik.isBlank()) emptySet() else tokovi.filter { jezikZvoka(besedilo(it)) == "izvirnik" }.map(dodatek).toSet()
         return tokovi.mapIndexed { i, t -> Triple(t, ocena(besedilo(t), z, naslov?.let { veljaSe(it(t), zdajS) }, zelenJezik, izvirni,
-            izvirnikOznacen, roj(t)), i) }
+            dodatek(t) in oznaceniDodatki, roj(t)), i) }
             .sortedWith(compareBy<Triple<T, Int, Int>> { razredSejalcev(besedilo(it.first), roj(it.first)) }.thenByDescending { it.second }
                 .thenBy { it.third }).map { it.first }
     }

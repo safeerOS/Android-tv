@@ -1620,7 +1620,7 @@ object Stremio {
 
     /** Kaj tok zahteva od naprave ([RazpolozljivostPravila.potreba]): 0 = neposreden, velikost torrenta ali »vsak torrent«. */
     private fun potreba(t: Tok): Long? = RazpolozljivostPravila.potreba(t.vrsta == "url", t.vrsta == "torrent",
-        if (t.vrsta == "torrent") TokIzbira.opisi(t.ime + " " + t.opis).gb else 0.0)
+        if (t.vrsta == "torrent") TokIzbira.opisi(t.ime + " " + t.opis).gb else 0.0, je3d = je3d(t))
 
     /**
      * Kaj dodatki ponujajo za ta naslov, kot meji glede na to, kaj naprava zmore ([RazpolozljivostPravila.Izid]) - isti
@@ -1630,10 +1630,18 @@ object Stremio {
      * gleda seznam - ko ne velja vec, dodatka ne vprasamo in vrnemo null (klicatelj iz tega ne sklepa nicesar).
      */
     fun razpolozljivo(naslovi: List<String>, tip0: String, id: String, torrent: Long, seVelja: () -> Boolean = { true },
-                      /** Koliko cakamo na dodatke, preden odlocimo (prej vedno 15 s). */
+                      /**
+                       * Koliko cakamo na dodatke, preden odlocimo (prej vedno 15 s). Lastnik 12. 12. 2026 (velja 10. 11.): dodatek,
+                       * ki do roka ne odgovori, je »ne vemo«, nikoli »nima« ([RazpolozljivostPravila.izidOdgovorov]); poizvedbe ne
+                       * preklicemo - zapozneli odgovor pride v predpomnilnik tokov.
+                       */
                       rokMs: Long = 15_000L,
-                      /** Lastnik 28. 10. 2026 (okno): dodatek, ki do roka ne odgovori, steje kot »nima« - ne kot »ne vemo«. */
-                      poRokuNima: Boolean = false): RazpolozljivostPravila.Izid? {
+                      /**
+                       * Filter vira TorBox (lastnik 10. 11. 2026: podatek iz odgovora dodatkov, brez nove poizvedbe): ob koncu dobi vse
+                       * tokove odgovorjenih dodatkov in ali so odgovorili vsi. Z njim ne vrnemo ob prvem predvajljivem toku -
+                       * pocakamo na vse dodatke (do roka), sicer bi torrenti drugih dodatkov ostali nevidni.
+                       */
+                      obTokovih: ((List<Tok>, Boolean) -> Unit)? = null): RazpolozljivostPravila.Izid? {
         if (naslovi.isEmpty() || !seVelja()) return null
         // Naloga 77: isti tip kot pri predvajanju (koncert »music« kot »movie«).
         val tip = tipToka(naslovi, tip0, id)
@@ -1650,39 +1658,35 @@ object Stremio {
         if (!seVelja()) { dodatki.forEach { vrniZeton(it.osnova) }; return null }
         if (dodatki.size != vsiDodatki.size) neznano = true
         // Vsak dodatek vrne potrebe svojih tokov (prazno = odgovoril je, a nima nicesar); null = ni odgovoril.
-        val niti = dodatki.map { m -> bazen.submit<List<Long>?> {
+        val niti = dodatki.map { m -> bazen.submit<Pair<List<Tok>, List<Long>>?> {
             poizvedbVOzadju.incrementAndGet()
             // Brez odgovora ne vemo nicesar; odgovor "tega nimam" (404) pa je odgovor - dodatek vsebine nima.
             val d = vOzadju { json("${m.osnova}/stream/${enc(tip)}/${enc(id)}.json") }
                 ?: return@submit run {
                     val koda = zadnjaKoda.get() ?: 0
                     if (koda == 429 || koda == 403) zacniPremor(m.osnova)
-                    if (kodaPomeniNima(koda)) emptyList() else null
+                    if (kodaPomeniNima(koda)) Pair(emptyList<Tok>(), emptyList<Long>()) else null
                 }
             premorKorak.remove(m.osnova)
             val a = d.optJSONArray("streams") ?: JSONArray()
-            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { tok(it, m.ime) } }.mapNotNull { potreba(it) }
+            val tokovi = (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { tok(it, m.ime) } }
+            tokovi to tokovi.mapNotNull { potreba(it) }   // potreba enkrat na tok, v delavcu
         } }
         fun odgovori() = niti.map { f -> if (f.isDone) (try { f.get() } catch (_: Exception) { null }) else null }
+        fun potrebe(o: List<Pair<List<Tok>, List<Long>>?>) = o.map { it?.second }
         // Prvi dodatek s tokom, ki ga ta naprava zmore, zadosca (na pocasne ne cakamo); "ni" velja sele, ko so odgovorili vsi.
         val rok = System.currentTimeMillis() + rokMs
         while (true) {
             val o = odgovori()
-            val potrebe = o.filterNotNull().flatten()
-            if (potrebe.any { it <= torrent }) return RazpolozljivostPravila.izTokov(potrebe, vsiOdgovorili = !neznano && o.none { it == null })
+            val potrebeVse = o.filterNotNull().flatMap { it.second }
+            if (obTokovih == null && potrebeVse.any { it <= torrent }) return RazpolozljivostPravila.izTokov(potrebeVse, vsiOdgovorili = !neznano && o.none { it == null })
             if (niti.all { it.isDone } || System.currentTimeMillis() > rok) break
             try { Thread.sleep(40) } catch (_: InterruptedException) { return null }
         }
         val o = odgovori()
-        if (poRokuNima) {
-            // Neodgovorjeni do roka: kot prazen odgovor (»nima«); poizvedbe, ki se tecejo, preklicemo. Dodatek, ki je odgovoril
-            // z napako (null po koncu), ali dodatek brez manifesta/zetona (neznano) ostane »ne vemo«.
-            val koncani = niti.map { it.isDone }
-            niti.forEach { if (!it.isDone) it.cancel(true) }
-            val vsi = !neznano && o.indices.none { o[it] == null && koncani[it] }
-            return RazpolozljivostPravila.izTokov(o.filterNotNull().flatten(), vsiOdgovorili = vsi)
-        }
-        return RazpolozljivostPravila.izTokov(o.filterNotNull().flatten(), vsiOdgovorili = !neznano && o.none { it == null })
+        // Neodgovorjeni do roka ostanejo »ne vemo« (brez negativnega zapisa).
+        obTokovih?.invoke(o.filterNotNull().flatMap { it.first }, !neznano && o.none { it == null })
+        return RazpolozljivostPravila.izidOdgovorov(potrebe(o), neznano)
     }
 
     /**

@@ -3626,6 +3626,7 @@ class GlasbaActivity : OsActivity() {
                     else -> { nastavitveDebrida(); return@izbira }
                 }
                 // CodeRabbit 6. 11. 2026: nov vir - stari odgovor filtra (3 s) ne velja za nov katalog.
+                filterTorBoxPrej = null
                 filterUsenetPrej = null
                 odpriBrskanje(o.tip, o.zvrst, o.jezik)
             }
@@ -9541,7 +9542,7 @@ class GlasbaActivity : OsActivity() {
         val hitrost = HitrostPovezave.hitrost(this)
         val minut = KakovostPravila.minut(sk.season > 0 || sk.episode > 0)
         val urejeni = TokIzbira.uredi(tokovi.filter { it.vrsta == UsenetPravila.VRSTA }, opis, zmoznostiNaprave, zelenJezik = zelen, izvirni = sk.language,
-            roj = { false })
+            roj = { false }, dodatek = { it.dodatek })
         val poHitrosti = KakovostPravila.urediZaHitrost(urejeni.map { TokIzbira.opisi(opis(it)).gb }, minut, hitrost).map { urejeni[it] }
         return UsenetPravila.zaSamodejno(poHitrosti.map { TokIzbira.opisi(opis(it)).gb }).map { poHitrosti[it] }
     }
@@ -10051,7 +10052,7 @@ class GlasbaActivity : OsActivity() {
                     val opis = { t: Stremio.Tok -> t.ime + " " + t.opis }
                     // Neposredna povezava ni roj (sejalci ne stejejo); Webtor prenasa iz roja.
                     fun najboljsi(t: List<Stremio.Tok>) = TokIzbira.uredi(t.filter { it.vrsta == "url" }, opis, zmoznostiNaprave, { it.url },
-                        roj = { it.vir == WebtorPravila.VIR }).firstOrNull()
+                        roj = { it.vir == WebtorPravila.VIR }, dodatek = { it.dodatek }).firstOrNull()
                     val prvi = try { niti.first().get(15, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Exception) { emptyList() }
                     val prviTok = najboljsi(prvi)
                     if (prviTok != null) {
@@ -10236,6 +10237,57 @@ class GlasbaActivity : OsActivity() {
         // U3 (pregled 6. 11. 2026): zapisi filtra se nalozijo v ozadju; ko so, se mreza izrise znova.
         if (f != null) UsenetFilter.pripravi(this) { glavna.post { if (!isFinishing && odprtKatalog === katalog) osveziMrezo(katalog) } }
         return f
+    }
+
+    /** Kot [filterUsenetPrej]: odgovor velja 3 s in samo za katalog, za katerega je bil izracunan. */
+    private var filterTorBoxPrej: Triple<Long, OdprtKatalog, Boolean>? = null
+
+    /**
+     * Mreza Filmi/Serije z izbiro »⚡ TorBox« (aktivna storitev TorBox, Usenet ni izbran) je filter vira TorBox: v njej so samo
+     * naslovi, ki jih je mogoce predvajati ([TorBoxFilter], [FilterTorBoxPravila.vMrezi]).
+     */
+    private fun filterTorBox(): Boolean {
+        val katalog = odprtKatalog ?: return false
+        val zdaj = android.os.SystemClock.uptimeMillis()
+        filterTorBoxPrej?.let { (cas, k, f) -> if (k === katalog && zdaj - cas in 0 until 3_000L) return f }
+        val f = Debrid.aktivna(this) == DebridPravila.TORBOX && !UsenetLastni.vUporabi(this)
+        filterTorBoxPrej = Triple(zdaj, katalog, f)
+        return f
+    }
+
+    private fun kljucTorBox(sk: Jamendo.Skladba): String? = kljucRazpolozljivosti(sk)?.let { TorBoxFilter.kljuc(it) }
+
+    private var torboxProracun: FilterViraPravila.Proracun? = null
+    private var torboxMreza: OdprtKatalog? = null
+
+    /** Preverbe filtra TorBox v ozadju: kot [preveriUsenet] - kandidati v vrstnem redu mreze, najvec [FilterViraPravila.HKRATI] hkrati. */
+    private fun preveriTorBox(o: OdprtKatalog) {
+        if (!filterTorBox() || !vOspredju || isFinishing || odprtKatalog !== o || !smemPreverjati()) return
+        val ista = torboxMreza === o
+        torboxProracun = FilterViraPravila.proracun(if (ista) torboxProracun else null, ista,
+            PriljubljeneMrezaPravila.zahtevaFiltra(o.zahtevVec, razvrstitevMreze(o) == RAZVRSTI_PRILJUBLJENE))
+        torboxMreza = o
+        val naslovi = nasloviZaIzris()
+        if (naslovi.isEmpty()) return
+        val seVelja = { odprtKatalog === o && !isFinishing && vOspredju }
+        for (sk in usenetKandidati) {
+            val p = torboxProracun ?: break
+            if (p.ostalo <= 0 || TorBoxFilter.vTeku() >= FilterViraPravila.HKRATI) break
+            val k = kljucTorBox(sk) ?: continue
+            if (!TorBoxFilter.vprasati(k)) continue
+            val r = Stremio.razstavi(sk) ?: continue
+            // Serija: prva epizoda (kot preveriEnoto); film: id naslova.
+            val id = { if (r.second == "series") (try { Stremio.epizode(sk) } catch (_: Exception) { emptyList() }).firstOrNull { it.sezona >= 1 }?.id else r.third }
+            if (TorBoxFilter.preveri(this, k, naslovi, r.second, id, seVelja) { glavna.post { poTorBoxu(o) } }) torboxProracun = p.copy(ostalo = p.ostalo - 1)
+            else break
+        }
+    }
+
+    /** Izid preverbe TorBox: nadaljuj in osvezi mrezo. */
+    private fun poTorBoxu(o: OdprtKatalog) {
+        if (odprtKatalog !== o || isFinishing) return
+        preveriTorBox(o)
+        if (o.narisani.isEmpty()) osveziMrezo(o) else narociUmiri()
     }
 
     /**
@@ -10509,6 +10561,7 @@ class GlasbaActivity : OsActivity() {
     /** Vsebine se ne da predvajati: kartico umaknemo z zaslona (mreza ostane, kjer je bila). */
     private fun oznaciNiNaVoljo(sk: Jamendo.Skladba) {
         val k = kljucRazpolozljivosti(sk) ?: return
+        if (filterTorBox()) kljucTorBox(sk)?.let { TorBoxFilter.pozabi(it) }   // predvajanje ni nasel toka: zapis filtra ne velja vec
         skrijInPotrdi(k) { naslovi, torrent -> preveriEnoto(sk, naslovi, torrent) }
         SEZNAMI.remove(VIDEO); SEZNAMI.remove(DOMOV)
         val o = odprtKatalog
@@ -11115,17 +11168,18 @@ class GlasbaActivity : OsActivity() {
 
     /**
      * Strogi nacin mreze: kartico iz dodatkov pokazemo sele, ko je preverjena (3. 10. 2026: na televizorju se je 122
-     * filmov pokazalo in v hipu izginilo - nobenega ni bilo mogoce predvajati). Nic se ne pokaze in spet skrije: mreza
-     * se polni sproti, preverjeno ostane v predpomnilniku (naslednjic je polna takoj). Velja, kadar smemo preverjati
-     * (neomejeno omrezje); na mobilnih podatkih ostane po starem - pokazemo vse, cesar ne poznamo kot nepredvajljivo.
+     * filmov pokazalo in v hipu izginilo - nobenega ni bilo mogoce predvajati). Preverjeni naslovi pridejo prvi, ostali se
+     * dodajajo sproti, ko preverbe prispejo (mreza se polni sproti, preverjeno ostane v predpomnilniku - naslednjic je polna
+     * takoj); klik deluje vedno, ker ga preveri predvajanje. Velja, kadar smemo preverjati (neomejeno omrezje); na mobilnih
+     * podatkih ostane po starem - pokazemo vse, cesar ne poznamo kot nepredvajljivo.
      *
-     * Lastnik 28. 10. 2026 (»Pokazi vse takoj«): mreza ni vec stroga. Strogi nacin je kazal samo naslove, ki jih je dodatek
-     * ze potrdil, dodatki pa smejo odgovarjati vljudno (1 vprasanje na 8 s, ~110 na uro) - kartica »Preverjam … se 9« je
-     * cakala ~72 s, po ~110 naslovih v uri pa mreza ni vec rasla. Zdaj pridejo vsi naslovi kataloga takoj; preverjanje
-     * tece v ozadju (preveriMrezo), nepredvajljiv naslov izpade (znanoNiNaVoljo), ob kliku pa ga preveri predvajanje.
+     * Lastnik 10. 11. 2026 (AGENTS.md, potrjeno 12. 12. 2026): naslov, ki ga uporabnik ne more predvajati, se NE prikaze.
+     * To razveljavi odlocitev 28. 10. 2026 (»Pokazi vse takoj«), ki je mrezo pokazala nepreverjeno. Pri filtru vira
+     * (Usenet, TorBox) mreza ni stroga: filter preveri samo svoj vir ([MrezaPravila.stroga]).
      */
     @Suppress("UNUSED_PARAMETER")
-    private fun strogaMreza(o: OdprtKatalog): Boolean = false
+    private fun strogaMreza(o: OdprtKatalog): Boolean =
+        MrezaPravila.stroga(nasloviZaIzris().size, smemPreverjati(), filterUsenet() != null || filterTorBox())
 
     /** (kandidati = vse, cesar ne poznamo kot nepredvajljivo; vidni = kar od tega res pokazemo). */
     /** Meritev podkorakov izrisa mreze (22. 10. 2026): zapise jo narisiKatalog, ce je izris pocasen. */
@@ -11171,8 +11225,10 @@ class GlasbaActivity : OsActivity() {
         val vir = filterUsenet()
         // Zakon solidarnosti: izdaja, katere kodeka TV ne zna, sodi v filter, dokler je v Linku pomocnik za Usenet.
         val pomocnik = vir != null && UsenetPomocniki.zdaj(this)
-        val vidniVira = if (vir == null) vidni else vidni.filter { sk -> kljucUsenet(sk, vir.odtis)?.let { UsenetFilter.pokazi(this, it, pomocnik) } == true }
-        if (vir != null && usenetMreza === o) zabeleziCasUsenet(o, vidniVira.size)
+        val vidniUsenet = if (vir == null) vidni else vidni.filter { sk -> kljucUsenet(sk, vir.odtis)?.let { UsenetFilter.pokazi(this, it, pomocnik) } == true }
+        if (vir != null && usenetMreza === o) zabeleziCasUsenet(o, vidniUsenet.size)
+        // Lastnik 10. 11. 2026: pri izbiri »⚡ TorBox« so v mrezi samo naslovi, ki jih je mogoce predvajati (TorBoxFilter).
+        val vidniVira = if (!filterTorBox()) vidniUsenet else vidniUsenet.filter { sk -> kljucTorBox(sk)?.let { TorBoxFilter.pokazi(it) } == true }
         return kandidati to obdrziIzbrano(o, vidniVira)
     }
 
@@ -11376,6 +11432,7 @@ class GlasbaActivity : OsActivity() {
         val zdaj = android.os.SystemClock.uptimeMillis()
         if (izDrsenja && zdaj - o.zahtevaOb <= 1_500L) return
         o.zahtevVec++; o.zahtevaOb = zdaj
+        if (filterTorBox()) preveriTorBox(o)
         if (filterUsenet() == null) return
         android.util.Log.i("SafeerUsenetFilter", "krog ${o.zahtevVec}: ${if (izDrsenja) "drsenje" else "Nalozi vec"}")
         preveriUsenet(o)
@@ -11416,6 +11473,8 @@ class GlasbaActivity : OsActivity() {
         // skritih), ne iz vseh nalozenih (naloga 55: 66-329 ms pri 5143 naslovih). Knjiznica dalje v seznamu pride na vrsto,
         // ko se okno pomakne do nje - prej je tako ali tako ne bi pokazali.
         meri("vzorci") { o.urejeni.let { u -> vzorciKnjiznice(u.subList(0, o.pregledanih.coerceIn(0, u.size))) } }
+        // Filter TorBox ima svoj odgovor dodatkov (en klic, z zetonom): ista poizvedba se ne ponovi za iste kandidate.
+        if (filterTorBox()) { preveriTorBox(o); return }
         if (!smemPreverjati()) return
         val naslovi = meri("naslovi") { nasloviZaIzris() }
         if (naslovi.isEmpty()) return
@@ -11919,9 +11978,9 @@ class GlasbaActivity : OsActivity() {
             minut, hitrost).map { l[it] }.let { if (roj) TokIzbira.sejalciNaKonec(it, opis) else it }
         // Webtor rezerva: tok Webtor je tudi »url«, a ni neposredna povezava - ima svoje mesto v vrstnem redu (spodaj).
         val neposredni = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vrsta == "url" && it.vir != WebtorPravila.VIR }, opis, zmoznostiNaprave, { it.url }, zdajS, zelen, sk.language,
-            roj = { false }), roj = false)
+            roj = { false }, dodatek = { it.dodatek }), roj = false)
         val torrentiPoKakovosti = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vrsta == "torrent" && gre(it) }, opis, zmoznostiNaprave,
-            zelenJezik = zelen, izvirni = sk.language))
+            zelenJezik = zelen, izvirni = sk.language, dodatek = { it.dodatek }))
         if (hitrost > 0) android.util.Log.i("SafeerOsMediji", "kakovost za povezavo ${hitrost / 1_000_000} Mb/s: " +
             "${torrentiPoKakovosti.count { KakovostPravila.ustreza(TokIzbira.opisi(opis(it)).gb, minut, hitrost) }} od ${torrentiPoKakovosti.size} torrentov ustreza")
         // Naloga 130: torrenti, ki jih ima debrid storitev pripravljene (⚡), so prvi - znotraj obeh skupin ostane red kakovosti.
@@ -11930,11 +11989,11 @@ class GlasbaActivity : OsActivity() {
         fun pripravljen(t: Stremio.Tok) = t.vrsta == "torrent" && TorBoxPravila.hashIzMagneta(t.url)?.lowercase() in predpomnjeni
         // Naloga 141: Usenet (TorBox) po kakovosti.
         val usenet = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vrsta == UsenetPravila.VRSTA && it.url !in izkljuciUsenet }, opis, zmoznostiNaprave,
-            zelenJezik = zelen, izvirni = sk.language, roj = { false }), roj = false)
+            zelenJezik = zelen, izvirni = sk.language, roj = { false }, dodatek = { it.dodatek }), roj = false)
         // Webtor rezerva: tokovi Webtor po kakovosti, nato v vrstnem redu nasih torrentov ([WebtorPravila.vrstniRed]: ista
         // izdaja, kot bi jo izbrali sami, je prva).
         val webtorPoKakovosti = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vir == WebtorPravila.VIR }, opis, zmoznostiNaprave,
-            zelenJezik = zelen, izvirni = sk.language))
+            zelenJezik = zelen, izvirni = sk.language, dodatek = { it.dodatek }))
         fun kljucTorrenta(t: Stremio.Tok) = WebtorPravila.kljuc(TorBoxPravila.hashIzMagneta(t.url), t.datoteka)
         // Izmerjeno 25. 10. 2026: datoteka toka Webtor je `idx` v JWT ([Stremio] -> Tok.datoteka; -2 = neznana).
         fun kljucWebtor(t: Stremio.Tok) = WebtorPravila.kljucToka(t.hash, t.datoteka)

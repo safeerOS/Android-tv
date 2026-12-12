@@ -42,17 +42,31 @@ Vsako od spodnjih pravil izhaja iz napake, ki je ze bila narejena.
   predvajanju in med pavzo ne potece.
 - Zapis filtra »na voljo« velja, dokler je vsebina pri viru (brez casovnega izteka); odstrani ga samo 0 izdaj ob kliku ali
   naslov, ki ga ni vec v katalogu. Katalog 1x na dan: preveri samo nove naslove.
+  Stanje kode 12. 12. 2026 (TV 2.1.242, za odlocitev lastnika): brez izteka velja samo za filter Usenet (FilterViraPravila.NA_VOLJO_VELJA);
+  zapisi razpolozljivosti dodatkov imajo iztek (RazpolozljivostPravila: »je« 7 dni, »ni« 2 dni), filter TorBox je samo v pomnilniku
+  procesa (»ni« 6 ur). »Naslov, ki ga ni vec v katalogu« in »katalog 1x na dan« koda ne izvaja (preverja po naslovih ob izrisu mreze,
+  v mejah proracuna) - besedilo ostaja kot zeleno stanje, dokler lastnik ne odloci drugace.
 - Klik uporabnika ima prednost pred preverbami v ozadju - samo pravi klik, ne fokus ali predpriprava. »Meja« indeksatorja
   ni »ni na voljo«.
 - 3D izdaj (3D, SBS, HSBS, Half-OU ...) na TV NI (lastnik 10. 11. 2026: »3D ne sme prikazovati na TV« - film je bil v dveh polovicah
-  slike): ne v seznamu virov, ne pri samodejni izbiri, in naslov, ki ima samo 3D, ne velja za »na voljo« (TokiPravila.je3d).
+  slike): ne v seznamu virov, ne pri samodejni izbiri, in naslov, ki ima samo 3D, ne velja za »na voljo« (TokiPravila.je3d; od
+  TV 2.1.242 tudi v Stremio.razpolozljivo, FilterViraPravila.pot in preverbi Usenet v DomPreverjanje).
 - Oznaka podnapisov/izvirnika (»Subbed« ...) pri viru ENEGA dodatka ne kaznuje neoznacenih virov DRUGIH dodatkov (lastnik 10. 11.
-  2026): »neoznacen = sinhronizacija« velja samo znotraj istega dodatka (TokIzbira.uredi, parameter dodatek).
+  2026): »neoznacen = sinhronizacija« velja samo znotraj istega dodatka (TokIzbira.uredi, parameter dodatek; od TV 2.1.242
+  ga podajajo vsa mesta izbire toka v GlasbaActivity).
 - Naslov, ki ga uporabnik ne more predvajati, se NE prikaze (lastnik 10. 11. 2026: kdor veckrat na teden naleti na »ni na voljo«,
   postane slabe volje). Vsak vir ima SVOJ filter: Usenet kaze, kar je pri Usenetu, TorBox svoje, ostali viri svoje. Filter preveri
   samo svoj vir - brez trojnega preverjanja vseh virov za vsak naslov, ker to upocasni nalaganje. Vir, ki ni odgovoril, ni »nima«.
+  Potrjeno 12. 12. 2026 (TV 2.1.242): VELJA odlocitev 10. 11., ne odlocitev 28. 10. (»Pokazi vse takoj« - razveljavljena). Mreza je
+  stroga (MrezaPravila.stroga): najprej potrjeni naslovi, ostali se dodajajo sproti, ko preverbe prispejo; klik deluje vedno. Rok
+  dodatka (3 s v oknu) je »ne vemo«, brez negativnega zapisa (RazpolozljivostPravila.izidOdgovorov). Pri izbiri »samo dodatki
+  Stremio« se Usenet in TorBox ne preverjata (MrezaPravila.samoStremio).
 - TorBox ima v mrezi Filmi/Serije svoj filter vira, enako kot Usenet (lastnik 10. 11. 2026): pri izbiri »TorBox« so v mrezi samo
   naslovi, ki jih ima TorBox pripravljene. Ista pravila (FilterViraPravila) in ista vrsta preverb - brez kopije UsenetFilter.
+  Stanje 12. 12. 2026: TorBoxFilter ima svoj izvajalec in zapise (delna kopija strukture UsenetFilter) - odprto vprasanje lastniku, ali ju zdruziti. Od TV 2.1.242 priklopljen (TorBoxFilter + FilterTorBoxPravila.vMrezi): zapisi in ponovitve
+  po FilterViraPravila (Zapis, vprasati), podatek o torrentih iz ISTEGA odgovora dodatkov (Stremio.razpolozljivo, obTokovih) in en
+  klic checkcached. Naslov, ki ga TorBox sele mora pripraviti (»Priprava«), se v mrezi NE prikaze, dokler ni oznake in potrditve
+  pred zacetkom (se ni narejeno); korak »TorBox s cakanjem« pri samodejni izbiri toka ostaja do takrat nespremenjen.
 - TorBox lahko pripravi tudi naslov, ki ga se nima (lastnik 10. 11. 2026): to uporabniku ponudimo, a mora PRED izbiro vedeti, da
   priprava traja najdlje. Pripravljeni naslovi so prvi in brez oznake; nepripravljen ima jasno oznako in se nikoli ne zacne sam.
   Ce ima naslov takoj predvajljiv tok pri drugem viru (npr. neposredna povezava dodatka), to ponudimo PRED pripravo - je hitreje.

@@ -86,7 +86,8 @@ object RazpolozljivostPravila {
      * torrent neznane velikosti (samo naprava, ki zmore vsakega); null = tok ni za predvajanje. Isto pravilo kot
      * Stremio.torrentGre.
      */
-    fun potreba(neposreden: Boolean, torrent: Boolean, gb: Double): Long? = when {
+    fun potreba(neposreden: Boolean, torrent: Boolean, gb: Double, je3d: Boolean = false): Long? = when {
+        je3d -> null            // lastnik 12. 12. 2026: 3D izdaja ni tok za TV (TokiPravila.je3d), tudi ne neposredna povezava
         neposreden -> 0L
         !torrent -> null
         gb > 0.0 -> (gb * 1024.0 * 1024.0 * 1024.0).toLong().coerceAtLeast(1L)
@@ -105,6 +106,14 @@ object RazpolozljivostPravila {
             else -> Izid(jeOd = najmanj)
         }
     }
+
+    /**
+     * Izid po koncu cakanja na dodatke ([odgovori]: potrebe tokov vsakega vprasanega dodatka, null = ni odgovoril). Lastnik
+     * 12. 12. 2026: dodatek, ki do roka ne odgovori, je »ne vemo« (kot pri filtru Usenet), nikoli »nima« - brez negativnega
+     * zapisa. [neznano]: dodatek brez manifesta ali zetona.
+     */
+    fun izidOdgovorov(odgovori: List<List<Long>?>, neznano: Boolean): Izid? =
+        izTokov(odgovori.filterNotNull().flatten(), vsiOdgovorili = !neznano && odgovori.none { it == null })
 
     /**
      * Nov odgovor dodatkov zdruzi z dosedanjim zapisom. Popoln odgovor (odgovorili so vsi, ali pa je tok neposreden)

@@ -33,7 +33,10 @@ object DomPreverjanje {
      * zalogo ostane na enem ([zalogaVDelu]). Hitrost do posameznega dodatka omejujeta zeton in urni proracun.
      */
     private const val NAJVEC_DELAVCEV = 6
-    /** Lastnik 28. 10. 2026: v oknu dodatek, ki se v 3 s ne oglasi, steje kot »nima« - naslov se skrije. */
+    /**
+     * Rok cakanja v oknu (uporabnik caka). Lastnik 12. 12. 2026 (velja 10. 11.): dodatek, ki se v 3 s ne oglasi, je »ne vemo« -
+     * ne »nima«; naslov se zaradi tega ne skrije in se ne zapise kot negativen.
+     */
     private const val ROK_OKNA_MS = 3_000L
     /** Iskanje pri indeksatorju Usenet ob cakanju (vzporedno z dodatki); najvec toliko hkrati kot delavcev. */
     private val usenetDelavec = Niti.sprostiMirujoce(java.util.concurrent.Executors.newFixedThreadPool(3) { r ->
@@ -176,11 +179,13 @@ object DomPreverjanje {
             (try { resi?.invoke() } catch (_: Throwable) { null }) ?: Stremio.prvaEpizoda(id0, naslovi) ?: return konec(false)
         } else id0
         // Lastnik 28. 10. 2026: ob cakanju vzporedno se indeksator Usenet (ce je nastavljen) - film z izdajo na Usenetu ostane.
-        val usenet = if (okno && tip in setOf("movie", "series") && UsenetPravila.iscemo(id) && Usenet.jeNaVoljo(app))
-            try { usenetDelavec.submit<Boolean> { Usenet.isci(app, id, ROK_OKNA_MS.toInt(), odUporabnika = false).tokovi.isNotEmpty() } }
+        // Lastnik 12. 12. 2026: ne pri izbiri »samo dodatki Stremio« (Usenet in TorBox se ne preverjata) in 3D izdaja ne steje.
+        val samoStremio = MrezaPravila.samoStremio(UsenetLastni.vUporabi(app), Debrid.aktivna(app) != null)
+        val usenet = if (okno && !samoStremio && tip in setOf("movie", "series") && UsenetPravila.iscemo(id) && Usenet.jeNaVoljo(app))
+            try { usenetDelavec.submit<Boolean> { Usenet.isci(app, id, ROK_OKNA_MS.toInt(), odUporabnika = false).tokovi.any { Stremio.jePredvajljiv(it) } } }
             catch (_: java.util.concurrent.RejectedExecutionException) { null } else null
         val dodatki = try {
-            if (okno) Stremio.razpolozljivo(naslovi, tip, id, v.meja, velja, rokMs = ROK_OKNA_MS, poRokuNima = true)
+            if (okno) Stremio.razpolozljivo(naslovi, tip, id, v.meja, velja, rokMs = ROK_OKNA_MS)
             else Stremio.razpolozljivo(naslovi, tip, id, v.meja, velja)
         } catch (_: Exception) { null }
         val naUsenetu = usenet?.let { f ->

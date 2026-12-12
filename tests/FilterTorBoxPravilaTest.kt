@@ -40,6 +40,17 @@ fun main() {
     preveriEnako("priprava se nikoli ne ponudi kot prvi gumb, ce je hitrejsa pot", false,
         FilterTorBoxPravila.gumbi(Stanje.TAKOJ_DRUGJE).first() == Gumb.PRIPRAVI_IN_OBVESTI)
 
+    // Odgovor dodatkov (lastnik 10. 11. 2026): molceci dodatek ni »nima« - negativen izid le, ce so odgovorili vsi.
+    val so = FilterTorBoxPravila::stanjeOdgovora
+    preveriEnako("nihce ni odgovoril: ne vemo", Stanje.NE_VEMO, so(false, false, 0, false, 0))
+    preveriEnako("vsi odgovorili, nic torrentov: ni", Stanje.NI, so(true, true, 0, false, 0))
+    preveriEnako("en dodatek brez torrentov, drugi molci: ne vemo (ne ni)", Stanje.NE_VEMO, so(true, false, 0, false, 0))
+    preveriEnako("en dodatek dal torrente, TorBox jih nima, drugi molci: ne vemo (ne priprava)", Stanje.NE_VEMO, so(true, false, 3, false, 0))
+    preveriEnako("vsi odgovorili, torrenti, TorBox jih nima: priprava", Stanje.PRIPRAVA, so(true, true, 3, false, 0))
+    preveriEnako("del odgovorov, a TorBox ima pripravljeno: takoj", Stanje.TAKOJ, so(true, false, 3, false, 2))
+    preveriEnako("del odgovorov, a drug vir ima neposreden tok: takoj drugje", Stanje.TAKOJ_DRUGJE, so(true, false, 0, true, 0))
+    preveriEnako("TorBox ni odgovoril, vsi dodatki odgovorili: ne vemo", Stanje.NE_VEMO, so(true, true, 3, false, null))
+
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("FilterTorBoxPravilaTest OK")
 }

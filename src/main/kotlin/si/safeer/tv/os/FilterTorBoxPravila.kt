@@ -41,6 +41,31 @@ object FilterTorBoxPravila {
     /** V mrezi so naslovi, ki se dajo predvajati takoj ali po pripravi. */
     fun pokazi(s: Stanje): Boolean = s == Stanje.TAKOJ || s == Stanje.TAKOJ_DRUGJE || s == Stanje.PRIPRAVA
 
+    /**
+     * Stanje iz odgovora dodatkov in TorBoxa (lastnik 10. 11. 2026: vir, ki ni odgovoril, ni »nima«).
+     * [odgovor]: vsaj en dodatek je odgovoril; [vsiOdgovorili]: odgovorili so vsi vprasani dodatki.
+     * Ce niso odgovorili vsi, »ni« in »priprava« ne smeta postati negativen zapis: molceci dodatek ima morda
+     * pripravljen ali neposreden tok - takrat ostane »ne vemo«.
+     */
+    fun stanjeOdgovora(odgovor: Boolean, vsiOdgovorili: Boolean, torrentov: Int, takojDrugje: Boolean, pripravljenih: Int?): Stanje {
+        if (!odgovor) return Stanje.NE_VEMO
+        val s = stanje(torrentov, pripravljenih, takojDrugje)
+        return if (!vsiOdgovorili && (s == Stanje.NI || s == Stanje.PRIPRAVA)) Stanje.NE_VEMO else s
+    }
+
+    /**
+     * V mrezi pri izbiri TorBox: pripravljeni naslovi in naslovi s takoj predvajljivim tokom drugje. »Priprava« je v mrezi
+     * sele z oznako in potrditvijo pred zacetkom (lastnik 10. 11. 2026) - dokler tega ni, se ne prikaze.
+     */
+    fun vMrezi(s: Stanje): Boolean = s == Stanje.TAKOJ || s == Stanje.TAKOJ_DRUGJE
+
+    /** Izid za zapis filtra ([FilterViraPravila.Zapis]): kar je v mrezi je na voljo; potrjen »ni« in »priprava« ne; ne vemo ostane ne vemo. */
+    fun izid(s: Stanje): FilterViraPravila.Izid = when {
+        vMrezi(s) -> FilterViraPravila.Izid.NA_VOLJO
+        s == Stanje.NE_VEMO -> FilterViraPravila.Izid.NE_VEMO
+        else -> FilterViraPravila.Izid.NI
+    }
+
     /** Oznaka »Priprava« samo tam, kjer je priprava edina pot. */
     fun oznakaPriprave(s: Stanje): Boolean = s == Stanje.PRIPRAVA
 

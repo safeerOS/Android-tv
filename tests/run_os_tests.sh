@@ -229,6 +229,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/FilterViraPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/FilterTorBoxPravila.kt" \
     "$TEST_DIR/FilterTorBoxPravilaTest.kt" \
+    "$SRC/si/safeer/tv/os/MrezaPravila.kt" \
+    "$TEST_DIR/MrezaPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/PregledNovostiPravila.kt" \
     "$TEST_DIR/PregledNovostiPravilaTest.kt" \
     "$SRC/si/safeer/tv/link/GlobalLinkPravila.kt" \
@@ -459,6 +461,8 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.KakovostPravilaTestKt
 # Filter vira Usenet (lastnik 5. 11. 2026): naslov v filtru samo, ce so izpolnjeni vsi pogoji za ogled
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.FilterViraPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.FilterTorBoxPravilaTestKt
+# Mreza medijskega centra 2.1.242 (lastnik 12. 12. 2026): stroga mreza, rok dodatka = ne vemo, 3D ni na voljo, samo Stremio, filter TorBox.
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.MrezaPravilaTestKt "$SRC"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PregledNovostiPravilaTestKt
 # Pregled 9. 11. 2026: zanki Global Linka brez meje (polna vrsta posiljanja, ponovni poskusi) - meje v cistih pravilih
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.GlobalLinkPravilaTestKt "$SRC"

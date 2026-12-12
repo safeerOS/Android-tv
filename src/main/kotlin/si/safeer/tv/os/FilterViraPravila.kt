@@ -58,10 +58,11 @@ object FilterViraPravila {
 
     /**
      * Kodek in zvok iz imena izdaje (TokIzbira.opisi, isto pravilo kot izbira toka ob predvajanju): ime brez oznake kodeka
-     * je H.264/AAC, ki ga predvaja vsaka naprava. Slike diska (ISO, BDMV) ne predvaja nihce - tudi pomocnik je ne pretvori.
+     * je H.264/AAC, ki ga predvaja vsaka naprava. Slike diska (ISO, BDMV) in 3D izdaje ne predvaja nihce - tudi pomocnik jih ne pretvori.
      */
     fun pot(r: Izdaja, z: TokIzbira.Zmoznosti): Pot {
-        if (SLIKA_DISKA.containsMatchIn(r.naslov.lowercase())) return Pot.NE
+        // Lastnik 12. 12. 2026 (3D): 3D izdaje (TokiPravila.je3d) ne predvaja nihce - tudi pomocnik ne (dve polovici slike).
+        if (SLIKA_DISKA.containsMatchIn(r.naslov.lowercase()) || TokiPravila.je3d(r.naslov)) return Pot.NE
         val o = TokIzbira.opisi(r.naslov)
         val video = !(o.hevc && !z.hevc) && !(o.desetbitni && !z.hevc10) && !(o.av1 && !z.av1)
         val zvok = when (o.zvok) { "truehd" -> z.truehd; "dts" -> z.dts; "eac3" -> z.eac3; "ac3" -> z.ac3; else -> true }

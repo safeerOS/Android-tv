@@ -567,9 +567,11 @@ def main() -> int:
             and -1 < zapri.find("zadetkiDrsnik.visibility = View.GONE") < zapri.find("v.focusSearch(stran)"))
     preveri("lupa: odprta plosca porabi dotik na praznem delu",
             "override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean" in plosca and "isClickable = true" not in plosca)
-    # Lastnik 28. 10. 2026: mreza Filmi | Serije pokaze vse naslove takoj (brez cakanja na vljudno preverjanje).
+    # Lastnik 10. 11. 2026 (potrjeno 12. 12. 2026, razveljavi odlocitev 28. 10.): mreza Filmi | Serije je stroga - naslov, ki ga
+    # ni mogoce predvajati, se ne prikaze; pri filtru vira (Usenet, TorBox) preverja samo svoj vir (MrezaPravila.stroga).
     gl = (SRC / "os/GlasbaActivity.kt").read_text(encoding="utf-8")
-    preveri("mreza filmov ni stroga (vsi naslovi takoj)", "private fun strogaMreza(o: OdprtKatalog): Boolean = false" in gl
+    preveri("mreza filmov je stroga (nepredvajljiv naslov se ne prikaze)", "private fun strogaMreza(o: OdprtKatalog): Boolean =\n        MrezaPravila.stroga(" in gl
+            and "private fun strogaMreza(o: OdprtKatalog): Boolean = false" not in gl
             and "if (!strogaMreza(o)) o.vec(0)" in gl)
     # TV 28. 10. 2026: tok Useneta, ki odpove pred zacetkom, ni koncna napaka - izbira gre naprej brez Useneta.
     st = (SRC / "os/GlasbaStoritev.kt").read_text(encoding="utf-8")

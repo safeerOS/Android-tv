@@ -296,6 +296,19 @@ fun main() {
     om12.sprostiPreverbe()
     preveriEnako("prednost: po koncu iskanja klika preverbe takoj spet", true, om12.smem(t0 + 2_000))
 
+    // Lastnik 12. 12. 2026 (TV 2.1.242, 3D): izdaja 3D / SBS / Half-OU ne steje kot »na voljo« - tudi s pomocnikom v Linku ne
+    // (pomocnik ne pretvori dveh polovic slike v eno).
+    val tri = Izdaja("Film.2010.3D.HSBS.1080p.BluRay.x264-GRP", 8.0)
+    preveriEnako("3D: izdaja 3D ni na voljo", false, FilterViraPravila.lahkoGleda(p, Izidi(racun, Odgovor(listOf(tri))), z))
+    preveriEnako("3D: tudi s pomocnikom ne", false, FilterViraPravila.lahkoGleda(p, Izidi(racun, Odgovor(listOf(tri))), z, pomocnik = true))
+    preveriEnako("3D: pot izdaje je NE", FilterViraPravila.Pot.NE, FilterViraPravila.pot(tri, z))
+    preveriEnako("3D: PREDVAJALNIK pogoj ni izpolnjen", Izid.NI, FilterViraPravila.pogojiIzdaje(tri, p, z, pomoc = true)[Pogoj.PREDVAJALNIK])
+    preveriEnako("3D: samo 3D izdaje -> izid NI (negativno)", Izid.NI, FilterViraPravila.izid(Izidi(racun, Odgovor(listOf(tri))), p, z))
+    preveriEnako("3D: poleg navadne izdaje naslov ostane", true,
+        FilterViraPravila.lahkoGleda(p, Izidi(racun, Odgovor(listOf(tri, dobra))), z))
+    preveriEnako("3D: film z »3D« v naslovu in letnico ni 3D izdaja", true,
+        FilterViraPravila.lahkoGleda(p, Izidi(racun, Odgovor(listOf(Izdaja("Film.3D.2010.1080p.WEB.h264-GRP", 2.0)))), z))
+
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("Vse v redu.")
 }

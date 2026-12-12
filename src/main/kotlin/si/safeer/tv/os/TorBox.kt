@@ -116,8 +116,14 @@ object TorBox {
      * Naloga 130: kateri od [hashi] so pri TorBoxu ze pripravljeni (en klic checkcached za do 100 hashev; ne doda nicesar
      * v uporabnikov racun in ne steje v mejo 60/uro). Brez kljuca, ob napaki ali po roku: prazno (oznake ⚡ ni).
      */
-    fun predpomnjeni(c: Context, hashi: List<String>, rokMs: Int = 4_000): Set<String> {
-        val kljuc = kljuc(c) ?: return emptySet()
+    fun predpomnjeni(c: Context, hashi: List<String>, rokMs: Int = 4_000): Set<String> = predpomnjeniAliNull(c, hashi, rokMs) ?: emptySet()
+
+    /**
+     * Kot [predpomnjeni], a null = TorBox ni odgovoril (brez kljuca, napaka, zavrnjen kljuc, rok): to ni »nic ni pripravljeno«
+     * (filter TorBox, lastnik 10. 11. 2026: vir, ki ni odgovoril, ni »nima«).
+     */
+    fun predpomnjeniAliNull(c: Context, hashi: List<String>, rokMs: Int = 4_000): Set<String>? {
+        val kljuc = kljuc(c) ?: return null
         val h = DebridPravila.hashiZaPreverbo(hashi)
         if (h.isEmpty()) return emptySet()
         return try {
@@ -125,12 +131,12 @@ object TorBox {
             if (!uspeh(o)) {
                 // Lastnik 25. 10. 2026: zavrnjen kljuc ze ob preverbi ⚡ - vrstica v »Debrid storitve« pove »ne velja«.
                 Debrid.obIzidu(c, DebridPravila.TORBOX, kljuc, DebridPravila.TORBOX, napaka(o).napaka, false)
-                return emptySet()
+                return null
             }
-            val data = o.json?.optJSONObject("data") ?: return emptySet()
+            val data = o.json?.optJSONObject("data") ?: return null
             DebridPravila.predpomnjeni(data.keys().asSequence().toList(), h).also { Log.i(TAG, "checkcached: ${it.size} od ${h.size} pripravljenih") }
         } catch (e: Exception) {
-            Log.w(TAG, "checkcached (vec): ${e.javaClass.simpleName}"); emptySet()
+            Log.w(TAG, "checkcached (vec): ${e.javaClass.simpleName}"); null
         }
     }
 
