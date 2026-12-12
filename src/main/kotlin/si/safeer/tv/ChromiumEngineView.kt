@@ -1271,6 +1271,12 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                         try {
                             si.safeer.tv.os.SpletneAplikacije.zabeleziNapako(context, url)
                         } catch (_: Throwable) {}
+                        // C6 (2.1.242): brez interneta ali ob napaki DNS lastna slovenska stran z »Poskusi znova« namesto Androidove.
+                        val koda = error?.errorCode ?: return
+                        if (StranNapakeOmrezja.pokazi(koda, true, url)) {
+                            zadnjaNapakaOmrezja = url
+                            prikaziNapakoOmrezja(view, url, koda)
+                        }
                     }
                 }
             }
@@ -1322,6 +1328,14 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 // Stran napake potrdila nalozimo samo sami (loadDataWithBaseURL); stran je ne more odpreti in z njo
                 // podtakniti naslova v naslovno vrstico.
                 if (SslNapaka.jeStran(urlStr)) return true
+                // Stran napake omrezja: gumb »Poskusi znova« znova nalozi naslov; stran sama se odpre samo z loadDataWithBaseURL.
+                if (StranNapakeOmrezja.jePonovi(urlStr)) {
+                    // Samo s strani napake (kot gumb eMudhra): druga stran ne sme sprozati nalaganja mimo obravnave navigacije.
+                    if (request.isForMainFrame && StranNapakeOmrezja.jeStran(view?.url))
+                        StranNapakeOmrezja.ponovniNaslov(urlStr)?.let { cilj -> view?.let { v -> v.post { v.loadUrl(cilj) } } }
+                    return true
+                }
+                if (StranNapakeOmrezja.jeStran(urlStr)) return true
                 if (urlStr.equals(EmudhraRevocations.NAZAJ_NA_VARNO_URL, ignoreCase = true)) {
                     // Gumb na opozorilni strani; veljaven le z nje
                     if (view != null && EmudhraRevocations.jeOpozorilnaStran(view.url)) EmudhraOpozorilo.nazajNaVarno(view, context)
@@ -1599,6 +1613,8 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 nonceIzvozovPrej = nonceIzvozov
                 zetonDotika = SpletVarnostPravila.novZeton()
                 nonceIzvozov = SpletVarnostPravila.novNonce()
+                // Nova navigacija (tudi ponovni poskus): ce spet ne uspe, onReceivedError zastavico postavi znova.
+                if (!StranNapakeOmrezja.jeStran(url)) zadnjaNapakaOmrezja = null
                 // Peti slepi pregled (N5): ta dokument je nastal po zadnji registraciji izvirnikov - njegovo ime; za
                 // naslednji dokument novo ime (po tem klicu, da se nastavitve ne menjajo sredi povratnega klica).
                 if (izvirnikiRegistrirani) {
@@ -1671,7 +1687,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                     onSecurityChanged?.invoke(it.startsWith("https://", ignoreCase = true))
                     val pageTitle = title ?: ""
                     // Stran napake potrdila ne gre v zgodovino in med obiskane kot blokirana stran.
-                    if (!SslNapaka.jeStran(it)) onPageLoaded?.invoke(javniNaslov(it), pageTitle)
+                    if (!SslNapaka.jeStran(it) && StranNapakeOmrezja.vZgodovino(it, zadnjaNapakaOmrezja)) onPageLoaded?.invoke(javniNaslov(it), pageTitle)
                     if (finishedScriptNavGen != scriptNavGen) {
                         finishedScriptNavGen = scriptNavGen
                         // Vgrajeni PDF pregledovalnik ima svoj videz in svoje tipke; skript brskalnika ne dobi.
@@ -1770,10 +1786,12 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
 
     /** Naslov za naslovno vrstico: med eMudhra opozorilom naslov blokirane strani, sicer [url]. */
     fun prikazniNaslov(url: String): String =
-        if (SslNapaka.jeStran(url)) SslNapaka.javniNaslov(url) else EmudhraRevocations.prikazniNaslov(url, emudhraZastavica)
+        if (SslNapaka.jeStran(url)) SslNapaka.javniNaslov(url)
+        else if (StranNapakeOmrezja.jeStran(url)) StranNapakeOmrezja.javniNaslov(url)
+        else EmudhraRevocations.prikazniNaslov(url, emudhraZastavica)
 
     /** Naslov za zavihek in naslovno vrstico: PDF pregledovalnik in stran napake potrdila pokazeta pravi naslov. */
-    private fun javniNaslov(url: String): String = SslNapaka.javniNaslov(PdfPregledovalnik.javniNaslov(url))
+    private fun javniNaslov(url: String): String = StranNapakeOmrezja.javniNaslov(SslNapaka.javniNaslov(PdfPregledovalnik.javniNaslov(url)))
 
     /** Zadnja zahteva glavnega okvirja (shouldInterceptRequest tece na drugi niti). */
     @Volatile
@@ -1798,14 +1816,10 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
             SslNapaka.Razlog.NEVELJAVEN_DATUM -> R.string.ui_ssl_razlog_datum
             SslNapaka.Razlog.NEVELJAVNO -> R.string.ui_ssl_razlog_neveljavno
         }
-        fun barva(id: Int) = try { "#%06X".format(context.getColor(id) and 0xFFFFFF) } catch (_: Exception) { "" }
         val html = try {
             SslNapaka.html(
                 UiText.get(R.string.ui_ssl_stran_naslov), UiText.get(R.string.ui_ssl_stran_sporocilo, gostitelj),
-                UiText.get(razlogId), UiText.get(R.string.ui_ssl_stran_nazaj), gostitelj, url, UiText.language,
-                SslNapaka.Barve(barva(R.color.os_ozadje), barva(R.color.os_kartica), barva(R.color.os_besedilo),
-                    barva(R.color.os_umirjeno), barva(R.color.os_opozorilo), barva(R.color.os_crta),
-                    barva(R.color.os_mint), barva(R.color.os_mint_temna))
+                UiText.get(razlogId), UiText.get(R.string.ui_ssl_stran_nazaj), gostitelj, url, UiText.language, barveStraniNapake()
             )
         } catch (_: Exception) { return false }
         onSecurityChanged?.invoke(false)
@@ -1817,6 +1831,42 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
             } catch (_: Exception) { }
         }
         return true
+    }
+
+    /** Barve strani napake iz palete Safeer OS (R.color.os_*). */
+    private fun barveStraniNapake(): SslNapaka.Barve {
+        fun barva(id: Int) = try { "#%06X".format(context.getColor(id) and 0xFFFFFF) } catch (_: Exception) { "" }
+        return SslNapaka.Barve(barva(R.color.os_ozadje), barva(R.color.os_kartica), barva(R.color.os_besedilo),
+            barva(R.color.os_umirjeno), barva(R.color.os_opozorilo), barva(R.color.os_crta),
+            barva(R.color.os_mint), barva(R.color.os_mint_temna))
+    }
+
+    /** Naslov, ki se zaradi napake omrezja ni nalozil: ne gre v zgodovino ([StranNapakeOmrezja.vZgodovino]). */
+    @Volatile
+    private var zadnjaNapakaOmrezja: String? = null
+
+    /** C6 (2.1.242): slovenska stran napake omrezja z gumbom »Poskusi znova«; stran se nalozi sele po koncu trenutne navigacije. */
+    private fun prikaziNapakoOmrezja(view: WebView?, url: String, koda: Int) {
+        val wv = view ?: return
+        val naslov = StranNapakeOmrezja.naslovStrani(url) ?: return
+        val gostitelj = try { Uri.parse(url).host.orEmpty() } catch (_: Exception) { "" }
+        val razlogId = when (StranNapakeOmrezja.razlog(koda)) {
+            StranNapakeOmrezja.Razlog.DNS -> R.string.ui_napaka_omrezja_razlog_dns
+            StranNapakeOmrezja.Razlog.CAS -> R.string.ui_napaka_omrezja_razlog_cas
+            else -> R.string.ui_napaka_omrezja_razlog_povezava
+        }
+        val html = try {
+            StranNapakeOmrezja.html(
+                UiText.get(R.string.ui_napaka_omrezja_naslov), UiText.get(R.string.ui_napaka_omrezja_sporocilo, gostitelj),
+                UiText.get(razlogId), UiText.get(R.string.ui_napaka_omrezja_ponovi), gostitelj, url, UiText.language, barveStraniNapake()
+            )
+        } catch (_: Exception) { return }
+        wv.post {
+            try {
+                wv.loadDataWithBaseURL(naslov, html, "text/html", "UTF-8", naslov)
+                wv.requestFocus()
+            } catch (_: Exception) { }
+        }
     }
 
     /** Gumb Nazaj na strani napake potrdila: prejsnja stran, sicer domaca stran brskalnika. */

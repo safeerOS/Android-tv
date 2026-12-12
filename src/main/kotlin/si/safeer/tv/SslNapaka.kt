@@ -77,7 +77,7 @@ object SslNapaka {
     private val BARVA = Regex("^#[0-9a-fA-F]{6}$")
 
     fun html(naslov: String, sporocilo: String, razlog: String, gumb: String, gostitelj: String, url: String,
-             jezik: String, b: Barve): String {
+             jezik: String, b: Barve, gumbUrl: String = NAZAJ_URL): String {
         fun barva(c: String) = if (BARVA.matches(c)) c else "#888888"
         return """<!DOCTYPE html>
 <html lang="${kodiraj(jezik)}">
@@ -109,7 +109,7 @@ button:focus { outline: none; border-color: ${barva(b.poudarek)}; }
 <div class="gost">${kodiraj(gostitelj)}</div>
 <p>${kodiraj(sporocilo)}</p>
 <p class="razlog">${kodiraj(razlog)}</p>
-<button id="nazaj" autofocus onclick="location.href='$NAZAJ_URL'">${kodiraj(gumb)}</button>
+<button id="nazaj" autofocus onclick="location.href='$gumbUrl'">${kodiraj(gumb)}</button>
 <div class="url">${kodiraj(url)}</div>
 </div>
 <script>document.getElementById('nazaj').focus();</script>
