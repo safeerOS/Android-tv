@@ -728,6 +728,12 @@ object IptvPravila {
     }
 
     /** Vir z racunom v kateri koli obliki (pravi naslov, nadomestek, neznana oblika) - fail-closed: vse razen [znanJaven]. */
+    /**
+     * Naslov vira ni sifriran (http; pregled D1, najdba 9, odlocitev lastnika): obstojeci vir dela naprej z opozorilom, NOV vir
+     * se doda sele po izrecni potrditvi »ta vir ni sifriran«. Vnos brez sheme gre sam na https ([MedijskiViri.dodaj]).
+     */
+    fun jeNesifriran(naslov: String): Boolean = naslov.trim().startsWith("http://", ignoreCase = true)
+
     fun virZRacunom(tip: String, naslov: String): Boolean = jeVrstaRacuna(tip) && !znanJaven(tip, naslov.trim())
 
     /**

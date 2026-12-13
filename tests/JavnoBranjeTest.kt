@@ -32,5 +32,12 @@ fun main() {
     check(velik.beri(1000) == null) { "prevelik odgovor" }
     check(JavnoBranje.Odgovor(200, emptyMap(), ByteArrayInputStream(ByteArray(1000))).beri(1000)?.length == 1000)
     check(JavnoBranje.NAJVEC_BAJTOV >= 8L * 1024 * 1024)
+    // IPTV (odlocitev lastnika): obstojeci vir http ali v domacem omrezju sme biti zacetni naslov, preusmeritev pa nikoli http/zasebna.
+    check(JavnoBranje.odpri("http://tv.example/s.m3u", 1000, povezava = lazna("http://tv.example/s.m3u" to ok("m3u")), dovoliZacetek = true).beri() == "m3u")
+    check(JavnoBranje.odpri("http://192.168.1.5/s.m3u", 1000, povezava = lazna("http://192.168.1.5/s.m3u" to ok("lan")), dovoliZacetek = true).beri() == "lan")
+    check(JavnoBranje.odpri("http://tv.example/s", 1000, povezava = lazna("http://tv.example/s" to preusmeri("https://cdn.example/s"), "https://cdn.example/s" to ok("https")), dovoliZacetek = true).beri() == "https") { "http -> https" }
+    check(zavrnjeno { JavnoBranje.odpri("https://tv.example/s", 1000, povezava = lazna("https://tv.example/s" to preusmeri("http://cdn.example/s")), dovoliZacetek = true) }) { "https -> http" }
+    check(zavrnjeno { JavnoBranje.odpri("http://tv.example/s", 1000, povezava = lazna("http://tv.example/s" to preusmeri("https://192.168.1.9/s")), dovoliZacetek = true) }) { "zasebna preusmeritev" }
+    check(zavrnjeno { JavnoBranje.odpri("ftp://tv.example/s", 1000, povezava = lazna(), dovoliZacetek = true) })
     println("JavnoBranjeTest: OK")
 }

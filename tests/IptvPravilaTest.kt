@@ -301,5 +301,10 @@ fun main() {
     preveriEnako("rocno: javni seznam z druge naprave sme", "", IptvPravila.zakajNeVOzadju(true, virA, dodanTu = false, rocno = true))
     preveriEnako("rocno: Xtream, dodan tu, nikoli", "seznam s poverilnico", IptvPravila.zakajNeVOzadju(true, xtream, dodanTu = true, rocno = true))
 
+    // Pregled D1, najdba 9: http je nesifriran (opozorilo, nov vir po potrditvi), https in vnos brez sheme ne.
+    preveriEnako("http nesifriran", true, IptvPravila.jeNesifriran(" HTTP://tv.example/s.m3u "))
+    preveriEnako("https sifriran", false, IptvPravila.jeNesifriran("https://tv.example/s.m3u"))
+    preveriEnako("brez sheme gre na https", false, IptvPravila.jeNesifriran("tv.example/s.m3u"))
+
     if (napak == 0) println("IptvPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

@@ -191,11 +191,11 @@ object IptvSeznami {
         val od = android.os.SystemClock.uptimeMillis()
         try {
             val (drzava, jezik) = IptvPravila.izNaslovaSeznama(pravi)
-            val p = (URL(pravi).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000; readTimeout = 15_000; setRequestProperty("User-Agent", "SafeerOS")
-            }
+            // Preusmeritve: https -> https da, https -> http ne, na zasebne naslove nikoli (D1, najdba 9; JavnoBranje).
+            opozoriNesifriran(c, naslov, pravi)
+            val p = JavnoBranje.odpri(pravi, 15_000, mapOf("User-Agent" to "SafeerOS"), dovoliZacetek = true)
             try {
-                val koda = p.responseCode
+                val koda = p.koda
                 if (koda !in 200..299) { poNeuspehu(c, naslov, koda, 0, racun.poverilnica); return podatki(c, naslov) }
                 // Naloga 87: z USB v uporabi gre seznam (do 20 MB) na USB - notranji pomnilnik TV ostane prost. Seznam z racunom
                 // (tokovi nosijo uporabnika in geslo) nikoli na USB - ta je berljiv vsakomur, ki ga vtakne drugam (26. 10. 2026).
@@ -208,7 +208,7 @@ object IptvSeznami {
                 val zvrsti = HashSet<String>(); val jeziki = HashSet<String>()
                 // Seznam z racunom: sifrirano (D1, najdba 9); brez Keystore ostane navadno besedilo kot doslej.
                 IptvSifrirano.pisalec(zacasna, if (zaPogled) IptvKljuc.kljuc(c) else null).use { w ->
-                    p.inputStream.bufferedReader().use { r ->
+                    (p.telo ?: throw java.io.IOException("brez telesa")).bufferedReader().use { r ->
                         // Naloga 86 (M7): vrstica najvec [IptvPravila.NAJVEC_VRSTICA] znakov (daljsa se preskoci, ne bere v pomnilnik),
                         // skupaj najvec [NAJVEC_BAJTOV] - prej je readLine() prebral celo vrstico brez preloma (OOM).
                         IptvPravila.vrstice(r, IptvPravila.NAJVEC_VRSTICA, NAJVEC_BAJTOV) { l ->
@@ -236,7 +236,7 @@ object IptvSeznami {
                 android.util.Log.i("SafeerOsMedia", "seznam IPTV: kanalov=${bralnik.kanalov}, zvrsti=${zvrsti.size}, jeziki=${jeziki.size}, " +
                     "drzava seznama=${drzava.ifEmpty { "-" }}, jezik seznama=${jezik.ifEmpty { "-" }}, po ${android.os.SystemClock.uptimeMillis() - od} ms")
                 return podatkiNovi
-            } finally { try { p.disconnect() } catch (_: Throwable) { } }
+            } finally { try { p.close() } catch (_: Throwable) { } }
         } catch (_: Exception) {
             poNeuspehu(c, naslov, 0, 0, racun.poverilnica)
             // Naloga 87: napaka pisanja na USB (odklop, poln) - do naslednje preverbe notranji.
@@ -279,6 +279,17 @@ object IptvSeznami {
         v.dal += izhod.size
         v.konec = konec
         return izhod
+    }
+
+    private val opozorjeniHttp = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** Obstojec vir http dela naprej, uporabnik pa ob prvem prenosu v seji dobi opozorilo (D1, najdba 9). Brez naslova v izpisu. */
+    private fun opozoriNesifriran(c: Context, naslov: String, pravi: String) {
+        if (!IptvPravila.jeNesifriran(pravi) || !opozorjeniHttp.add(naslov)) return
+        android.util.Log.w("SafeerOsMedia", "seznam IPTV ni sifriran (http)")
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try { android.widget.Toast.makeText(c.applicationContext, c.getString(si.safeer.tv.R.string.os_mediji_http_opozorilo), android.widget.Toast.LENGTH_LONG).show() } catch (_: Throwable) { }
+        }
     }
 
     /** Kljuc za branje datoteke seznama; stara navadna datoteka vira z racunom se tu enkrat prepise v sifrirano (D1, najdba 9). */

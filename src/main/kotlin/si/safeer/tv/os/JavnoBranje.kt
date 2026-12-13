@@ -40,15 +40,19 @@ object JavnoBranje {
     }
 
     /**
-     * Odpre [naslov] (samo https, ne zaseben gostitelj) in sledi preusmeritvam po pravilih zgoraj. Vrne odgovor z
+     * Odpre [naslov] (samo https, ne zaseben gostitelj; [dovoliZacetek] sprosti samo zacetni naslov) in sledi preusmeritvam po pravilih zgoraj. Vrne odgovor z
      * dokoncno kodo (klicatelj ga zapre); preusmeritev, ki jo pravila zavrnejo, je IOException.
      */
-    fun odpri(naslov: String, rokMs: Int, glave: Map<String, String> = emptyMap(), povezava: Odpri = NAVADNA): Odgovor {
+    fun odpri(naslov: String, rokMs: Int, glave: Map<String, String> = emptyMap(), povezava: Odpri = NAVADNA,
+              dovoliZacetek: Boolean = false): Odgovor {
         var trenutni = naslov
         var skokov = 0
         while (true) {
             val u = try { URL(trenutni) } catch (_: Exception) { throw java.io.IOException("neveljaven naslov") }
-            if (!u.protocol.equals("https", ignoreCase = true) || ZasebniNaslovi.jeZasebenGostitelj(u.host)) throw java.io.IOException("naslov ni dovoljen")
+            // [dovoliZacetek] (IPTV, odlocitev lastnika): zacetni naslov vira sme biti http ali v domacem omrezju, preusmeritve nikoli.
+            val dovoljen = if (dovoliZacetek && skokov == 0) u.protocol.lowercase() in setOf("http", "https") && !u.host.isNullOrBlank()
+                else u.protocol.equals("https", ignoreCase = true) && !ZasebniNaslovi.jeZasebenGostitelj(u.host)
+            if (!dovoljen) throw java.io.IOException("naslov ni dovoljen")
             val o = povezava.odpri(trenutni, rokMs, glave)
             if (o.koda !in 300..399) return o
             val lokacija = o.glava("Location"); o.close()

@@ -8407,11 +8407,21 @@ class GlasbaActivity : OsActivity() {
         osveziPriljubljene()
     }
 
-    private fun dodajVNozadju(vnos: String, ime: String?) {
+    private fun dodajVNozadju(vnos: String, ime: String?, potrjenoHttp: Boolean = false) {
                 // Povezava seznama predvajanja (YouTube, Spotify) v polju za vir: uvozimo seznam, ne dodajamo strani.
                 if (UvozSeznama.jePovezava(UvozSeznama.povezavaIz(vnos) ?: vnos.trim())) { uvoziVNozadju(vnos); return }
                 MedijskiViri.obstojeciVir(this, vnos)?.let {
                     Toast.makeText(this, getString(R.string.os_mediji_vir_ze_dodan, it.ime), Toast.LENGTH_SHORT).show()
+                    return
+                }
+                // Nov vir http: sele po izrecni potrditvi »ta vir ni sifriran« (D1, najdba 9, odlocitev lastnika).
+                if (IptvPravila.jeNesifriran(vnos) && !potrjenoHttp) {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.os_mediji_http_naslov)
+                        .setMessage(R.string.os_mediji_http_potrditev)
+                        .setPositiveButton(R.string.os_mediji_http_vseeno) { _, _ -> dodajVNozadju(vnos, ime, potrjenoHttp = true) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
                     return
                 }
                 stanje.text = getString(R.string.os_mediji_preverjam)
