@@ -216,7 +216,7 @@ object IptvSeznami {
                             val v = bralnik.vrstica(l) ?: return@vrstice
                             if (v.zvrst.isNotEmpty()) zvrsti += v.zvrst
                             if (v.jezik.isNotEmpty()) jeziki += v.jezik
-                            w.write(IptvPravila.vVrstico(v)); w.newLine()
+                            w.write(IptvPravila.vVrstico(v)); w.write("\n")
                         }
                     }
                 }
