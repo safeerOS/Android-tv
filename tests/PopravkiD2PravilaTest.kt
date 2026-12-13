@@ -12,6 +12,15 @@ private fun preveriEnako(opis: String, pricakovano: Any?, dobljeno: Any?) {
 }
 
 fun main() {
+    println("== D2c 1: Radio 101 / 105 sta razlicni postaji ==")
+    val k101 = OsPravila.kljucImenaPostaje("Radio 101")
+    val k105 = OsPravila.kljucImenaPostaje("Radio 105")
+    preveriEnako("Radio 101 != Radio 105", true, k101 != k105)
+    preveriEnako("Radio 105 != Radio 1", true, k105 != OsPravila.kljucImenaPostaje("Radio 1"))
+    preveriEnako("Radio 105 ni samo »radio«", true, k105 != "radio")
+    preveriEnako("Radio 1 87: frekvenca se se vedno odreze", OsPravila.kljucImenaPostaje("Radio 1"), OsPravila.kljucImenaPostaje("Radio 1 87"))
+    preveriEnako("Rock Radio 87 ostane rock (frekvenca)", OsPravila.kljucImenaPostaje("Rock Radio"), OsPravila.kljucImenaPostaje("Rock Radio 87"))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

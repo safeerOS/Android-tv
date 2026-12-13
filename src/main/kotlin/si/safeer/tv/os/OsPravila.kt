@@ -1718,7 +1718,7 @@ object OsPravila {
         t = FREKVENCA.replace(t, " ")
         val besede = BESEDA_POSTAJE.findAll(t).map { it.value }.toList()
             // Celo stevilo v obmocju FM na koncu je frekvenca (»... 87«), »Val 202« in »Radio 1« ostaneta.
-            .let { b -> if (b.size > 1 && FM_CELO.matches(b.last()) && b.dropLast(1).any { CRKA.containsMatchIn(it) }) b.dropLast(1) else b }
+            .let { b -> if (b.size > 1 && FM_CELO.matches(b.last()) && b.dropLast(1).any { CRKA.containsMatchIn(it) } && b.dropLast(1) != listOf("radio")) b.dropLast(1) else b }
         val brez = besede.filter { it != "radio" }
         val k = if (brez.any { CRKA.containsMatchIn(it) }) brez else besede
         // Drzava na koncu imena (»Rock Radio Slovenia«, »Rock Radio SLO«, »ROCK RADIO SI« - po icy-name isti ROCK RADIO,
