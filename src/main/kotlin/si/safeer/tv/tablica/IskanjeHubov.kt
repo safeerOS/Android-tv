@@ -72,7 +72,9 @@ object IskanjeHubov {
                 val ime = a["name"]?.toString(Charsets.UTF_8)?.ifBlank { null } ?: info.serviceName.orEmpty()
                 val odtis = a["fp"]?.toString(Charsets.UTF_8).orEmpty()
                 val hub = Hub(ime, "wss://$gostitelj:${info.port}$pot", odtis)
-                // Isto sredisce se oglasi na vec vmesnikih: kljuc je odtis (ali naslov).
+                // Isto sredisce se oglasi na vec vmesnikih: kljuc je odtis (ali naslov). NAMERNO (pregled TV 242, najdba 10, odlocitev
+                // lastnika): kljuc po naslovu bi isto sredisce prikazal veckrat. Odtis je iz nepreverjenega oglasa, zato lazen oglas
+                // lahko zakrije pravi vnos, a vpliv je samo prikaz seznama: zaupanje da sele seznanitev s kodo in pripetim odtisom.
                 synchronized(najdeni) { najdeni[odtis.ifBlank { hub.naslov }] = hub }
                 Log.i(TAG, "Sredisce: $ime na $gostitelj")
             }
