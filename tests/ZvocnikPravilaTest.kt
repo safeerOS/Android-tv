@@ -371,5 +371,8 @@ fun main() {
     // enako pri neznanem trajanju (steje zadnji stik z zvocnikom)
     o = p.nadaljuj(p.premor(kratka, 20_000L), cez)
     preveri(p.poOdcitku(o.stanje, stoji, 0L, 0L, cez + 8_000L, true, false).dejanje == Dejanje.KONEC_SKLADBE, "R6-A1: neznano trajanje, nadaljevanje po dolgem premoru")
+    // C2: ponovitev ukaza prenosa ne drzi niti (odmor vrne pravilo, ne Thread.sleep): zavrnitev 3x po 600 ms, omrezje 2x po 400 ms.
+    preveri(p.ponovitevUkaza(true, 1) == 600L && p.ponovitevUkaza(true, 3) == 600L && p.ponovitevUkaza(true, 4) == null, "C2: zavrnitve")
+    preveri(p.ponovitevUkaza(false, 1) == 400L && p.ponovitevUkaza(false, 2) == 400L && p.ponovitevUkaza(false, 3) == null, "C2: omrezne napake")
     println("ZvocnikPravilaTest: OK")
 }
