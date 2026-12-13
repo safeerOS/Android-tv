@@ -23,15 +23,17 @@ object Identiteta {
     fun beri(context: Context): Sorodnik.Poverilnice? {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val hub = p.getString("hub_url", null) ?: return null
-        val zeton = p.getString("token", null) ?: return null
+        // Zeton v Keystore; stari zapis v besedilu se ob prvem branju prepise ali izbrise (D1, najdba 16).
+        val zeton = ZetonPravila.preberi(ZetonKeystore.shramba(p), ZetonKeystore, "token", "token_k") ?: return null
         val odtis = p.getString("fp", null) ?: return null
         return Sorodnik.Poverilnice(hub, zeton, odtis, p.getString("hub_id", "") ?: "")
     }
 
     fun shrani(context: Context, p: Sorodnik.Poverilnice) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("hub_url", p.hubUrl).putString("token", p.zeton).putString("fp", p.odtis).putString("hub_id", p.hubId)
-            .apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putString("hub_url", p.hubUrl).putString("fp", p.odtis).putString("hub_id", p.hubId).apply()
+        // Brez Keystore zetona ni: ponovna seznanitev, nikoli zeton v besedilu.
+        ZetonPravila.shrani(ZetonKeystore.shramba(prefs), ZetonKeystore, "token", "token_k", p.zeton)
     }
 
     fun pozabi(context: Context) {
