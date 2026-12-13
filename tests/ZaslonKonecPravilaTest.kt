@@ -164,5 +164,10 @@ fun main() {
     preveri(ZaslonKonecPravila.razlogIzStanja("zajem") == null, "stanje brez dvopicja")
     preveri(ZaslonKonecPravila.razlogIzStanja(null) == null, "null stanje")
 
+    // C23: seznam casov v zaslonu se krajsa: vOknu pove, kaj ostane (ob meji 60 s ze ne steje).
+    preveri(ZaslonKonecPravila.vOknu(1000L, 60_999L), "59,999 s: v oknu")
+    preveri(!ZaslonKonecPravila.vOknu(1000L, 61_000L), "60 s: izven okna")
+    preveri(!ZaslonKonecPravila.vOknu(5000L, 1000L), "cas v prihodnosti: ne steje")
+
     println("ZaslonKonecPravilaTest: OK ($preverb preverb)")
 }

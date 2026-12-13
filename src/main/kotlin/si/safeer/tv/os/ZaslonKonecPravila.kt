@@ -22,8 +22,11 @@ object ZaslonKonecPravila {
     const val ZASLON_SPREMENJEN_NAJVEC = 3
     const val ZASLON_SPREMENJEN_OKNO_MS = 60_000L
 
+    /** Ali cas dogodka [cas] se steje v oknu ponovitev (seznam v zaslonu se z njim sproti krajsa). */
+    fun vOknu(cas: Long, zdaj: Long): Boolean = zdaj - cas in 0 until ZASLON_SPREMENJEN_OKNO_MS
+
     fun smeZnovaZaradiZaslona(casiPrejsnjih: List<Long>, zdaj: Long): Boolean =
-        casiPrejsnjih.count { zdaj - it in 0 until ZASLON_SPREMENJEN_OKNO_MS } < ZASLON_SPREMENJEN_NAJVEC
+        casiPrejsnjih.count { vOknu(it, zdaj) } < ZASLON_SPREMENJEN_NAJVEC
     private const val PREDSTAVKA_IZHOD = "izhod_"
 
     /**
