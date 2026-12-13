@@ -2837,11 +2837,11 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         return VremePravila.Kraj(ime, "", sirina, dolzina)
     }
 
-    private var vremeNapaka = false
+    @Volatile private var vremeNapaka = false
     /** Revizija 8. 11. 2026 (#3): kdaj smo nazadnje sli po vreme (tudi neuspesno) - VremePravila.osvezi. */
-    private var vremePoskusMs = 0L
+    @Volatile private var vremePoskusMs = 0L
     /** Neuspeh zadnjega branja vremena je bil povezava (true) ali streznik vremena (false). */
-    private var vremeBrezPovezave = true
+    @Volatile private var vremeBrezPovezave = true
 
     private fun prikaziVreme() {
         val s = shramba()
