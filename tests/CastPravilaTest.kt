@@ -171,5 +171,14 @@ fun main() {
     // Tok, ki potrebuje glave zahteve (kljuc vira API, Referer), ne gre na zvocnik (popravek 25. 10. 2026).
     preveri(ZvocnikPravila.primerna("https://radio.example/a.mp3", false), "navaden tok")
     preveri(!ZvocnikPravila.primerna("https://radio.example/a.mp3", false, "", imaGlave = true), "tok z glavami")
+    // Pregled D1, najdba 3: napacna ura TV - preverba potrdil se ne preskoci.
+    val PRAVA = 1_800_000_000_000L
+    preveri(CastPravila.casZaPreverbo(PRAVA, false, 0L) == PRAVA, "prava ura: preverba po uri naprave")
+    preveri(CastPravila.casZaPreverbo(0L, false, PRAVA - 1000) == null, "ura 1970 brez izjeme: Cast ne gre")
+    preveri(CastPravila.casZaPreverbo(0L, true, PRAVA - 1000) == PRAVA - 1000 + 60_000L, "izrecna izjema: ob zacetku veljavnosti potrdila")
+    preveri(CastPravila.casZaPreverbo(0L, true, 0L) == null, "izjema brez potrdila ne pomaga")
+    preveri(!CastUraIzjema.velja("192.0.2.9"), "izjema ni globalna")
+    CastUraIzjema.potrdi("192.0.2.9")
+    preveri(CastUraIzjema.velja("192.0.2.9") && !CastUraIzjema.velja("192.0.2.10"), "izjema samo za to napravo")
     println("CastPravilaTest: OK")
 }

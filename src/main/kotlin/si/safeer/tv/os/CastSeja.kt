@@ -82,7 +82,7 @@ class CastSeja(val naslov: String) {
         }
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
             if (chain.isNullOrEmpty()) throw CertificateException("sprejemnik ni poslal potrdila")
-            chain[0].checkValidity()
+            // Veljavnost potrdila preveri CastPravila.preveri po uri iz CastPravila.casZaPreverbo (ne po uri naprave).
         }
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
@@ -94,6 +94,8 @@ class CastSeja(val naslov: String) {
     fun odpri(rokMs: Int = 4_000) {
         if (odprta && System.currentTimeMillis() - zadnjiPrejem < TIHA_MS) return
         zapri()
+        // Napacna ura TV: preverba potrdil ne more uspeti; brez povezave jasen vzrok (D1, najdba 3).
+        if (System.currentTimeMillis() < CastPravila.SMISELNA_URA_MS && !CastUraIzjema.velja(naslov)) throw Preverba(CastPravila.Pristnost.URA)
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(PrehodTls), SecureRandom())
         val s = ctx.socketFactory.createSocket() as SSLSocket
@@ -115,7 +117,8 @@ class CastSeja(val naslov: String) {
             // Naprava je TLS na vratih Cast sprejela, pristnosti pa ne dokaze: to je neuspela preverba, ne »ni Casta«.
             val m = beriDo(rokMs + 2_000L) { it.ns == CastPravila.NS_PRISTNOST } ?: throw Preverba(CastPravila.Pristnost.ODGOVOR)
             val o = m.binarno?.let { CastPravila.odgovorPristnosti(it) }
-            val izid = if (o == null) CastPravila.Pristnost.ODGOVOR else CastPravila.preveri(o, nonce, tls, System.currentTimeMillis())
+            val izid = if (o == null) CastPravila.Pristnost.ODGOVOR else CastPravila.casZaPreverbo(System.currentTimeMillis(), CastUraIzjema.velja(naslov), CastPravila.potrdilo(tls)?.notBefore?.time ?: 0L)
+                ?.let { cas -> CastPravila.preveri(o, nonce, tls, cas) } ?: CastPravila.Pristnost.URA
             if (izid != CastPravila.Pristnost.OK) throw Preverba(izid)
             preverjena = true
             pristna = true

@@ -161,7 +161,22 @@ object CastPravila {
             ((p[6]?.firstOrNull() as? Long) ?: 0L).toInt())                     // privzeto SHA1
     }
 
-    enum class Pristnost { OK, ODGOVOR, TLS, VERIGA, NONCE, PODPIS }
+    enum class Pristnost { OK, ODGOVOR, TLS, VERIGA, NONCE, PODPIS, URA }
+
+    /** Kot PredpomnilnikPravila.SMISELNA_URA_MS (1. 1. 2025): TV z uro iz 1970 nima uporabnega casa za preverbo potrdil. */
+    const val SMISELNA_URA_MS = 1_735_689_600_000L
+
+    /**
+     * Ob katerem casu preverimo veljavnost potrdil (pregled D1, najdba 3, odlocitev lastnika): preverbe NE preskocimo. Ura TV
+     * je napacna (pod [SMISELNA_URA_MS]) -> null = Cast ne gre, uporabnik dobi opozorilo »ura TV ni pravilna« s potjo do
+     * nastavitve. Samo ozka izjema ([izjema]: izrecna potrditev uporabnika, ta naprava, ta seja): potrdila se preverijo
+     * na zacetku njihove veljavnosti ([tlsNotBefore] + 1 min), podpis, veriga in nonce ostanejo polni.
+     */
+    fun casZaPreverbo(zdajMs: Long, izjema: Boolean, tlsNotBefore: Long): Long? = when {
+        zdajMs >= SMISELNA_URA_MS -> zdajMs
+        izjema && tlsNotBefore >= SMISELNA_URA_MS -> tlsNotBefore + 60_000L
+        else -> null
+    }
 
     /** Potrdilo TLS sprejemnika sme veljati najvec toliko casa naprej (openscreen cast_auth_util: kMaxSelfSignedCertLifetimeInDays = 4). */
     const val NAJVEC_TLS_MS = 4 * 24 * 3600_000L
@@ -336,4 +351,14 @@ object CastPravila {
     /** Odgovor, ki pomeni, da sprejemnik zahteve ni izvedel. */
     fun zavrnitev(j: JSONObject?): Boolean = (j?.optString("type") ?: "") in setOf("LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST",
         "INVALID_PLAYER_STATE", "LAUNCH_ERROR", "ERROR")
+}
+
+/**
+ * Izrecna potrditev uporabnika, da Cast sme na ta zvocnik kljub napacni uri TV (pregled D1, najdba 3): samo ta naprava
+ * (naslov zvocnika), samo ta seja (pomnilnik procesa, nikoli na disk), nikoli globalno. Vmesnik potrditve ni vgrajen.
+ */
+object CastUraIzjema {
+    private val naprave = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun potrdi(naslov: String) { naprave.add(naslov) }
+    fun velja(naslov: String): Boolean = naslov in naprave
 }

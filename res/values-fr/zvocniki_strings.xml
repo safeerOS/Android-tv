@@ -39,5 +39,6 @@
     <!-- 25. 10. 2026: YouTube na zvocnik (zvocni tok) in Google Cast s preverjeno pristnostjo naprave (nepristna naprava ne dobi nicesar). -->
     <string name="zvocnik_yt_ni">Cette vidéo ne peut pas être lue sur l’enceinte.</string>
     <string name="zvocnik_cast_preverba">%1$s n’a pas réussi la vérification d’authenticité Google Cast : rien n’y est lu.</string>
+    <string name="zvocnik_cast_ura">L’horloge du téléviseur est incorrecte, Cast ne peut donc pas être vérifié. Règle la date et l’heure dans Paramètres &gt; Système &gt; Date et heure ; Cast fonctionne dès que l’heure est à peu près juste.</string>
     <string name="zvocnik_cast_ni">Google Cast sur %1$s ne répond pas. Réessaie dans un instant.</string>
 </resources>

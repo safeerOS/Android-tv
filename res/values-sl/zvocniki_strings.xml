@@ -39,5 +39,6 @@
     <!-- 25. 10. 2026: YouTube na zvocnik (zvocni tok) in Google Cast s preverjeno pristnostjo naprave (nepristna naprava ne dobi nicesar). -->
     <string name="zvocnik_yt_ni">Tega posnetka ni mogoče predvajati na zvočniku.</string>
     <string name="zvocnik_cast_preverba">%1$s ni opravil preverbe pristnosti Google Cast, zato nanj ne predvajam.</string>
+    <string name="zvocnik_cast_ura">Ura televizorja ni pravilna, zato Casta ni mogoče preveriti. Nastavi datum in uro v Nastavitve &gt; Sistem &gt; Datum in ura; Cast deluje, takoj ko je ura približno prava.</string>
     <string name="zvocnik_cast_ni">Google Cast na %1$s se ne odziva. Poskusi znova čez nekaj trenutkov.</string>
 </resources>

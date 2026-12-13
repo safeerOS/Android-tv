@@ -39,5 +39,6 @@
     <!-- 25. 10. 2026: YouTube na zvocnik (zvocni tok) in Google Cast s preverjeno pristnostjo naprave (nepristna naprava ne dobi nicesar). -->
     <string name="zvocnik_yt_ni">This video can’t be played on the speaker.</string>
     <string name="zvocnik_cast_preverba">%1$s failed the Google Cast authenticity check, so nothing is played on it.</string>
+    <string name="zvocnik_cast_ura">The TV clock is wrong, so Cast can’t be verified. Set the date and time in Settings &gt; System &gt; Date &amp; time; Cast works as soon as the clock is roughly right.</string>
     <string name="zvocnik_cast_ni">Google Cast on %1$s isn’t responding. Try again in a moment.</string>
 </resources>
