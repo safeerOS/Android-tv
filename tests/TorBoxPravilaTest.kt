@@ -69,5 +69,12 @@ fun main() {
     preveriEnako("se prenasa", false, TorBoxPravila.pripravljen("downloading", koncano = false, prisoten = false))
     preveriEnako("metapodatki", false, TorBoxPravila.pripravljen("metaDL", koncano = false, prisoten = false))
 
+    // Pregled TV 242 (A6): propadel torrent se zazna takoj, ne sele po 180 s cakanja.
+    preveriEnako("failed", true, TorBoxPravila.propadel("failed"))
+    preveriEnako("error", true, TorBoxPravila.propadel("Error"))
+    preveriEnako("se prenasa ni propadel", false, TorBoxPravila.propadel("downloading"))
+    preveriEnako("stalled lahko okreva", false, TorBoxPravila.propadel("stalled"))
+    preveriEnako("prazno stanje", false, TorBoxPravila.propadel(""))
+
     if (napak == 0) println("TorBoxPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

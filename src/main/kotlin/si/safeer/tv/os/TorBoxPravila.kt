@@ -113,6 +113,9 @@ object TorBoxPravila {
     fun pripravljen(stanje: String, koncano: Boolean, prisoten: Boolean): Boolean =
         koncano || prisoten || stanje.lowercase() in setOf("cached", "completed", "uploading")
 
+    /** Torrent je pri TorBoxu propadel (stanje »failed«/»error«): cakanje je zaman. »stalled« lahko okreva - tega ne steje. */
+    fun propadel(stanje: String): Boolean = stanje.lowercase() in setOf("failed", "error")
+
     /** Toliko casa (in na toliko) cakamo, da TorBox prenese nov torrent, preden uporabniku povemo, naj poskusi kasneje. */
     const val CAKAJ_NOVEGA_MS = 180_000L
     const val CAKAJ_KORAK_MS = 5_000L

@@ -197,6 +197,7 @@ object TorBox {
                     seznam = datoteke(t?.optJSONArray("files"))
                     pripravljen = t != null && TorBoxPravila.pripravljen(t.optString("download_state"),
                         t.optBoolean("download_finished"), t.optBoolean("download_present")) && seznam.isNotEmpty()
+                    if (!pripravljen && TorBoxPravila.propadel(t?.optString("download_state").orEmpty())) return Izid(napaka = TorBoxPravila.NAPAKA_PRENASA)
                     if (!pripravljen) {
                         napredek((t?.optDouble("progress", 0.0)?.times(100))?.toInt()?.coerceIn(0, 100) ?: 0)
                         Thread.sleep(TorBoxPravila.CAKAJ_KORAK_MS); cakano += TorBoxPravila.CAKAJ_KORAK_MS
