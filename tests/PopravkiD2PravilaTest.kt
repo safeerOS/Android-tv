@@ -34,6 +34,10 @@ fun main() {
     preveriEnako("tt1234567 velja", true, OsPravila.jeImdb("tt1234567"))
     preveriEnako("idPodnapisov z nelatinskimi stevkami", null, OsPravila.idPodnapisov("tt١٢٣", 0, 0))
 
+    println("== D2c 17: neznan pomnilnik ni »malo« ==")
+    preveriEnako("0 od 0 = neznano, ne malo", false, OsPravila.maloPomnilnika(0, 0))
+    preveriEnako("0 od 2730 = malo", true, OsPravila.maloPomnilnika(0, 2730))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

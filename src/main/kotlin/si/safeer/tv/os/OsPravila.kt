@@ -1387,7 +1387,7 @@ object OsPravila {
      */
     /** Malo pomnilnika: manj kot petina prosta ali manj kot 400 MB. */
     fun maloPomnilnika(prostoMb: Int, skupajMb: Int): Boolean =
-        prostoMb in 0 until 400 || (skupajMb > 0 && prostoMb * 5 < skupajMb)
+        prostoMb in 1 until 400 || (skupajMb > 0 && prostoMb * 5 < skupajMb)
 
     /** Ali sme »Sprosti pomnilnik« zapreti paket (v ozadju): ne Safeer, tipkovnica, sistem televizorja, Googlove storitve. */
     fun smemoZapreti(paket: String, mojPaket: String, tipkovnica: String?, trajen: Boolean): Boolean =
