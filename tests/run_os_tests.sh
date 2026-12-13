@@ -180,6 +180,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/MeshIskanjePravilaTest.kt" \
     "$SRC/si/safeer/tv/os/TorBoxPravila.kt" \
     "$TEST_DIR/TorBoxPravilaTest.kt" \
+    "$SRC/si/safeer/tv/os/VzporednoPravila.kt" \
+    "$TEST_DIR/VzporednoPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/DebridPravila.kt" \
     "$TEST_DIR/DebridPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/MagnetPravila.kt" \
@@ -431,6 +433,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.MojSeznamPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PriljubljeneMrezaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.cast.MeshIskanjePravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.TorBoxPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.VzporednoPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.DebridPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.MagnetPravilaTestKt "$SRC"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PreusmeritevPravilaTestKt
