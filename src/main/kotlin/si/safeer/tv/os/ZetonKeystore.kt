@@ -3,7 +3,9 @@ package si.safeer.tv.os
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.os.Build
 import android.util.Base64
+import android.util.Log
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -18,6 +20,21 @@ object ZetonKeystore : ZetonPravila.Sifra {
     private const val ALIAS = "safeer-os-zetoni"
     private const val SIFRA = "AES/GCM/NoPadding"
 
+    init { ZetonPravila.dnevnik = { Log.i("SafeerOsMedia", it) } }
+
+    /**
+     * Zadnja napaka je DOKAZANO zacasna samo, ce jo Android tako oznaci (KeyStoreException.isTransientFailure, API 33+).
+     * Na starejsem Androidu in pri vsaki drugi napaki je trajna (odlocitev lastnika: ce razvrstitev ni zanesljiva, trajna).
+     */
+    @Volatile private var zadnjaZacasna = false
+    override fun zacasna() = zadnjaZacasna
+    private fun oznaci(e: Throwable) {
+        zadnjaZacasna = Build.VERSION.SDK_INT >= 33 && jeZacasna(e)
+    }
+    @android.annotation.TargetApi(33)
+    private fun jeZacasna(e: Throwable) =
+        generateSequence(e) { it.cause }.take(5).any { it is android.security.KeyStoreException && it.isTransientFailure }
+
     private fun kljuc(): SecretKey? = try {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         LinaVmesnikPravila.kljucAliObnovi({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }) {
@@ -28,14 +45,15 @@ object ZetonKeystore : ZetonPravila.Sifra {
                 generateKey()
             }
         }
-    } catch (_: Exception) { null }
+    } catch (e: Exception) { oznaci(e); null }
 
     override fun sifriraj(ime: String, besedilo: String): String? = try {
         val c = Cipher.getInstance(SIFRA)
         c.init(Cipher.ENCRYPT_MODE, kljuc() ?: return null)
         c.updateAAD(ime.toByteArray(Charsets.UTF_8))
         Base64.encodeToString(c.iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(c.doFinal(besedilo.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-    } catch (_: Exception) { null }
+            .also { zadnjaZacasna = false }
+    } catch (e: Exception) { oznaci(e); null }
 
     override fun desifriraj(ime: String, sifrat: String): String? = try {
         val d = sifrat.split(":")
