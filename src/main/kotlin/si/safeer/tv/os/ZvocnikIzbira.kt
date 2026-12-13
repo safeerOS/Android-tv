@@ -71,7 +71,8 @@ object ZvocnikIzbira {
                 when (vrsta) {
                     PredvajajNaNapraviPravila.ZVOCNIK -> imeZvocnika(zvocniki[i]) + " · " + a.getString(R.string.zvocnik_vrsta_lan)
                     PredvajajNaNapraviPravila.NAPRAVA -> DatotekeActivity.lepoIme(naprave[i].ime) + " · " + a.getString(R.string.zvocnik_vrsta_safeer)
-                    PredvajajNaNapraviPravila.ISCI_ZNOVA -> a.getString(R.string.zvocnik_ni_v_omrezju)
+                    PredvajajNaNapraviPravila.ISCI_ZNOVA -> a.getString(
+                        if (PredvajajNaNapraviPravila.cakaTok(zaZvocnik, YoutubeZvok.jeYoutube(sk), YoutubeZvok.znanoNe(sk))) R.string.zvocnik_pripravljam_tok else R.string.zvocnik_ni_v_omrezju)
                     else -> a.getString(R.string.zvocnik_sistemski_izhod)
                 }
             }

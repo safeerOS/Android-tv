@@ -9,6 +9,7 @@
     <!-- Naloga 104: vidna oznaka gumba za izbiro zvocnika na zaslonu predvajanja. -->
     <string name="zvocnik_oznaka">Altavoz</string>
     <string name="zvocnik_na">En altavoz: %1$s</string>
+    <string name="zvocnik_pripravljam_tok">Preparando la transmisión… toca para comprobar de nuevo</string>
     <string name="zvocnik_iscem">Buscando altavoces en la red…</string>
     <string name="zvocnik_ni_najdenih">No se encontraron altavoces. Debe estar encendido y en la misma red (DLNA).</string>
     <string name="zvocnik_zaseden">%1$s está reproduciendo %2$s. ¿Cambiar a esta música?</string>

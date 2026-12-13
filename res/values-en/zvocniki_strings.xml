@@ -9,6 +9,7 @@
     <!-- Naloga 104: vidna oznaka gumba za izbiro zvocnika na zaslonu predvajanja. -->
     <string name="zvocnik_oznaka">Speaker</string>
     <string name="zvocnik_na">On speaker: %1$s</string>
+    <string name="zvocnik_pripravljam_tok">Preparing the stream… tap to check again</string>
     <string name="zvocnik_iscem">Searching for speakers in your network…</string>
     <string name="zvocnik_ni_najdenih">No speakers found. The speaker must be switched on and in the same network (DLNA).</string>
     <string name="zvocnik_zaseden">%1$s is playing %2$s. Switch to this music?</string>

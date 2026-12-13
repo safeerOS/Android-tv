@@ -400,6 +400,12 @@ object PredvajajNaNapraviPravila {
     /** Lastnik 27. 10. 2026: brez najdenega zvocnika uporabnik vidi, da Safeer isce v omrezju (in lahko isce znova). */
     const val ISCI_ZNOVA = "isci_znova"
 
+    /**
+     * Seznam zvocnikov je prazen, ker se tok YouTube se razresuje (ne ker zvocnika ni): napis »pripravljam tok«, ne »ni v
+     * omrezju« (pregled C4). [zaZvocnik] = skladbo zvocnik ze lahko dobi.
+     */
+    fun cakaTok(zaZvocnik: Boolean, jeYoutube: Boolean, znanoNe: Boolean): Boolean = !zaZvocnik && jeYoutube && !znanoNe
+
     /** Postavke izbire: (vrsta, indeks v svojem seznamu). Sistemski izhod je vedno zadnji - tudi, ce v omrezju ni nic. */
     fun izbire(zvocnikov: Int, naprav: Int): List<Pair<String, Int>> =
         (if (zvocnikov > 0) (0 until zvocnikov).map { ZVOCNIK to it } else listOf(ISCI_ZNOVA to 0)) +

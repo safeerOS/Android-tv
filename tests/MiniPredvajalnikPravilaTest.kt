@@ -115,6 +115,9 @@ fun main() {
 
     // Lastnik 27. 10.: »Predvajaj na napravi« - zvocniki v omrezju, naprave Linka, nazadnje Bluetooth (sistem)
     val N = PredvajajNaNapraviPravila
+    // C4: prazen seznam, ker se tok YouTube razresuje, ni »ni v omrezju«
+    check(N.cakaTok(zaZvocnik = false, jeYoutube = true, znanoNe = false)) { "YouTube brez toka: pripravljam" }
+    check(!N.cakaTok(false, true, true) && !N.cakaTok(true, true, false) && !N.cakaTok(false, false, false)) { "znano ne / pripravljen / ni YouTube: ni pripravljam" }
     preveriEnako("zvocnika in naprava, sistem zadnji",
         listOf(N.ZVOCNIK to 0, N.ZVOCNIK to 1, N.NAPRAVA to 0, N.SISTEM to 0), N.izbire(2, 1))
     preveriEnako("v omrezju nic: isci znova, nato Bluetooth/sistem", listOf(N.ISCI_ZNOVA to 0, N.SISTEM to 0), N.izbire(0, 0))

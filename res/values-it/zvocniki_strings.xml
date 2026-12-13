@@ -9,6 +9,7 @@
     <!-- Naloga 104: vidna oznaka gumba za izbiro zvocnika na zaslonu predvajanja. -->
     <string name="zvocnik_oznaka">Altoparlante</string>
     <string name="zvocnik_na">Sulla cassa: %1$s</string>
+    <string name="zvocnik_pripravljam_tok">Preparazione del flusso… tocca per controllare di nuovo</string>
     <string name="zvocnik_iscem">Ricerca casse nella rete…</string>
     <string name="zvocnik_ni_najdenih">Nessuna cassa trovata. Deve essere accesa e nella stessa rete (DLNA).</string>
     <string name="zvocnik_zaseden">%1$s sta riproducendo %2$s. Passare a questa musica?</string>

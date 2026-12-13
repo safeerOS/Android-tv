@@ -9,6 +9,7 @@
     <!-- Naloga 104: vidna oznaka gumba za izbiro zvocnika na zaslonu predvajanja. -->
     <string name="zvocnik_oznaka">Lautsprecher</string>
     <string name="zvocnik_na">Auf Lautsprecher: %1$s</string>
+    <string name="zvocnik_pripravljam_tok">Stream wird vorbereitet … zum erneuten Prüfen tippen</string>
     <string name="zvocnik_iscem">Suche Lautsprecher im Netzwerk …</string>
     <string name="zvocnik_ni_najdenih">Keine Lautsprecher gefunden. Der Lautsprecher muss eingeschaltet und im selben Netzwerk sein (DLNA).</string>
     <string name="zvocnik_zaseden">%1$s spielt gerade %2$s. Auf diese Musik umschalten?</string>
