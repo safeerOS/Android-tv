@@ -1652,14 +1652,15 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     private fun predpripraviKakovostLupe(naslovi: List<String>, imena: List<String>) {
         val naVrsti = imena.mapNotNull { ime ->
             val (tip, id, serija) = videoEnote[ime] ?: return@mapNotNull null
-            if (KakovostZnane.oznaka(this, id) != null || !kakovostLupeZahtevana.add(id)) return@mapNotNull null
+            if (KakovostZnane.oznaka(this, id) != null || id in kakovostLupeZahtevana) return@mapNotNull null
             Triple(tip, id, serija)
         }.take(NAJVEC_VIDEO).filter { KakovostZnane.smemPoizvedovati(this, it.second) }
         if (naVrsti.isEmpty()) return
+        for (x in naVrsti) kakovostLupeZahtevana.add(x.second)   // »zahtevan« so samo id-ji, ki res gredo v vrsto (ne tisti, ki jih je take/filter odrezal)
         try {
             videoDelavec.execute {
                 for ((tip, id, serija) in naVrsti) {
-                    if (isFinishing || isDestroyed) return@execute
+                    if (isFinishing || isDestroyed) { for (x in naVrsti) kakovostLupeZahtevana.remove(x.second); return@execute }
                     try {
                         val t = Stremio.tokoviZOdzivom(naslovi, tip, if (serija) "$id:1:1" else id).tokovi
                         val nova = KakovostZnane.zabelezi(applicationContext, id, t.map { it.ime + " " + it.opis }, serija) ?: continue
@@ -1672,10 +1673,10 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                             }
                             obisci(window.decorView)
                         }
-                    } catch (_: Exception) { }
+                    } catch (_: Exception) { kakovostLupeZahtevana.remove(id) }   // neuspel (izjema) ali prekinjen id se v seji poskusi znova
                 }
             }
-        } catch (_: Exception) { }
+        } catch (_: Exception) { for (x in naVrsti) kakovostLupeZahtevana.remove(x.second) }
     }
 
     /** Vrne false, ce uporabnik nima dodatkov (iskanja ni - nic se ne caka). */
