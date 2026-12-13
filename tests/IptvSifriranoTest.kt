@@ -36,6 +36,12 @@ fun main() {
     val cilj = File(mapa, "cilj.tsv"); cilj.writeText("stara"); val nov = File(mapa, "nov.tsv.sifr"); nov.writeText("nova")
     check(IptvSifrirano.zamenjaj(nov, cilj) && cilj.readText() == "nova" && !nov.exists()) { "zamenjava" }
     check(!IptvSifrirano.zamenjaj(File(mapa, "ni.tmp"), cilj) && cilj.readText() == "nova") { "tmp manjka: cilj ostane" }
+    // Neodvisni pregled 13. 12. 2026: samo DOKAZANO neveljavna datoteka je NeveljavnaDatoteka; manjkajoca datoteka (I/O) ni.
+    check(try { preberi(f, ByteArray(32) { 7 }); false } catch (e: IOException) { e is IptvSifrirano.NeveljavnaDatoteka }) { "napacen kljuc = neveljavna" }
+    check(try { preberi(g, kljuc); false } catch (e: IOException) { e is IptvSifrirano.NeveljavnaDatoteka }) { "spremenjen kos = neveljavna" }
+    val okrnjena = File(mapa, "o.tsv"); okrnjena.writeBytes(f.readBytes().copyOf(40))
+    check(try { preberi(okrnjena, kljuc); false } catch (e: IOException) { e is IptvSifrirano.NeveljavnaDatoteka }) { "okrnjena = neveljavna" }
+    check(try { preberi(File(mapa, "ni-je.tsv"), kljuc); false } catch (e: IOException) { e !is IptvSifrirano.NeveljavnaDatoteka }) { "manjkajoca datoteka ni neveljavna" }
     mapa.deleteRecursively()
     println("IptvSifriranoTest: OK")
 }

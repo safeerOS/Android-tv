@@ -1,7 +1,6 @@
 package si.safeer.tv.os
 
 import java.io.BufferedReader
-import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -36,6 +35,12 @@ object IptvSifrirano {
             updateAAD(ByteBuffer.allocate(8).putLong(indeks).array())
         }
 
+    /**
+     * Neodvisni pregled 13. 12. 2026 (srednja najdba): DOKAZANO neveljavna sifrirana datoteka (napacna glava, okrnjen ali spremenjen kos,
+     * napacen kljuc). Samo ob njej se seznam zavrze; navaden vhodno-izhodni izpad (USB, disk) ni dokaz in datoteke ne unici.
+     */
+    class NeveljavnaDatoteka(sporocilo: String, vzrok: Throwable? = null) : IOException(sporocilo, vzrok)
+
     fun jeSifrirana(f: File): Boolean = try {
         FileInputStream(f).use { v -> BesediloBranje.beriDo(v, GLAVA.size).contentEquals(GLAVA) }
     } catch (_: IOException) { false }
@@ -67,17 +72,17 @@ object IptvSifrirano {
         private var konec = false
         init {
             val g = BesediloBranje.beriDo(v, GLAVA.size)
-            if (!g.contentEquals(GLAVA)) throw IOException("ni sifrirana datoteka")
+            if (!g.contentEquals(GLAVA)) throw NeveljavnaDatoteka("ni sifrirana datoteka")
         }
         private fun naslednji(): Boolean {
             val dolzina = BesediloBranje.beriDo(v, 4)
             if (dolzina.isEmpty()) { konec = true; return false }
-            if (dolzina.size < 4) throw EOFException("okrnjena datoteka")
+            if (dolzina.size < 4) throw NeveljavnaDatoteka("okrnjena datoteka")
             val d = ByteBuffer.wrap(dolzina).int
-            if (d < 16 || d > KOS + 16) throw IOException("neveljaven kos")
+            if (d < 16 || d > KOS + 16) throw NeveljavnaDatoteka("neveljaven kos")
             val iv = BesediloBranje.beriDo(v, 12); val ct = BesediloBranje.beriDo(v, d)
-            if (iv.size < 12 || ct.size < d) throw EOFException("okrnjena datoteka")
-            kos = try { sifra(Cipher.DECRYPT_MODE, kljuc, iv, indeks++).doFinal(ct) } catch (e: java.security.GeneralSecurityException) { throw IOException("kos ni pristen", e) }
+            if (iv.size < 12 || ct.size < d) throw NeveljavnaDatoteka("okrnjena datoteka")
+            kos = try { sifra(Cipher.DECRYPT_MODE, kljuc, iv, indeks++).doFinal(ct) } catch (e: java.security.GeneralSecurityException) { throw NeveljavnaDatoteka("kos ni pristen", e) }
             poz = 0
             return true
         }

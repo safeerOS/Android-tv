@@ -272,10 +272,10 @@ object IptvSeznami {
                     izhod += skladba(x, v.naslov)
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Naloga 87: branje z USB ni uspelo (odklop) - do naslednje preverbe notranji; pripravi() seznam prenese znova.
             if (!f.path.startsWith(mapa(c).path)) UsbPredpomnilnik.napaka()
-            else zavrziOkvarjeno(c, v.naslov, f, kljuc)
+            else if (e is IptvSifrirano.NeveljavnaDatoteka) zavrziOkvarjeno(c, v.naslov, f, kljuc)
         }
         v.dal += izhod.size
         v.konec = konec
@@ -308,7 +308,7 @@ object IptvSeznami {
         if (!f.exists()) return
         val kljuc = kljucZaBranje(c, naslov, f)
         try { IptvSifrirano.bralnik(f, kljuc).useLines { vrstice -> for (l in vrstice) { val x = IptvPravila.izVrstice(l) ?: continue; if (!obVnosu(skladba(x, naslov))) break } } }
-        catch (_: Exception) { zavrziOkvarjeno(c, naslov, f, kljuc) }
+        catch (e: Exception) { if (e is IptvSifrirano.NeveljavnaDatoteka) zavrziOkvarjeno(c, naslov, f, kljuc) }
     }
 
     /**

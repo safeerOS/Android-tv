@@ -175,9 +175,9 @@ open class SpletniIgralec protected constructor(
         (pogled.context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive
     } catch (_: Throwable) { false }
 
-    /** Cas (uptime), ko je sistem prvic in nazadnje javil aktiven zvok od zadnjega nalaganja; 0 = nikoli. */
-    private var prviZvok = 0L
-    private var zadnjiZvok = 0L
+    /** Vsota intervalov (tik 1 s, vsak najvec 2 s), ko je sistem javil aktiven zvok in uporabnik zeli predvajanje; za nadaljevanje pri &t. */
+    private var zvokMs = 0L
+    private var zadnjiTik = 0L
 
     private fun preveriZastoj() {
         if (zastojJavljen || obZastoju == null || nalozenoOd == 0L) return
@@ -189,7 +189,7 @@ open class SpletniIgralec protected constructor(
             vgradno = false
             nalozenoOd = SystemClock.uptimeMillis()
             Log.i("SafeerOsMedia", "vgradni predvajalnik brez polozaja v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s, polna stran (zvok=${zvokIgra()}, znak=${nepreverjeno.igra(zdaj)})")
-            val od = YoutubeVrstaPravila.nadaljujOdSek(prviZvok, zadnjiZvok)
+            val od = YoutubeVrstaPravila.nadaljujOdSek(zvokMs)
             if (od > 0) Log.i("SafeerOsMedia", "polna stran nadaljuje od $od s (zvok je ze igral)")
             pogled.loadUrl(YoutubeVrstaPravila.povezavaOd(sk.povezava, od))
             return
@@ -205,7 +205,7 @@ open class SpletniIgralec protected constructor(
             if (kino) vklopiKino()
             if (vgradno && polozaj <= 0L) preveriVgradno()
             preveriNapakoStrani()
-            if (zvokIgra()) { val z = SystemClock.uptimeMillis(); if (prviZvok < nalozenoOd) prviZvok = z; zadnjiZvok = z }
+            run { val z = SystemClock.uptimeMillis(); if (zelja && zvokIgra()) zvokMs += (z - zadnjiTik).coerceIn(0L, 2_000L); zadnjiTik = z }
             preveriZastoj()
             // Casovniki JS so skupni vsem pogledom procesa; ce jih je brskalnik ustavil, stran ne tece.
             if (zelja) pogled.resumeTimers()

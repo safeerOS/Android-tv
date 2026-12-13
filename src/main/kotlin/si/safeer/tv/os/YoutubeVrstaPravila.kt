@@ -164,13 +164,12 @@ object YoutubeVrstaPravila {
 
     /**
      * 13. 12. 2026 (TV, 16:52 in 17:01): vgrajeni predvajalnik je skladbo ustavil sredi predvajanja (zvok ~45 s), stran pa ni javila
-     * polozaja, zato je ponovno nalaganje polne strani skladbo zagnalo od zacetka. Kar je zvok ze igral, stran dobi kot zacetek
-     * (`&t=Ns`). [prviZvokMs]/[zadnjiZvokMs] = cas (uptime), ko je sistem prvic/nazadnje javil aktiven zvok; 0 = nikoli.
-     * Manj kot 5 s ali brez zvoka: od zacetka. Zgornja meja 4 h (napacen cas ne skoci cez konec).
+     * polozaja, zato je ponovno nalaganje polne strani skladbo zagnalo od zacetka. Stran dobi kot zacetek (`&t=Ns`) vsoto
+     * SAMO tistih intervalov, ko je sistem javil aktiven zvok in uporabnik zeli predvajanje ([aktivniMs]); pavze, oglas in tuj zvok
+     * (neaktiven tik) ne napihnejo pozicije (neodvisni pregled 13. 12. 2026). Manj kot 5 s: od zacetka. Meja 4 h.
      */
-    fun nadaljujOdSek(prviZvokMs: Long, zadnjiZvokMs: Long): Int {
-        if (prviZvokMs <= 0L || zadnjiZvokMs < prviZvokMs) return 0
-        val s = ((zadnjiZvokMs - prviZvokMs) / 1000L).coerceAtMost(4 * 3600L).toInt()
+    fun nadaljujOdSek(aktivniMs: Long): Int {
+        val s = (aktivniMs.coerceAtLeast(0L) / 1000L).coerceAtMost(4 * 3600L).toInt()
         return if (s < 5) 0 else s
     }
 
