@@ -32,6 +32,11 @@ fun main() {
     preveriEnako("ne-HTTP se ne dotakne", brezHttp, san(brezHttp))
     val neveljavno = "https://a.com/?%zz=1&id=1"
     preveriEnako("neveljavna percent-koda ostane", neveljavno, san(neveljavno))
+    // Pregled TV 242 (E2): ciscenje s preusmeritvijo velja samo za glavni okvir; navigacija iframe ne sme zamenjati strani.
+    val sled = "https://a.com/p?utm_source=x&id=1"
+    check(UrlSanitizer.zaNavigacijo(sled, glavniOkvir = true) == "https://a.com/p?id=1") { "glavni okvir: ociscen naslov" }
+    check(UrlSanitizer.zaNavigacijo(sled, glavniOkvir = false) == null) { "iframe: brez preusmeritve" }
+    check(UrlSanitizer.zaNavigacijo(cisto, glavniOkvir = true) == null) { "cisto: brez preusmeritve" }
     if (napak > 0) { println("UrlSanitizerTest: $napak napak"); kotlin.system.exitProcess(1) }
     println("UrlSanitizerTest: OK")
 }

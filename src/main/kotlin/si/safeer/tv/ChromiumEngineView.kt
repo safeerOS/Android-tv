@@ -1452,8 +1452,8 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 }
 
                 // 1.5 Kirurško čiščenje sledilnih parametrov (UTM, fbclid, itd.)
-                val sanitizedUrl = UrlSanitizer.sanitize(urlStr)
-                if (sanitizedUrl != urlStr) {
+                val sanitizedUrl = UrlSanitizer.zaNavigacijo(urlStr, isMainFrame)
+                if (sanitizedUrl != null) {
                     view?.loadUrl(sanitizedUrl)
                     return true
                 }
