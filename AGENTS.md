@@ -67,6 +67,13 @@ Vsako od spodnjih pravil izhaja iz napake, ki je ze bila narejena.
   po FilterViraPravila (Zapis, vprasati), podatek o torrentih iz ISTEGA odgovora dodatkov (Stremio.razpolozljivo, obTokovih) in en
   klic checkcached. Naslov, ki ga TorBox sele mora pripraviti (»Priprava«), se v mrezi NE prikaze, dokler ni oznake in potrditve
   pred zacetkom (se ni narejeno); korak »TorBox s cakanjem« pri samodejni izbiri toka ostaja do takrat nespremenjen.
+  Pregled 12. 12. 2026 (TV 2.1.242, popravki veje tv-242-f1): izid »priprava« in torrent brez hasha se zapise kot »ne vemo« (ne 6 ur »ni«);
+  preveriTorBox ima kot Usenet ponoven poskus cez 30 s in napis »Iscem« (prazna mreza); klik na naslov s filtrom TorBox NE zacne priprave
+  sam: samodejna izbira torrenta, ki ga TorBox nima pripravljenega, se ustavi z obvestilom (FilterTorBoxPravila.smemSamodejnoPripravo);
+  rocna izbira vira (seznam z oznakami) je potrditev in ostane. Izjeme stroge mreze - odlocitev caka lastnika (vedenje NI spremenjeno):
+  (1) na mobilnih podatkih (neomejeno omrezje ni na voljo) se filter vira ne preverja in se vse neznano pokaze, pri filtru TorBox je
+  mreza prazna (napis »dodatek ne odgovarja«); (2) strogo je samo prvo stran (nadaljnje strani po proracunu preverb); (3) molk dodatka
+  naslov skrije (»ne vemo« se ne pokaze, dokler ponovitve ne uspejo).
 - TorBox lahko pripravi tudi naslov, ki ga se nima (lastnik 10. 11. 2026): to uporabniku ponudimo, a mora PRED izbiro vedeti, da
   priprava traja najdlje. Pripravljeni naslovi so prvi in brez oznake; nepripravljen ima jasno oznako in se nikoli ne zacne sam.
   Ce ima naslov takoj predvajljiv tok pri drugem viru (npr. neposredna povezava dodatka), to ponudimo PRED pripravo - je hitreje.

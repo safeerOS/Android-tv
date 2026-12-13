@@ -10259,6 +10259,7 @@ class GlasbaActivity : OsActivity() {
 
     private var torboxProracun: FilterViraPravila.Proracun? = null
     private var torboxMreza: OdprtKatalog? = null
+    private var torboxNarocen = false
 
     /** Preverbe filtra TorBox v ozadju: kot [preveriUsenet] - kandidati v vrstnem redu mreze, najvec [FilterViraPravila.HKRATI] hkrati. */
     private fun preveriTorBox(o: OdprtKatalog) {
@@ -10270,16 +10271,35 @@ class GlasbaActivity : OsActivity() {
         val naslovi = nasloviZaIzris()
         if (naslovi.isEmpty()) return
         val seVelja = { odprtKatalog === o && !isFinishing && vOspredju }
+        var pozneje = false
         for (sk in usenetKandidati) {
             val p = torboxProracun ?: break
             if (p.ostalo <= 0 || TorBoxFilter.vTeku() >= FilterViraPravila.HKRATI) break
             val k = kljucTorBox(sk) ?: continue
-            if (!TorBoxFilter.vprasati(k)) continue
+            if (!TorBoxFilter.vprasati(k)) { if (TorBoxFilter.seIscemo(k)) pozneje = true; continue }
             val r = Stremio.razstavi(sk) ?: continue
             // Serija: prva epizoda (kot preveriEnoto); film: id naslova.
             val id = { if (r.second == "series") (try { Stremio.epizode(sk) } catch (_: Exception) { emptyList() }).firstOrNull { it.sezona >= 1 }?.id else r.third }
             if (TorBoxFilter.preveri(this, k, naslovi, r.second, id, seVelja) { glavna.post { poTorBoxu(o) } }) torboxProracun = p.copy(ostalo = p.ostalo - 1)
-            else break
+            else { pozneje = true; break }
+        }
+        // Kot Usenet: po »ne vemo« (zamik ali polna vrsta) en ponoven poskus cez 30 s; stevilo poskusov omeji FilterViraPravila.vprasati.
+        if (pozneje && !torboxNarocen && (torboxProracun?.ostalo ?: 0) > 0) {
+            torboxNarocen = true
+            glavna.postDelayed({ torboxNarocen = false; poTorBoxu(o) }, 30_000L)
+        }
+    }
+
+    /** Prazna mreza s filtrom TorBox: »Iscem«, dokler se preverja; po »ne vemo« dodatek ne odgovarja; sicer ni predvajljivih. */
+    private fun praznoTorBox(o: OdprtKatalog): String {
+        val ustavljeno = !smemPreverjati()
+        val iscemo = TorBoxFilter.vTeku() > 0 || torboxMreza !== o ||
+            ((torboxProracun?.ostalo ?: 0) > 0 && usenetKandidati.any { sk -> kljucTorBox(sk)?.let { TorBoxFilter.seIscemo(it) } == true })
+        val neOdgovarja = ustavljeno || usenetKandidati.any { sk -> kljucTorBox(sk)?.let { TorBoxFilter.zapis(it)?.izid == FilterViraPravila.Izid.NE_VEMO } == true }
+        return when (FilterViraPravila.prazno(iscemo && !ustavljeno, neOdgovarja)) {
+            FilterViraPravila.Prazno.ISCEM -> getString(R.string.pk_lupa_iscem)
+            FilterViraPravila.Prazno.NE_ODGOVARJA -> getString(R.string.os_media_dodatek_ne_odgovarja)
+            FilterViraPravila.Prazno.NI_NASLOVOV -> getString(R.string.os_media_ni_predvajljivih)
         }
     }
 
@@ -11336,7 +11356,7 @@ class GlasbaActivity : OsActivity() {
     }
 
     /** Besedilo prazne mreze: katalog ima naslove, a nobenega ne predvaja noben dodatek - povemo, kaj manjka. */
-    private fun praznaMreza(o: OdprtKatalog): String = filterUsenet()?.let { praznoUsenet(o, it) } ?: getString(when {
+    private fun praznaMreza(o: OdprtKatalog): String = filterUsenet()?.let { praznoUsenet(o, it) } ?: if (filterTorBox()) praznoTorBox(o) else getString(when {
         o.vsi.isEmpty() && brezSpletnihVirov() -> R.string.os_media_brez_virov
         o.vsi.any { znanoNiNaVoljo(it) } -> R.string.os_media_ni_predvajljivih
         o.jezik.isNotEmpty() -> R.string.os_jezik_ni_vsebine
@@ -12039,6 +12059,8 @@ class GlasbaActivity : OsActivity() {
             if (!zacel) naprej()
         }
         // Samodejna izbira brez Useneta (kot pred nalogo 141); true = nekaj se predvaja.
+        // Filter TorBox (pregled 12. 12. 2026): filter je preveril prvo epizodo, klik nadaljuje drugo - priprava brez potrditve se ne zacne.
+        var pripravaZaustavljena = false
         fun samodejnoBrezUseneta(): Boolean {
             // Naloga 130: z aktivno debrid storitvijo gre najboljsi pripravljen torrent pred neposrednimi povezavami.
             val k = DebridPravila.samodejniTorrent(aktivniDebrid(), hashiTorrentov, predpomnjeni)
@@ -12054,7 +12076,8 @@ class GlasbaActivity : OsActivity() {
                 "izbran=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.opisi(opis(it)) }}, " +
                 "zvok=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.jezikZvoka(opis(it)) }}/$zelen, rok=${zivi.firstOrNull()?.let { TokIzbira.veljaSe(it.url, zdajS) }}")
             if (zivi.isNotEmpty()) { odpri(zivi.first(), zivi.drop(1).take(REZERVNIH_TOKOV)); return true }
-            if (torrenti.isNotEmpty()) { odpri(torrenti.first()); return true }
+            if (torrenti.isNotEmpty() && FilterTorBoxPravila.smemSamodejnoPripravo(filterTorBox())) { odpri(torrenti.first()); return true }
+            if (torrenti.isNotEmpty()) pripravaZaustavljena = true
             if (posnetek != null) { odpri(posnetek); return true }
             return false
         }
@@ -12160,7 +12183,8 @@ class GlasbaActivity : OsActivity() {
 
                 if (!samodejnoBrezUseneta()) {
                     DiagnostikaPredvajanja.neuspeh(this@GlasbaActivity, naslov, DiagnostikaPredvajanja.vrsta(sk), "noben vir ni predvajal")
-                    Toast.makeText(this, getString(R.string.os_media_ni_na_voljo, naslov), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, if (pripravaZaustavljena) getString(R.string.os_torbox_napaka_prenasa, getString(R.string.os_torbox))
+                        else getString(R.string.os_media_ni_na_voljo, naslov), Toast.LENGTH_SHORT).show()
                     PredvajanjeActivity.zapriZNapako()
                 }
             }

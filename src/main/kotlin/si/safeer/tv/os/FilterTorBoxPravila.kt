@@ -59,21 +59,24 @@ object FilterTorBoxPravila {
      */
     fun vMrezi(s: Stanje): Boolean = s == Stanje.TAKOJ || s == Stanje.TAKOJ_DRUGJE
 
-    /** Izid za zapis filtra ([FilterViraPravila.Zapis]): kar je v mrezi je na voljo; potrjen »ni« in »priprava« ne; ne vemo ostane ne vemo. */
+    /**
+     * Izid za zapis filtra ([FilterViraPravila.Zapis]): kar je v mrezi je na voljo; potrjen »ni« ne; »priprava« in »ne vemo«
+     * ostaneta »ne vemo« (kratek zapis z ponovitvijo): TorBox naslov medtem lahko pripravi, 6 ur »ni« bi ga po nepotrebnem skrilo.
+     */
     fun izid(s: Stanje): FilterViraPravila.Izid = when {
         vMrezi(s) -> FilterViraPravila.Izid.NA_VOLJO
-        s == Stanje.NE_VEMO -> FilterViraPravila.Izid.NE_VEMO
-        else -> FilterViraPravila.Izid.NI
+        s == Stanje.NI -> FilterViraPravila.Izid.NI
+        else -> FilterViraPravila.Izid.NE_VEMO
     }
 
     /**
      * Koliko torrentov ima TorBox pripravljenih, za [stanjeOdgovora]: [odgovorTorBox] = stevilo pripravljenih po checkcached
      * (null = TorBox ni odgovoril). Torrenti brez hasha se ne dajo vprasati: ne vemo (null), nikoli »nic pripravljenih«.
      */
-    fun pripravljenih(torrentov: Int, hashev: Int, odgovorTorBox: Int?): Int? = if (hashev == 0) 0 else odgovorTorBox
+    fun pripravljenih(torrentov: Int, hashev: Int, odgovorTorBox: Int?): Int? = when { torrentov == 0 -> 0; hashev == 0 -> null; else -> odgovorTorBox }
 
     /** Samodejna izbira toka sme zaceti pripravo pri TorBoxu: ne, dokler je filter TorBox aktiven (oznake in potrditve se ni). */
-    fun smemSamodejnoPripravo(filterAktiven: Boolean): Boolean = true
+    fun smemSamodejnoPripravo(filterAktiven: Boolean): Boolean = !filterAktiven
 
     /** Oznaka »Priprava« samo tam, kjer je priprava edina pot. */
     fun oznakaPriprave(s: Stanje): Boolean = s == Stanje.PRIPRAVA

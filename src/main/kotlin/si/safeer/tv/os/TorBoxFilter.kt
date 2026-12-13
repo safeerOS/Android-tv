@@ -42,6 +42,7 @@ object TorBoxFilter {
     fun vprasati(k: String): Boolean = k !in vTeku && F.vprasati(zapisi[k], zdaj())
     fun seIscemo(k: String): Boolean = k in vTeku || F.seIscemo(zapisi[k], zdaj())
     fun vTeku(): Int = vTeku.size
+    fun zapis(k: String): F.Zapis? = zapisi[k]
 
     /** Klik: predvajanje ni nasel toka (oznaciNiNaVoljo) - zapis pozabimo, naslov izgine in se preveri znova. */
     fun pozabi(k: String) { zapisi.remove(k) }
@@ -72,7 +73,9 @@ object TorBoxFilter {
                     val hashi = torrenti.mapNotNull { TorBoxPravila.hashIzMagneta(it.url) }.distinct()
                     val takojDrugje = tokovi?.any { it.vrsta == "url" && Stremio.jePredvajljiv(it) } == true
                     // TorBoxa vprasamo samo, ce so torrenti; ne odgovori = null (ne »nic ni pripravljeno«).
-                    val pripravljenih = if (hashi.isEmpty()) 0 else TorBox.predpomnjeniAliNull(app, hashi)?.size
+                    // Torrent brez hasha ni »nic pripravljenih« (pripravljenih() = null -> ne vemo, nikoli negativen zapis).
+                    val pripravljenih = FilterTorBoxPravila.pripravljenih(torrenti.size, hashi.size,
+                        if (hashi.isEmpty()) null else TorBox.predpomnjeniAliNull(app, hashi)?.size)
                     val stanje = FilterTorBoxPravila.stanjeOdgovora(tokovi != null && (odgovorili || tokovi.isNotEmpty()), odgovorili, torrenti.size, takojDrugje, pripravljenih)
                     zapisi[k] = F.zapisi(zapisi[k], FilterTorBoxPravila.izid(stanje), null, zdaj())
                     Log.i(TAG, "preverba: torrentov=${torrenti.size}, vsi=$odgovorili, hashev=${hashi.size}, pripravljenih=${pripravljenih ?: -1}, drugje=$takojDrugje, stanje=$stanje")
