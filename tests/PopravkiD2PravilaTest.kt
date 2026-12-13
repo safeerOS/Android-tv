@@ -63,6 +63,32 @@ fun main() {
     preveriEnako("3002 ostane mrtev", true, OsPravila.mrtevKanal(3002, 0))
     preveriEnako("mrtev sele po zaporednih", true, OsPravila.mrtevPoNegotovih(OsPravila.NEGOTOVIH_ZA_MRTEV))
 
+    println("== odlocitve 13. 12.: povezava odklepa ne na zasebnega gostitelja ==")
+    preveriEnako("192.168 je zaseben", null, OsPravila.povezavaOdklepa("https://192.168.1.5/odkleni"))
+    preveriEnako("10.x", null, OsPravila.povezavaOdklepa("http://10.0.0.2:8080/x"))
+    preveriEnako("localhost", null, OsPravila.povezavaOdklepa("http://localhost/x"))
+    preveriEnako("ime .local", null, OsPravila.povezavaOdklepa("https://tv.local/x"))
+    preveriEnako("IPv6 literal", null, OsPravila.povezavaOdklepa("http://[::1]/x"))
+    preveriEnako("potrjena lastna naprava velja", "http://192.168.1.5/x", OsPravila.povezavaOdklepa("http://192.168.1.5/x") { it == "192.168.1.5" })
+    preveriEnako("javni gostitelj velja", "https://iptv.example/premium", OsPravila.povezavaOdklepa("https://iptv.example/premium"))
+    preveriEnako("192.0.2.1 (TEST-NET) velja kot javni", "http://192.0.2.1/", OsPravila.povezavaOdklepa("http://192.0.2.1"))
+
+    println("== odlocitve 13. 12.: naslovi IP (vsi javni) ==")
+    fun ip(vararg b: Int) = ByteArray(b.size) { b[it].toByte() }
+    preveriEnako("zasebni 172.16", false, OsPravila.jeJavniNaslovIp(ip(172, 16, 0, 1)))
+    preveriEnako("172.32 javni", true, OsPravila.jeJavniNaslovIp(ip(172, 32, 0, 1)))
+    preveriEnako("loopback", false, OsPravila.jeJavniNaslovIp(ip(127, 0, 0, 1)))
+    preveriEnako("link-local", false, OsPravila.jeJavniNaslovIp(ip(169, 254, 1, 1)))
+    preveriEnako("CGNAT", false, OsPravila.jeJavniNaslovIp(ip(100, 64, 0, 1)))
+    preveriEnako("vsi javni, en zaseben = ni", false, OsPravila.vsiJavni(listOf(ip(8, 8, 8, 8), ip(10, 0, 0, 1))))
+    preveriEnako("vsi javni", true, OsPravila.vsiJavni(listOf(ip(8, 8, 8, 8), ip(1, 1, 1, 1))))
+    preveriEnako("prazen izid imenika ni javen", false, OsPravila.vsiJavni(emptyList()))
+    val v6lo = ByteArray(16).also { it[15] = 1 }
+    preveriEnako("::1", false, OsPravila.jeJavniNaslovIp(v6lo))
+    preveriEnako("fd00::", false, OsPravila.jeJavniNaslovIp(ByteArray(16).also { it[0] = 0xfd.toByte() }))
+    preveriEnako("::ffff:10.0.0.1", false, OsPravila.jeJavniNaslovIp(ByteArray(16).also { it[10] = 0xff.toByte(); it[11] = 0xff.toByte(); it[12] = 10; it[15] = 1 }))
+    preveriEnako("2001:db8::1 javni", true, OsPravila.jeJavniNaslovIp(ByteArray(16).also { it[0] = 0x20; it[1] = 0x01; it[2] = 0x0d; it[3] = 0xb8.toByte(); it[15] = 1 }))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

@@ -533,12 +533,15 @@ object OsPravila {
      * samo http(s), z gostiteljem, brez kontrolnih znakov in presledkov, najvec [ODKLEP_NAJVEC] znakov. Vrne samo shemo,
      * gostitelja (z vrati) in pot - brez poizvedbe in sidra (tam je lahko kljuc ali sled); null = ni varna.
      */
-    fun povezavaOdklepa(url: String?): String? {
+    fun povezavaOdklepa(url: String?, lastnaNaprava: (String) -> Boolean = { false }): String? {
         val u = url?.trim().orEmpty()
         if (u.isEmpty() || u.length > ODKLEP_NAJVEC || u.any { it.isISOControl() || it.isWhitespace() }) return null
         val m = Regex("^(https?)://([^/?#@]+)(?=[/?#]|$)(/[^?#]*)?", RegexOption.IGNORE_CASE).find(u) ?: return null
         val gostitelj = m.groupValues[2]
         if (gostitelj.isEmpty() || gostitelj.startsWith(".") || gostitelj.startsWith(":")) return null
+        // Lastnik 13. 12. 2026: zasebni gostitelj (LAN, localhost) je blokiran, razen potrjene lastne naprave.
+        val g = gostitelj.lowercase(java.util.Locale.ROOT)
+        if (jeZasebenGostitelj(g) && !lastnaNaprava(g)) return null
         return m.groupValues[1].lowercase() + "://" + gostitelj.lowercase() + m.groupValues[3].ifEmpty { "/" }
     }
 
@@ -625,6 +628,42 @@ object OsPravila {
     /** Glave zahteve, ki niso poverilnica: UA brskalnika (doda ga Safeer) in Icy-MetaData (doda ga Media3 za postaje). */
     val GLAVE_BREZ_POVERILNICE = setOf("user-agent", "icy-metadata")
     private val RX_XTREAM = Regex("^https?://[^/?#]+/(?:live|movie|series|timeshift)/[^/?#]+/[^/?#]+/", RegexOption.IGNORE_CASE)
+
+    /** Gostitelj (z vrati ali [IPv6]) je zaseben ali lokalen: localhost, ime brez pike, zasebna koncnica, IPv4 v zasebnem obsegu, vsak IPv6 literal. */
+    fun jeZasebenGostitelj(gostitelj: String): Boolean {
+        val g = gostitelj.trim().lowercase(java.util.Locale.ROOT).trimEnd('.')
+        if (g.startsWith("[")) return true
+        val h = g.substringBefore(':')
+        if (h.isEmpty() || h == "localhost" || '.' !in h || ZASEBNE_KONCNICE.any { h.endsWith(it) }) return true
+        val d = h.split('.')
+        if (d.size == 4 && d.all { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }) {
+            val v = d.map { it.toIntOrNull() ?: 999 }
+            return v.any { it > 255 } || !jeJavniNaslovIp(ByteArray(4) { v[it].toByte() })
+        }
+        return false
+    }
+
+    /** Naslov IP (4 ali 16 bajtov) je javen: ne loopback, zasebni, link-local, CGNAT, multicast, nespecificiran, ULA, ::ffff:zasebni. */
+    fun jeJavniNaslovIp(b: ByteArray): Boolean {
+        fun u(i: Int) = b[i].toInt() and 0xff
+        return when (b.size) {
+            4 -> !(u(0) == 0 || u(0) == 10 || u(0) == 127 || u(0) >= 224 || (u(0) == 100 && u(1) in 64..127) || (u(0) == 169 && u(1) == 254) ||
+                (u(0) == 172 && u(1) in 16..31) || (u(0) == 192 && u(1) == 168) || (u(0) == 192 && u(1) == 0 && u(2) == 0))
+            16 -> when {
+                (0 until 10).all { b[it].toInt() == 0 } && u(10) == 0xff && u(11) == 0xff -> jeJavniNaslovIp(b.copyOfRange(12, 16))
+                u(0) == 0xff || (u(0) and 0xfe) == 0xfc || (u(0) == 0xfe && (u(1) and 0xc0) == 0x80) -> false
+                (0 until 16).all { b[it].toInt() == 0 || (it == 15 && u(15) == 1) } -> false
+                else -> true
+            }
+            else -> false
+        }
+    }
+
+    /**
+     * Imenik je vrnil vsaj en naslov in so VSI javni (en zaseben naslov zadostuje, da gostitelj ni javen). Zascita pred zamenjavo
+     * DNS med preverbo in prenosom brez pripenjanja naslova ni popolna: povezava ponovno razresi ime (TOCTOU) - lastnik 13. 12. 2026.
+     */
+    fun vsiJavni(naslovi: List<ByteArray>): Boolean = naslovi.isNotEmpty() && naslovi.all { jeJavniNaslovIp(it) }
 
     /** Slika iz uporabnikovega spletnega vira sme le na javno ime gostitelja po https (Grok 10, M6). */
     fun varnaSlikaVira(url: String): Boolean {
@@ -1743,11 +1782,17 @@ object OsPravila {
     private val DRZAVNE_PRIPONE = setOf("si", "slo", "slovenia", "slovenija", "hr", "cro", "croatia", "hrvatska", "rs", "srb", "serbia",
         "srbija", "ba", "bih", "at", "aut", "austria", "de", "ger", "germany", "it", "ita", "italy", "italia", "uk", "usa", "us", "fr", "france")
 
-    /** Kljuc naslova toka: gostitelj in pot (brez sheme, www., poizvedbe in koncne posevnice), male crke. Prazno = toka se ne vemo. */
+    /**
+     * Kljuc naslova toka: gostitelj, pot in poizvedba (brez sheme, www., sidra in koncne posevnice), male crke. Poizvedbo obdrzimo:
+     * postaji, ki se razlikujeta samo v njej (»?station=a«), sta razlicni (lastnik 13. 12. 2026). Kljuc je samo za primerjavo -
+     * nikoli ne gre v dnevnik ali prikazan naslov. Prazno = toka se ne vemo.
+     */
     fun kljucTokaPostaje(naslov: String): String {
         var t = naslov.trim().lowercase(java.util.Locale.ROOT)
-        t = t.substringAfter("://", t).substringBefore('?').substringBefore('#').removePrefix("www.")
-        return t.trimEnd('/')
+        t = t.substringAfter("://", t).substringBefore('#').removePrefix("www.")
+        val pot = t.substringBefore('?').trimEnd('/')
+        val q = t.substringAfter('?', "")
+        return if (q.isEmpty()) pot else "$pot?$q"
     }
 
     /**
