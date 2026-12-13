@@ -144,6 +144,19 @@ object YoutubeVrstaPravila {
     /** Ko YouTube tok zavrne, gredo tudi naslednje skladbe toliko casa naravnost na stran (vsaka bi sicer izgubila ~4 s). */
     const val ZAVRNJEN_VELJA_MS = 30 * 60_000L
 
+    /**
+     * Pregled TV 242 (B1): ko skladba sredi predvajanja preide z Media3 na stran (403/410), mora stran nadaljevati na istem
+     * mestu, ne od 0. Vrne mesto (ms) za nadaljevanje ali null (zacetek skladbe / neznan polozaj).
+     */
+    fun mestoZaStran(trenutnoMs: Long, zacetekPoskusaMs: Long): Long? = maxOf(trenutnoMs, zacetekPoskusaMs).takeIf { it > 0L }
+
+    /**
+     * Pregled TV 242 (B3): kratek izpad omrezja (koda 2xxx) sredi skladbe, ki je ze igrala, se najprej poskusi znova na
+     * istem mestu (najvec enkrat na 15 s); sele nato preskok. Samo ce uporabnik zeli igrati.
+     */
+    fun ponoviNaMestu(zacelo: Boolean, zeliIgrati: Boolean, koda: Int, mestoMs: Long, zdajMs: Long, zadnjaMs: Long): Boolean =
+        zacelo && zeliIgrati && koda in 2000..2999 && mestoMs > 5_000L && zdajMs - zadnjaMs > 15_000L
+
     /** Najvec napak predvajalnika zapored, nato predvajanje obstane z razlogom (ne preleti cele vrste brez zvoka). */
     const val NAJVEC_ZAPOREDNIH_NAPAK = 3
 

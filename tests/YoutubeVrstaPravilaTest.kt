@@ -100,6 +100,17 @@ fun main() {
     preveriEnako("tretja napaka zapored: obstane", false, P.naprejPoNapaki(3, imaNaslednjo = true, zeliIgrati = true))
     preveriEnako("uporabnik je ustavil: ne naprej", false, P.naprejPoNapaki(0, imaNaslednjo = true, zeliIgrati = false))
     preveriEnako("brez naslednje: ne", false, P.naprejPoNapaki(0, imaNaslednjo = false, zeliIgrati = true))
+    // Pregled TV 242, popravki B (glasba »od zacetka«): 403 sredi skladbe ohrani polozaj, ponovitev pred preskokom, znak zavrnitve.
+    preveriEnako("403 sredi skladbe: polozaj ostane", 73_000L, P.mestoZaStran(trenutnoMs = 73_000, zacetekPoskusaMs = 0))
+    preveriEnako("403: poskus z zacetnim mestom, predvajalnik se ni napredoval", 40_000L, P.mestoZaStran(trenutnoMs = 0, zacetekPoskusaMs = 40_000))
+    preveriEnako("403 ob zacetku: od zacetka (null)", null, P.mestoZaStran(trenutnoMs = 0, zacetekPoskusaMs = 0))
+    preveriEnako("neznan polozaj (TIME_UNSET): od zacetka (null)", null, P.mestoZaStran(trenutnoMs = -9_223_372_036_854_775_807L + 1, zacetekPoskusaMs = 0))
+    preveriEnako("izpad omrezja sredi skladbe: ponovitev na mestu", true, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 2002, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 0))
+    preveriEnako("ponovitev: uporabnik je dal pavzo, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = false, koda = 2002, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 0))
+    preveriEnako("ponovitev: skladba sploh ni zacela, ne", false, P.ponoviNaMestu(zacelo = false, zeliIgrati = true, koda = 2002, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 0))
+    preveriEnako("ponovitev: koda dekodiranja, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 4003, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 0))
+    preveriEnako("ponovitev: manj kot 5 s, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 2002, mestoMs = 4_000, zdajMs = 100_000, zadnjaMs = 0))
+    preveriEnako("ponovitev: pred kratkim ze bila, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 2002, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 90_000))
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
