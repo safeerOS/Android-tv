@@ -484,4 +484,13 @@ fun main() {
     preveriEnako("rezerva po Usenetu: samo drug debrid", null, DebridPravila.rezervaPoUsenetu(setOf("realdebrid")))
 
     if (napak == 0) println("DebridPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
+    // Neodvisni pregled 13. 12. 2026 (3c): vec kot 100 hashev gre v kosih, nobeden ne odpade.
+    run {
+        val h = (0 until 230).map { "%040x".format(it) }
+        val kosi = DebridPravila.kosiZaPreverbo(h + listOf(null, "kratek", h[0].uppercase()))
+        if (kosi.map { it.size } != listOf(100, 100, 30)) { println("NAPAKA: kosi ${kosi.map { it.size }}"); System.exit(1) }
+        if (kosi.flatten().toSet().size != 230) { println("NAPAKA: kosi izgubijo hashe"); System.exit(1) }
+        if (DebridPravila.kosiZaPreverbo((0 until 900).map { "%040x".format(it) }).size != DebridPravila.NAJVEC_KOSOV) { println("NAPAKA: meja kosov"); System.exit(1) }
+        if (DebridPravila.kosiZaPreverbo(emptyList()).isNotEmpty()) { println("NAPAKA: prazno"); System.exit(1) }
+    }
 }

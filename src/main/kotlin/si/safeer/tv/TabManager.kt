@@ -526,6 +526,18 @@ class TabManager(
         return false
     }
 
+    /**
+     * Neodvisni pregled 13. 12. 2026 (2a): ob brisanju zgodovine (s podatki) odprti zavihki ne ostanejo prijavljeni na zaslonu:
+     * zgodovina pogleda se pobrise, zivi pogled se ponovno nalozi (piskotki so ze pobrisani), shranjeno stanje spečih se zavrze.
+     */
+    fun pocistiZavihke(ponovnoNalozi: Boolean) {
+        for (tab in tabs) {
+            tab.shranjenoStanje = null
+            val w = tab.webView ?: continue
+            try { w.clearHistory(); if (ponovnoNalozi) w.reload() } catch (_: Exception) {}
+        }
+    }
+
     fun sprostiPredpomnilnike() {
         for (tab in tabs) {
             try { tab.webView?.clearCache(false) } catch (_: Exception) {}

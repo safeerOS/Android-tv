@@ -248,6 +248,16 @@ object DebridPravila {
         hashi.mapNotNull { h -> h?.trim()?.lowercase()?.takeIf { it.length == 40 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } } }
             .distinct().take(NAJVEC_PREVERB)
 
+    /**
+     * Neodvisni pregled 13. 12. 2026 (3c): vsi veljavni hashi v kosih po [NAJVEC_PREVERB]; hashiZaPreverbo je odrezal na prvih 100 in
+     * pripravljeni torrenti z mesta 101 dalje so bili nevidni. Najvec [NAJVEC_KOSOV] kosov (omejitev porabe omrezja).
+     */
+    const val NAJVEC_KOSOV = 5
+    fun kosiZaPreverbo(hashi: List<String?>): List<List<String>> {
+        val vsi = hashi.mapNotNull { h -> h?.trim()?.lowercase()?.takeIf { it.length == 40 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } } }.distinct()
+        return vsi.chunked(NAJVEC_PREVERB).take(NAJVEC_KOSOV)
+    }
+
     /** Predpomnjeni iz odgovora checkcached (kljuci objekta `data`): samo tisti, ki smo jih vprasali. */
     fun predpomnjeni(kljuciOdgovora: Iterable<String>, vprasani: List<String>): Set<String> {
         val v = vprasani.toSet()

@@ -30,10 +30,10 @@ object TorBox {
     /** Shrani ocisceni kljuc; vrne false, ce vnos ni kljuc ali shramba ni uspela. */
     fun nastaviKljuc(c: Context, vnos: String): Boolean {
         val k = TorBoxPravila.ocistiKljuc(vnos) ?: return false
-        return SporocilaSkrivnosti.shrani(c, SKRIVNOST, k)
+        return SporocilaSkrivnosti.shrani(c, SKRIVNOST, k).also { TorBoxFilter.pozabiVse() }
     }
 
-    fun pozabiKljuc(c: Context) { SporocilaSkrivnosti.pozabi(c, SKRIVNOST) }
+    fun pozabiKljuc(c: Context) { SporocilaSkrivnosti.pozabi(c, SKRIVNOST); TorBoxFilter.pozabiVse() }
 
     /**
      * Lastnik 25. 10. 2026: preverba kljuca z »user/me« (nic ne doda v racun). Odgovor nosi tudi e-naslov racuna - vzamemo
@@ -124,17 +124,21 @@ object TorBox {
      */
     fun predpomnjeniAliNull(c: Context, hashi: List<String>, rokMs: Int = 4_000): Set<String>? {
         val kljuc = kljuc(c) ?: return null
-        val h = DebridPravila.hashiZaPreverbo(hashi)
-        if (h.isEmpty()) return emptySet()
+        val kosi = DebridPravila.kosiZaPreverbo(hashi)
+        if (kosi.isEmpty()) return emptySet()
         return try {
-            val o = klic(TorBoxPravila.naslovPredpomnjenihVec(h), kljuc, rokMs = rokMs)
-            if (!uspeh(o)) {
-                // Lastnik 25. 10. 2026: zavrnjen kljuc ze ob preverbi ⚡ - vrstica v »Debrid storitve« pove »ne velja«.
-                Debrid.obIzidu(c, DebridPravila.TORBOX, kljuc, DebridPravila.TORBOX, napaka(o).napaka, false)
-                return null
+            val vsi = HashSet<String>()
+            for (h in kosi) {
+                val o = klic(TorBoxPravila.naslovPredpomnjenihVec(h), kljuc, rokMs = rokMs)
+                if (!uspeh(o)) {
+                    // Lastnik 25. 10. 2026: zavrnjen kljuc ze ob preverbi ⚡ - vrstica v »Debrid storitve« pove »ne velja«.
+                    Debrid.obIzidu(c, DebridPravila.TORBOX, kljuc, DebridPravila.TORBOX, napaka(o).napaka, false)
+                    return null
+                }
+                val data = o.json?.optJSONObject("data") ?: return null
+                vsi += DebridPravila.predpomnjeni(data.keys().asSequence().toList(), h)
             }
-            val data = o.json?.optJSONObject("data") ?: return null
-            DebridPravila.predpomnjeni(data.keys().asSequence().toList(), h).also { Log.i(TAG, "checkcached: ${it.size} od ${h.size} pripravljenih") }
+            vsi.also { Log.i(TAG, "checkcached: ${it.size} od ${kosi.sumOf { k -> k.size }} pripravljenih") }
         } catch (e: Exception) {
             Log.w(TAG, "checkcached (vec): ${e.javaClass.simpleName}"); null
         }

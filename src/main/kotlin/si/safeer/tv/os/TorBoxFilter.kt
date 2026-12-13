@@ -47,6 +47,9 @@ object TorBoxFilter {
     /** Klik: predvajanje ni nasel toka (oznaciNiNaVoljo) - zapis pozabimo, naslov izgine in se preveri znova. */
     fun pozabi(k: String) { zapisi.remove(k) }
 
+    /** Neodvisni pregled 13. 12. 2026 (3b): zamenjava ali pozaba kljuca TorBox - zapisi, preverjeni s starim kljucem, ne veljajo vec. */
+    fun pozabiVse() { zapisi.clear() }
+
     /**
      * Preveri naslov [k] v ozadju. [id] (na delovni niti): film `tt…` ali id prve epizode. Vrne false, ce zdaj ne smemo (ze v
      * teku, vrsta polna) - takrat ni zapisa in ni klica [obKoncu]. [obKoncu] tece na delovni niti.

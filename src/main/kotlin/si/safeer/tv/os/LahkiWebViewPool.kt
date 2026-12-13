@@ -283,6 +283,9 @@ object LahkiWebViewPool {
     }
 
     private fun unicuj(w: WebView, razlog: String) {
+        // Neodvisni pregled 13. 12. 2026 (1): pogled, ki ga ni vec, ne sme pustiti posnetka piskotkov; naslednja izposoja ga vzame sveze
+        // (stari posnetek bi ob vrnitvi pobrisal prijavo, ki jo je uporabnik medtem opravil v zavihku).
+        piskotkiPred.clear()
         odjavi(w)
         try { (w.parent as? ViewGroup)?.removeView(w) } catch (_: Throwable) { }
         try { w.stopLoading() } catch (_: Throwable) { }

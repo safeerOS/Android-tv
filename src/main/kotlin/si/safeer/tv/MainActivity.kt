@@ -4010,6 +4010,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                         CiscenjePodatkovPravila.Opravilo.PREDPOMNILNIK -> tabManager.pocistiPredpomnilnik()
                     }
                 }
+                tabManager.pocistiZavihke(tudiPodatke)
                 val sporocilo = UiText.get(R.string.ui_history_cleared) +
                     if (neuspela.isEmpty()) "" else "\n" + UiText.get(R.string.ui_history_clear_nepopolno, neuspela.joinToString { CiscenjePodatkovPravila.oznaka(it) })
                 Toast.makeText(this, sporocilo, if (neuspela.isEmpty()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
