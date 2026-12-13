@@ -2314,8 +2314,13 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 // Pregled 2. 11. 2026: prej je ACTION_UP po dotiku, ki je zbudil, vseeno poslal OK (odprl ploscico).
                 if (dotikZbudil) { dotikZbudil = false; return true }
                 // Naloga 49 I: dolg pritisk (miska, dotik) odpre meni ozadja; kratek je OK na fokusu (bcec519e).
-                if (dogodek.eventTime - dotikZacetek >= android.view.ViewConfiguration.getLongPressTimeout()) menijOzadja()
-                else {
+                // Lastnik 13. 12. 2026 (DODATEK, daljinec ostane glavni): dotik/miska zadene pogled POD kazalcem - dolg pritisk odpre
+                // njegov meni, kratek mu da fokus in OK po isti poti kot D-pad; brez pogleda pod kazalcem ostane prejsnje vedenje.
+                val pod = try { pogledPodKazalcem(window.decorView, dogodek.rawX, dogodek.rawY) } catch (_: Throwable) { null }
+                if (dogodek.eventTime - dotikZacetek >= android.view.ViewConfiguration.getLongPressTimeout()) {
+                    if (pod == null || !pod.isLongClickable || !pod.performLongClick()) menijOzadja()
+                } else {
+                    if (pod != null && pod.isFocusable && !pod.hasFocus()) pod.requestFocus()
                     dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
                     dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
                 }
@@ -2323,6 +2328,15 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
             }
         }
         return super.dispatchTouchEvent(dogodek)
+    }
+
+    /** Najgloblji viden pogled, ki ga je mogoce izbrati (fokus ali dolg klik), na zaslonskih koordinatah; null = nobenega. */
+    private fun pogledPodKazalcem(v: View, x: Float, y: Float): View? {
+        if (!v.isShown) return null
+        val l = IntArray(2); v.getLocationOnScreen(l)
+        if (x < l[0] || x >= l[0] + v.width || y < l[1] || y >= l[1] + v.height) return null
+        if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) pogledPodKazalcem(v.getChildAt(i), x, y)?.let { return it }
+        return if (v.isFocusable || v.isLongClickable) v else null
     }
 
     private var zadnjiXMis = 0f
