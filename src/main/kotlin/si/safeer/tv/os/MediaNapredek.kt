@@ -6,6 +6,7 @@ import org.json.JSONObject
 
 /** Lokalna zgodovina Safeer Media. Brez oblaka: polozaj in izbrani vir ostaneta na napravi. */
 object MediaNapredek {
+    private val zaklepNapredka = Any()
     private const val PREF = "safeer_media_napredek"
     private const val KEY = "vnosi"
     /** Pregled B-S1: kljuci odgledanih vsebin (>= 95 %, [OsPravila.odgledano]), najnovejsi prvi. */
@@ -60,10 +61,13 @@ object MediaNapredek {
         // Pregled B-S1: izrecna oznaka »odgledano« (>= 95 %); ogled znova od zacetka jo pobrise. Samo po njej »Nadaljuj«
         // odpre naslednjo epizodo - manjkajoc zapis mesta (pod 15 s, zasebni dodatek, brez trajanja) ne pomeni »odgledano«.
         oznaciOdgledano(c, s, OsPravila.odgledano(polozaj, trajanje))
-        val vsi = preberiJson(c).filter { !ujema(it, s) }.toMutableList()
-        // Zadnjih ~95 % ne ponujamo kot "Nadaljuj"; ogled je prakticno koncan.
-        if (!OsPravila.odgledano(polozaj, trajanje)) vsi.add(0, json(s, polozaj, trajanje, naprava))
-        shrani(c, vsi.take(30))
+        // Branje-spremeni-zapisi pod ključavnico: zaslon predvajanja in Medijski center zapisujeta vzporedno (izgubljen napredek).
+        synchronized(zaklepNapredka) {
+            val vsi = preberiJson(c).filter { !ujema(it, s) }.toMutableList()
+            // Zadnjih ~95 % ne ponujamo kot "Nadaljuj"; ogled je prakticno koncan.
+            if (!OsPravila.odgledano(polozaj, trajanje)) vsi.add(0, json(s, polozaj, trajanje, naprava))
+            shrani(c, vsi.take(30))
+        }
     }
 
     fun seznam(c: Context): List<Vnos> = seznam(c, MedijskiViri.vsi(c).filter { it.jeStremio }.map { it.naslov })
@@ -91,12 +95,14 @@ object MediaNapredek {
     fun odstrani(c: Context, s: Jamendo.Skladba) {
         val p = s.povezava
         val id = s.id
-        shrani(c, preberiJson(c).filterNot { o ->
-            ujema(o, s) || try {
-                val sObj = o.getJSONObject("s")
-                (p.isNotBlank() && sObj.optString("u") == p) || (id.isNotBlank() && sObj.optString("id") == id)
-            } catch (_: Exception) { false }
-        })
+        synchronized(zaklepNapredka) {
+            shrani(c, preberiJson(c).filterNot { o ->
+                ujema(o, s) || try {
+                    val sObj = o.getJSONObject("s")
+                    (p.isNotBlank() && sObj.optString("u") == p) || (id.isNotBlank() && sObj.optString("id") == id)
+                } catch (_: Exception) { false }
+            })
+        }
     }
 
     /** Pregled B-S1: ali je bila vsebina [s] nazadnje odgledana do konca (>= 95 %). */

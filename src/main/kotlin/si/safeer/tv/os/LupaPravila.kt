@@ -362,6 +362,7 @@ object LupaPravila {
         "spiele", "offne", "muestra", "reproduce", "pon", "abre", "mostra", "reproduz", "toca", "passa",
         "montre", "joue", "ouvre", "lance", "riproduci", "apri", "metti")
 
+    private val VREME_DVOMNE = setOf("weather", "forecast", "tempo", "clima", "tiempo")
     private val VREME_BESEDE = setOf("vreme", "vremenska", "napoved", "weather", "forecast", "wetter", "tiempo", "clima", "meteo", "tempo")
 
     /** Zacetki »isci v spletu« (normalizirane besede); ostanek je poizvedba. */
@@ -374,12 +375,18 @@ object LupaPravila {
         listOf("cerca", "sul", "web"), listOf("cerca", "in", "rete"),
     )
 
-    fun kljuc(beseda: String): String =
-        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-            .replace("đ", "d").replace("ł", "l").replace("ø", "o").replace("ß", "ss")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), "")
+    // Regex enkrat, ne ob vsakem klicu: kljuc/besede tecejo po vsaki crki za vse aplikacije, datoteke in nastavitve (pregled D2c 4).
+    private val NAGLASI = Regex("\\p{Mn}+")
+    private val NI_CRKA_STEVILKA = Regex("[^\\p{L}\\p{N}]+")
+    private val PRESLEDKI = Regex("\\s+")
+    private val KONTROLNI = Regex("\\p{Cntrl}")
 
-    private fun besede(niz: String): List<String> = niz.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    fun kljuc(beseda: String): String =
+        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(NAGLASI, "")
+            .replace("đ", "d").replace("ł", "l").replace("ø", "o").replace("ß", "ss")
+            .replace(NI_CRKA_STEVILKA, "")
+
+    private fun besede(niz: String): List<String> = niz.trim().split(PRESLEDKI).filter { it.isNotBlank() }
 
     /** Konec [k] (normalizirane besede) je ime naprave [ime]? Vrne stevilo besed cilja s predlogom in clenom, sicer 0. */
     private fun konecZImenom(k: List<String>, ime: List<String>): Int {
@@ -421,7 +428,9 @@ object LupaPravila {
         val ostanek = brezGlagola(b.take(b.size - dolzinaCilja))
         val ok = ostanek.map { kljuc(it) }
         // Vreme: »vreme«, »vreme v Mariboru«, »weather in Paris«, »vreme na TV«.
-        if (ok.isNotEmpty() && ok[0] in VREME_BESEDE) {
+        // »Weather Report«, »Tempo ...« (skupina, naslov): dvoumne besede sprozijo vreme samo sami ali s predlogom (v, in, for ...).
+        val predlogKraja = ostanek.size > 1 && kljuc(ostanek[1]) in PREDLOGI + setOf("za", "for", "fur", "para", "pour", "per", "a", "de", "di")
+        if (ok.isNotEmpty() && ok[0] in VREME_BESEDE && (ostanek.size == 1 || predlogKraja || ok[0] !in VREME_DVOMNE)) {
             var kraj = ostanek.drop(1)
             if (kraj.isNotEmpty() && kljuc(kraj[0]) in PREDLOGI + setOf("za", "for", "fur", "para", "pour", "per", "a", "de", "di")) kraj = kraj.drop(1)
             return Ukaz(VREME, kraj.joinToString(" "), naprava, vrste)
@@ -435,7 +444,19 @@ object LupaPravila {
     /** Spletni naslov (domena s piko, brez presledkov) - gre v brskalnik, ne v iskanje medijev (isto kot DomacaLupa). */
     fun jeNaslov(q: String): Boolean =
         !q.contains(' ') && (q.startsWith("http://") || q.startsWith("https://") ||
-            Regex("^[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)*\\.[a-z]{2,}(/.*)?$", RegexOption.IGNORE_CASE).matches(q))
+            (NASLOV_DOMENA.matches(q) && jeKoncnicaDomene(q.substringBefore('/').substringAfterLast('.'))))
+
+    private val NASLOV_DOMENA = Regex("^[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)*\\.[a-z]{2,}(/.*)?$", RegexOption.IGNORE_CASE)
+    private val SPLOSNE_KONCNICE = setOf("com", "org", "net", "info", "biz", "edu", "gov", "eu", "app", "dev", "news", "shop", "online", "site",
+        "tech", "store", "blog", "xyz", "cloud", "media", "live", "club", "top", "pro", "page", "tube", "games", "mobi", "name")
+    private val KONCNICE_DATOTEK = setOf("js", "py", "ts", "rs", "md", "cs", "kt", "sh", "rb", "pl", "gz", "so", "jar", "exe")
+
+    /** Koncnica domene: znana splosna ali 2-crkovna, vsa z malimi ali vsa z velikimi crkami; »Mr.Robot«, »node.js« niso naslov. */
+    private fun jeKoncnicaDomene(k: String): Boolean {
+        if (k != k.lowercase() && k != k.uppercase()) return false
+        val m = k.lowercase()
+        return m in SPLOSNE_KONCNICE || (m.length == 2 && m !in KONCNICE_DATOTEK)
+    }
 
     // ------------------------------------------------------------------ zgodovina iskanja
 
@@ -532,7 +553,7 @@ object LupaPravila {
      * besede, ista crka stirikrat zapored. Isto pravilo ocisti staro zgodovino ob branju ([ocistiZgodovino]).
      */
     fun zaZgodovino(niz: String): String? {
-        val q = niz.trim().replace(Regex("\\s+"), " ")
+        val q = niz.trim().replace(PRESLEDKI, " ")
         val znaki = q.filter { !it.isWhitespace() }
         val crke = znaki.count { it.isLetterOrDigit() }
         if (crke < 2 || crke * 10 < znaki.length * 6) return null
@@ -657,7 +678,7 @@ object LupaPravila {
         val q = poizvedba.trim().lowercase()
         return (JsonLahki.elementi(drugi) ?: return emptyList())
             .mapNotNull { JsonLahki.niz(it) }
-            .map { it.replace(Regex("\\p{Cntrl}"), " ").trim().take(120) }
+            .map { it.replace(KONTROLNI, " ").trim().take(120) }
             .filter { it.isNotEmpty() && it.lowercase() != q }
             .distinct().take(NAJVEC_PREDLOGOV)
     }

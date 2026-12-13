@@ -78,7 +78,7 @@ object Podkasti {
         p.setRequestProperty("User-Agent", "SafeerOS/0.4 (+https://safeer.si)")
         try {
             if (p.responseCode != 200) throw java.io.IOException("HTTP ${p.responseCode}")
-            return p.inputStream.bufferedReader().use { it.readText() }
+            return p.inputStream.use { OsPravila.beriBesedilo(it, 16L * 1024 * 1024) }
         } finally { p.disconnect() }
     }
 }

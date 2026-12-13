@@ -86,7 +86,11 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     /** Iskalni nacin: odprta tipkovnica ali plosca zadetkov - glava (ura, vreme), ploscice in spodnja vrstica so skriti. */
     override fun onDestroy() {
         // Neodvisni pregled 3. 11. 2026: niti lupe ne ostanejo po dejavnosti.
-        for (d in listOf(youtubeDelavecL, slikeLupeDelavecL, videoDelavecL)) if (d.isInitialized()) try { d.value.shutdownNow() } catch (_: Throwable) { }
+        for (d in listOf(youtubeDelavecL, slikeLupeDelavecL, videoDelavecL, kakovostDelavecL, ozadjeDelavecL)) if (d.isInitialized()) try { d.value.shutdownNow() } catch (_: Throwable) { }
+        // Pregled D2b 11: zakasnjeni klici (iskanje, objava, fokus menija) in odprto okno ne prezivijo dejavnosti.
+        glavna.removeCallbacksAndMessages(null)
+        try { odprtiMeni?.dismiss() } catch (_: Throwable) { }
+        odprtiMeni = null
         super.onDestroy()
     }
 
@@ -828,7 +832,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                     if (pretvorjen.keyCode != KeyEvent.KEYCODE_DEL) {
                         poljeLupe.append(String(Character.toChars(pretvorjen.unicodeChar)))
                     } else if (poljeLupe.text.isNotEmpty()) {
-                        poljeLupe.text.delete(poljeLupe.text.length - 1, poljeLupe.text.length)
+                        poljeLupe.text.delete(poljeLupe.text.length - PokrajinaPravila.dolzinaZadnjegaZnaka(poljeLupe.text), poljeLupe.text.length)
                     }
                     return true
                 }
@@ -1237,6 +1241,23 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     }
 
     /** Iskanje YouTube v ozadju: ena nit, zastarelo iskanje se preskoci pred omrezjem. */
+    /**
+     * Skupen OMEJEN izvajalec za drobno delo v ozadju (predlogi, vreme, znacka sporocil): 2 niti, vrsta 8, ob polni vrsti se
+     * zavrze NAJSTAREJSE (zastarela poizvedba) - hitro tipkanje ne nabere niti (lastnik 13. 12. 2026, pregled D2b 5).
+     */
+    private val ozadjeDelavecL = lazy {
+        java.util.concurrent.ThreadPoolExecutor(2, 2, 10, java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.ArrayBlockingQueue<Runnable>(8), { r -> Thread(r, "safeer-pokrajina-ozadje").apply { isDaemon = true } },
+            java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()).apply { allowCoreThreadTimeOut(true) }
+    }
+    private val ozadjeDelavec by ozadjeDelavecL
+
+    /** Kakovost znack lupe na LASTNI niti: iskanje videa (videoDelavec) ne caka za njo (lastnik 13. 12. 2026, pregled D2b 1). */
+    private val kakovostDelavecL = lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-lupa-kakovost").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    }
+    private val kakovostDelavec by kakovostDelavecL
+
     private val youtubeDelavecL = lazy {
         java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-lupa-youtube").apply { isDaemon = true } }
     }
@@ -1619,10 +1640,10 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
      * (»Splet trenutno ni dosegljiv«), prazen seznam = ni predlogov.
      */
     private fun predlogiVOzadju(url: String, q: String, st: Int, nato: (List<String>?) -> Unit) {
-        Thread({
+        ozadjeDelavec.execute {
             val seznam = beri(url)?.let { LupaPravila.predlogi(it, q) }
             glavna.post { if (!isFinishing && !isDestroyed && st == iskanjeSt) nato(seznam) }
-        }, "safeer-lupa-predlogi").start()
+        }
     }
 
     /**
@@ -1652,14 +1673,15 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     private fun predpripraviKakovostLupe(naslovi: List<String>, imena: List<String>) {
         val naVrsti = imena.mapNotNull { ime ->
             val (tip, id, serija) = videoEnote[ime] ?: return@mapNotNull null
-            if (KakovostZnane.oznaka(this, id) != null || !kakovostLupeZahtevana.add(id)) return@mapNotNull null
+            if (KakovostZnane.oznaka(this, id) != null || id in kakovostLupeZahtevana) return@mapNotNull null
             Triple(tip, id, serija)
         }.take(NAJVEC_VIDEO).filter { KakovostZnane.smemPoizvedovati(this, it.second) }
         if (naVrsti.isEmpty()) return
+        for (x in naVrsti) kakovostLupeZahtevana.add(x.second)   // »zahtevan« so samo id-ji, ki res gredo v vrsto (ne tisti, ki jih je take/filter odrezal)
         try {
-            videoDelavec.execute {
+            kakovostDelavec.execute {
                 for ((tip, id, serija) in naVrsti) {
-                    if (isFinishing || isDestroyed) return@execute
+                    if (isFinishing || isDestroyed) { for (x in naVrsti) kakovostLupeZahtevana.remove(x.second); return@execute }
                     try {
                         val t = Stremio.tokoviZOdzivom(naslovi, tip, if (serija) "$id:1:1" else id).tokovi
                         val nova = KakovostZnane.zabelezi(applicationContext, id, t.map { it.ime + " " + it.opis }, serija) ?: continue
@@ -1672,10 +1694,10 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                             }
                             obisci(window.decorView)
                         }
-                    } catch (_: Exception) { }
+                    } catch (_: Exception) { kakovostLupeZahtevana.remove(id) }   // neuspel (izjema) ali prekinjen id se v seji poskusi znova
                 }
             }
-        } catch (_: Exception) { }
+        } catch (_: Exception) { for (x in naVrsti) kakovostLupeZahtevana.remove(x.second) }
     }
 
     /** Vrne false, ce uporabnik nima dodatkov (iskanja ni - nic se ne caka). */
@@ -2309,8 +2331,13 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 // Pregled 2. 11. 2026: prej je ACTION_UP po dotiku, ki je zbudil, vseeno poslal OK (odprl ploscico).
                 if (dotikZbudil) { dotikZbudil = false; return true }
                 // Naloga 49 I: dolg pritisk (miska, dotik) odpre meni ozadja; kratek je OK na fokusu (bcec519e).
-                if (dogodek.eventTime - dotikZacetek >= android.view.ViewConfiguration.getLongPressTimeout()) menijOzadja()
-                else {
+                // Lastnik 13. 12. 2026 (DODATEK, daljinec ostane glavni): dotik/miska zadene pogled POD kazalcem - dolg pritisk odpre
+                // njegov meni, kratek mu da fokus in OK po isti poti kot D-pad; brez pogleda pod kazalcem ostane prejsnje vedenje.
+                val pod = try { pogledPodKazalcem(window.decorView, dogodek.rawX, dogodek.rawY) } catch (_: Throwable) { null }
+                if (dogodek.eventTime - dotikZacetek >= android.view.ViewConfiguration.getLongPressTimeout()) {
+                    if (pod == null || !pod.isLongClickable || !pod.performLongClick()) menijOzadja()
+                } else {
+                    if (pod != null && pod.isFocusable && !pod.hasFocus()) pod.requestFocus()
                     dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
                     dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
                 }
@@ -2318,6 +2345,15 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
             }
         }
         return super.dispatchTouchEvent(dogodek)
+    }
+
+    /** Najgloblji viden pogled, ki ga je mogoce izbrati (fokus ali dolg klik), na zaslonskih koordinatah; null = nobenega. */
+    private fun pogledPodKazalcem(v: View, x: Float, y: Float): View? {
+        if (!v.isShown) return null
+        val l = IntArray(2); v.getLocationOnScreen(l)
+        if (x < l[0] || x >= l[0] + v.width || y < l[1] || y >= l[1] + v.height) return null
+        if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) pogledPodKazalcem(v.getChildAt(i), x, y)?.let { return it }
+        return if (v.isFocusable || v.isLongClickable) v else null
     }
 
     private var zadnjiXMis = 0f
@@ -2646,14 +2682,14 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 // aplikacij, ki cakajo na cloveka - po vklopu »Dostop do obvestil« je kazala 4 brez enega sporocila).
                 // CodeRabbit 8. 11.: vec zaporednih osvezitev - velja samo zadnja (rod), pocasnejsa nit ne prepise novejse.
                 val rod = ++rodZnackeSporocil
-                Thread({
+                ozadjeDelavec.execute {
                     val b = ZaganjalnikPravila.besediloZnacke(SporocilaZnak.steviloNeprebranih(this))
                     glavna.post {
                         if (isFinishing || isDestroyed || rod != rodZnackeSporocil) return@post
                         znacka.text = b
                         znacka.visibility = if (b.isNotEmpty()) View.VISIBLE else View.GONE
                     }
-                }, "SafeerZnackaSporocil").start()
+                }
             }
         }
         val nastavitve = dok.findViewWithTag<View>("dok:" + PokrajinaPravila.NASTAVITVE)
@@ -2836,11 +2872,11 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         return VremePravila.Kraj(ime, "", sirina, dolzina)
     }
 
-    private var vremeNapaka = false
+    @Volatile private var vremeNapaka = false
     /** Revizija 8. 11. 2026 (#3): kdaj smo nazadnje sli po vreme (tudi neuspesno) - VremePravila.osvezi. */
-    private var vremePoskusMs = 0L
+    @Volatile private var vremePoskusMs = 0L
     /** Neuspeh zadnjega branja vremena je bil povezava (true) ali streznik vremena (false). */
-    private var vremeBrezPovezave = true
+    @Volatile private var vremeBrezPovezave = true
 
     private fun prikaziVreme() {
         val s = shramba()
@@ -2881,13 +2917,13 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     private fun preklopiTeden() {
         if (teden.visibility == View.VISIBLE) { skrijTeden(); return }
         val k = kraj() ?: return
-        Thread({
+        ozadjeDelavec.execute {
             val dni = beri(VremePravila.naslovTedna(k))?.let { VremePravila.razcleniTeden(it) }.orEmpty()
             glavna.post {
                 if (isFinishing || isDestroyed || dni.isEmpty()) return@post
                 narisiTeden(dni)
             }
-        }, "safeer-vreme-teden").start()
+        }
     }
 
     /**
@@ -2934,7 +2970,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         val k = kraj() ?: return
         if (!prisilno && !VremePravila.osvezi(shramba().getLong(KLJUC_VREME_CAS, 0L), System.currentTimeMillis(), vremePoskusMs)) return
         vremePoskusMs = System.currentTimeMillis()
-        Thread({
+        ozadjeDelavec.execute {
             val json = beri(VremePravila.naslovNapovedi(k))
             val v = json?.let { VremePravila.razcleniVreme(it) }
             if (v != null) {
@@ -2946,7 +2982,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 vremeNapaka = true
             }
             glavna.post { if (!isFinishing && !isDestroyed) prikaziVreme() }
-        }, "safeer-vreme").start()
+        }
     }
 
     /** GET za vreme in predloge lupe (VremeKraj.beri: rok, brez preusmeritev, najvec 64 KiB). */

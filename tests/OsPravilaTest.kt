@@ -588,7 +588,7 @@ private fun preizkusPostaj() {
         listOf("Rock Radio SLO" to 160, "Val 202" to 128, "Rock Radio Best Ballads SLO" to 128),
         OsPravila.najboljsiTokovi(listOf("Rock Radio Slovenia" to 128, "Val 202" to 128, "ROCK RADIO SI" to 128,
             "Rock Radio SLO" to 160, "Rock Radio Best Ballads SLO" to 128, "Val 202" to 64), { it.first }, { it.second }))
-    preveriEnako("tok: shema, www, poizvedba, posevnica", "live.radio.si/radio1", OsPravila.kljucTokaPostaje("https://www.Live.radio.si/Radio1/?x=1"))
+    preveriEnako("tok: shema, www, posevnica, poizvedba ostane", "live.radio.si/radio1?x=1", OsPravila.kljucTokaPostaje("https://www.Live.radio.si/Radio1/?x=1"))
     fun zdruzi(vse: List<P>) = OsPravila.zdruziPostaje(vse, { it.ime }, { it.tok }, { it.neposreden })
     preveriEnako("Radio Browser in TuneIn: ena postaja, ostane Radio Browser",
         listOf(P("Radio 1", "http://live.radio.si/Radio1")), zdruzi(listOf(P("Radio 1", "http://live.radio.si/Radio1"), P("Radio 1", "", false))))
@@ -742,7 +742,7 @@ private fun preizkusKanalov() {
     preveriEnako("izpad omrezja te naprave ni mrtev kanal", false, OsPravila.mrtevKanal(2001, 0))
     preveriEnako("casovna omejitev ni mrtev kanal", false, OsPravila.mrtevKanal(2002, 0))
     preveriEnako("seznama ni mogoce prebrati", true, OsPravila.mrtevKanal(3002, 0))
-    preveriEnako("neznan vsebnik", true, OsPravila.mrtevKanal(3003, 0))
+    preveriEnako("neznan vsebnik: prehodno, ne takoj mrtev (lastnik 13. 12. 2026)", false, OsPravila.mrtevKanal(3003, 0))
     preveriEnako("napaka dekodirnika ni mrtev kanal (pomaga naprava v Linku)", false, OsPravila.mrtevKanal(4001, 0))
     preveriEnako("zaostanek za prenosom v zivo ni mrtev kanal", false, OsPravila.mrtevKanal(1002, 0))
     preveriEnako("imenik: imena ni, kontrola odgovori -> kanala pri viru ni", true, OsPravila.mrtevGostitelj(false, true))
@@ -1206,8 +1206,8 @@ private fun preizkusGlasbe89() {
     println("\n== naloga 89: posnetki seznamov vnaprej ==")
     val dan = 24 * 3_600_000L
     preveriEnako("89: se nikoli ni odpovedalo - iscemo", true, OsPravila.poskusiZnovaIskanje(null, 10 * dan))
-    preveriEnako("89: odpovedalo pred 3 dnevi - ne", false, OsPravila.poskusiZnovaIskanje(7 * dan, 10 * dan))
-    preveriEnako("89: po 7 dneh znova", true, OsPravila.poskusiZnovaIskanje(3 * dan, 10 * dan))
+    preveriEnako("89: odpovedalo pred 12 urami - ne", false, OsPravila.poskusiZnovaIskanje(10 * dan - dan / 2, 10 * dan))
+    preveriEnako("89: po 1 dnevu znova (lastnik 13. 12. 2026)", true, OsPravila.poskusiZnovaIskanje(9 * dan, 10 * dan))
     preveriEnako("89: ura nazaj - znova", true, OsPravila.poskusiZnovaIskanje(11 * dan, 10 * dan))
     val seznami = listOf(listOf("a1", "a2", "a3"), listOf("b1"), listOf("c1", "c2"))
     preveriEnako("89: izmenicno po polozaju", listOf("a1", "b1", "c1", "a2", "c2", "a3"), OsPravila.vrstniRedIskanja(seznami, 10))

@@ -430,7 +430,9 @@ class GlasbaStoritev : Service() {
                         android.os.SystemClock.uptimeMillis() - it.kdaj < (if (neodziven) OsPravila.KONTROLA_VELJA_MS else OsPravila.IMENIK_VELJA_MS) }
                     val brezStreznika = !neodziven && imenik != null && OsPravila.mrtevGostitelj(imenik.obstaja, imenik.kontrola)
                     val brezOdziva = neodziven && imenik != null && OsPravila.mrtevNeodziven(zacelo, imenik.kontrola)
-                    val mrtev = vZivo && !resujeZaslon && (OsPravila.mrtevKanal(error.errorCode, http) || brezStreznika || brezOdziva)
+                    // 3003/3004: prehodna kodi - mrtev sele po vec zaporednih odpovedih (MrtviKanali.zapomniNegotovega), ne takoj za 24 h.
+                    val mrtev = vZivo && !resujeZaslon && (OsPravila.mrtevKanal(error.errorCode, http) || brezStreznika || brezOdziva ||
+                        (OsPravila.negotovKanal(error.errorCode) && enota != null && MrtviKanali.zapomniNegotovega(this@GlasbaStoritev, enota.id, NedelujocePravila.NI_ZNANO, enota.naslov)))
                     val besedilo = when {
                         brezStreznika -> getString(R.string.os_media_kanal_mrtev_streznik, ime.ifBlank { "?" })
                         brezOdziva -> getString(R.string.os_media_kanal_mrtev_neodziven, ime.ifBlank { "?" })

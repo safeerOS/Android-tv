@@ -101,8 +101,13 @@ object PokrajinaPravila {
     @Suppress("UNUSED_PARAMETER")
     fun dolNaMini(miniOdprt: Boolean, miniViden: Boolean): Boolean = miniViden
 
+    /** Stevilo enot UTF-16, ki jih izbrise DEL na koncu besedila: cel znak (nadomestni par = 2), ne polovica (emoji). */
+    fun dolzinaZadnjegaZnaka(besedilo: CharSequence): Int =
+        if (besedilo.length >= 2 && Character.isLowSurrogate(besedilo[besedilo.length - 1]) && Character.isHighSurrogate(besedilo[besedilo.length - 2])) 2
+        else if (besedilo.isEmpty()) 0 else 1
+
     fun dokVrstniRed(shranjeno: String?): List<String> {
-        val s = shranjeno?.split(",")?.map { it.trim() }?.filter { it in DOK }.orEmpty()
+        val s = shranjeno?.split(",")?.map { it.trim() }?.filter { it in DOK }?.distinct().orEmpty()
         val izid = s.toMutableList()
         for (r in DOK) if (r !in izid) izid.add(r)
         return izid

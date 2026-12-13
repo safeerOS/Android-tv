@@ -830,6 +830,10 @@ object SpletniVir {
         // iz dodatka ni zaupanja vreden, preusmeritev ju ne sme odnesti tujemu gostitelju). Zasebni naslovi niso blokirani (lokalni dodatki).
         val p = PreusmeritevPravila.sledi(naslov,
             odpri = { n, _, prvi ->
+                // Lastnik 13. 12. 2026: javno ime gostitelja (varnaSlikaVira) se razresi in VSI naslovi morajo biti javni; velja za vsak skok
+                // preusmeritve. Pripenjanja naslova ni (povezava ime razresi znova), zato zascita pred zamenjavo DNS ni popolna.
+                if (OsPravila.varnaSlikaVira(n) && !OsPravila.vsiJavni(java.net.InetAddress.getAllByName(URL(n).host).map { it.address }))
+                    throw java.io.IOException("gostitelj slike ni javen")
                 val k = URL(n).openConnection() as HttpURLConnection
                 k.instanceFollowRedirects = false
                 k.connectTimeout = 8_000; k.readTimeout = 10_000

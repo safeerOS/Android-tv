@@ -166,7 +166,10 @@ object MagnetMotor {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Prenosi, ki jih je uporabnik začel (magnet + izbrane datoteke), prežijo ponovni zagon aplikacije. */
-    private fun zapomni(c: Context, hash: String, uri: String, izbrane: Set<Int>, lastna: String = "") {
+    // Lastna ključavnica samo za branje-spremeni-zapiši "prenosi" (ne monitor objekta: brez vrstnega reda z zaklepPoOgledu in dolgimi @Synchronized).
+    private val zaklepPrenosov = Any()
+
+    private fun zapomni(c: Context, hash: String, uri: String, izbrane: Set<Int>, lastna: String = "") = synchronized(zaklepPrenosov) {
         val p = prefs(c)
         val vsi = JSONObject(p.getString("prenosi", "{}") ?: "{}")
         vsi.put(hash, JSONObject().put("uri", uri).put("izbrane", JSONArray(izbrane.sorted())).put("lastna", lastna))
@@ -174,10 +177,12 @@ object MagnetMotor {
     }
 
     private fun pozabi(c: Context, hash: String) {
-        val p = prefs(c)
-        val vsi = JSONObject(p.getString("prenosi", "{}") ?: "{}")
-        vsi.remove(hash)
-        p.edit().putString("prenosi", vsi.toString()).apply()
+        synchronized(zaklepPrenosov) {
+            val p = prefs(c)
+            val vsi = JSONObject(p.getString("prenosi", "{}") ?: "{}")
+            vsi.remove(hash)
+            p.edit().putString("prenosi", vsi.toString()).apply()
+        }
         // Podatki za nadaljevanje veljajo samo, dokler je torrent shranjen. Opis ostane do naslednjega zagona
         // (če uporabnik isti torrent doda znova, ga ni treba iskati po omrežju); potem ga pospravi [obnovi].
         try { datotekaStanja(c, hash.lowercase(), "resume")?.delete() } catch (_: Throwable) { }

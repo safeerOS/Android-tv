@@ -43,4 +43,7 @@
     <string name="os_sporocila_kopirano">Copiato</string>
     <string name="os_naprave_koda_dovoljena">Consentito: %1$s si sta collegando.</string>
     <string name="os_naprave_koda_ista">Questo è il codice di questo dispositivo: inseriscilo su un altro dispositivo.</string>
+    <string name="os_naprave_deljenje_potrdi_naslov">Condividere i file?</string>
+    <string name="os_naprave_deljenje_potrdi_opis">Video, musica e immagini su questo dispositivo potranno essere letti dagli altri dispositivi del tuo Safeer Link che hai approvato. La condivisione resta disattivata finché non confermi.</string>
+    <string name="os_naprave_deljenje_potrdi_vklopi">Attiva condivisione</string>
 </resources>

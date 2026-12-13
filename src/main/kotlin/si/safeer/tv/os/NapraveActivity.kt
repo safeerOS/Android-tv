@@ -128,6 +128,26 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         try { okno.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus() } catch (_: Exception) { }
     }
 
+    private fun nastaviDeljenje(novoStanje: Boolean) {
+        DatotekeStreznik.nastavi(this, novoStanje)
+        if (novoStanje && !DatotekeStreznik.imamoDovoljenje(this) && android.os.Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(DatotekeStreznik.dovoljenja(), 101)
+        }
+        Toast.makeText(this, getString(if (novoStanje) R.string.os_naprave_deljenje_vklopljeno else R.string.os_naprave_deljenje_izklopljeno), Toast.LENGTH_SHORT).show()
+        narisi(link.naprave)
+    }
+
+    /** Potrditev pred vklopom deljenja datotek; fokus na »Preklici«, da nehoten OK nicesar ne vklopi. */
+    private fun potrdiDeljenje() {
+        val okno = android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
+            .setTitle(getString(R.string.os_naprave_deljenje_potrdi_naslov))
+            .setMessage(getString(R.string.os_naprave_deljenje_potrdi_opis))
+            .setNegativeButton(getString(R.string.os_preklici), null)
+            .setPositiveButton(getString(R.string.os_naprave_deljenje_potrdi_vklopi)) { _, _ -> nastaviDeljenje(true) }
+            .let { Kontroler.pokazi(it.show()) }
+        try { okno.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus() } catch (_: Exception) { }
+    }
+
     private fun narisi(naprave: List<LinkOdjemalec.Naprava>) {
         val jaz = naprave.firstOrNull { it.id == Identiteta.id(this) }
         val tuje = LinkOdjemalec.drugeZaPrikaz(naprave, Identiteta.id(this))
@@ -198,13 +218,8 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             getString(if (vklopljeno) R.string.os_vklopljeno else R.string.os_izklopljeno),
             ""
         ) {
-            val novoStanje = !vklopljeno
-            DatotekeStreznik.nastavi(this, novoStanje)
-            if (novoStanje && !DatotekeStreznik.imamoDovoljenje(this) && android.os.Build.VERSION.SDK_INT >= 23) {
-                requestPermissions(DatotekeStreznik.dovoljenja(), 101)
-            }
-            Toast.makeText(this, getString(if (novoStanje) R.string.os_naprave_deljenje_vklopljeno else R.string.os_naprave_deljenje_izklopljeno), Toast.LENGTH_SHORT).show()
-            narisi(link.naprave)
+            // Lastnik 13. 12. 2026: vklop ne z enim OK - potrditveni zaslon pove, kaj se deli in komu; izklop je takojsen.
+            if (vklopljeno) nastaviDeljenje(false) else potrdiDeljenje()
         })
         // "Nadaljuj na drugi napravi": ali ta naprava drugim (na njihovo zahtevo) pove, kaj predvaja in kje.
         val deliPredvajanje = Predaja.deli(this)

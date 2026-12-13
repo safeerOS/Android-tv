@@ -237,9 +237,15 @@ object OsPravila {
     fun mrtevKanal(koda: Int, http: Int): Boolean = when (koda) {
         2004 -> http in 400..499 && http !in setOf(401, 407, 408, 425, 429)
         2003, 2005 -> true
-        in 3001..3004 -> true
+        in 3001..3002 -> true
         else -> false
     }
+
+    /**
+     * 3003/3004 (nepodprt vsebnik/manifest) je lahko omejitev te naprave ali zacasna napaka vira: kanala ne ubije za 24 ur.
+     * Sele [NEGOTOVIH_ZA_MRTEV] zaporednih (MrtviKanali.zapomniNegotovega) ga skrije; vmes ga klik poskusi znova (lastnik 13. 12. 2026).
+     */
+    fun negotovKanal(koda: Int): Boolean = koda == 3003 || koda == 3004
 
     /** Koliko casa najvec cakamo na odgovor imenika (DNS) o strezniku toka. */
     const val IMENIK_ROK_MS = 1_500L
@@ -357,7 +363,7 @@ object OsPravila {
     // ------------------------------------------------------------------ naloga 77: glasba z id-ji IMDb (koncerti)
 
     /** Id IMDb: »tt« in samo stevke. */
-    fun jeImdb(id: String): Boolean = id.length > 2 && id.startsWith("tt") && id.drop(2).all { it.isDigit() }
+    fun jeImdb(id: String): Boolean = id.length > 2 && id.startsWith("tt") && id.drop(2).all { it in '0'..'9' }
 
     /**
      * Naloga 77: vnos glasbenega tipa ([glasbenTip], npr. »music« kataloga Music Concerts) z id-jem IMDb je posnetek
@@ -527,12 +533,15 @@ object OsPravila {
      * samo http(s), z gostiteljem, brez kontrolnih znakov in presledkov, najvec [ODKLEP_NAJVEC] znakov. Vrne samo shemo,
      * gostitelja (z vrati) in pot - brez poizvedbe in sidra (tam je lahko kljuc ali sled); null = ni varna.
      */
-    fun povezavaOdklepa(url: String?): String? {
+    fun povezavaOdklepa(url: String?, lastnaNaprava: (String) -> Boolean = { false }): String? {
         val u = url?.trim().orEmpty()
         if (u.isEmpty() || u.length > ODKLEP_NAJVEC || u.any { it.isISOControl() || it.isWhitespace() }) return null
         val m = Regex("^(https?)://([^/?#@]+)(?=[/?#]|$)(/[^?#]*)?", RegexOption.IGNORE_CASE).find(u) ?: return null
         val gostitelj = m.groupValues[2]
         if (gostitelj.isEmpty() || gostitelj.startsWith(".") || gostitelj.startsWith(":")) return null
+        // Lastnik 13. 12. 2026: zasebni gostitelj (LAN, localhost) je blokiran, razen potrjene lastne naprave.
+        val g = gostitelj.lowercase(java.util.Locale.ROOT)
+        if (jeZasebenGostitelj(g) && !lastnaNaprava(g)) return null
         return m.groupValues[1].lowercase() + "://" + gostitelj.lowercase() + m.groupValues[3].ifEmpty { "/" }
     }
 
@@ -619,6 +628,42 @@ object OsPravila {
     /** Glave zahteve, ki niso poverilnica: UA brskalnika (doda ga Safeer) in Icy-MetaData (doda ga Media3 za postaje). */
     val GLAVE_BREZ_POVERILNICE = setOf("user-agent", "icy-metadata")
     private val RX_XTREAM = Regex("^https?://[^/?#]+/(?:live|movie|series|timeshift)/[^/?#]+/[^/?#]+/", RegexOption.IGNORE_CASE)
+
+    /** Gostitelj (z vrati ali [IPv6]) je zaseben ali lokalen: localhost, ime brez pike, zasebna koncnica, IPv4 v zasebnem obsegu, vsak IPv6 literal. */
+    fun jeZasebenGostitelj(gostitelj: String): Boolean {
+        val g = gostitelj.trim().lowercase(java.util.Locale.ROOT).trimEnd('.')
+        if (g.startsWith("[")) return true
+        val h = g.substringBefore(':')
+        if (h.isEmpty() || h == "localhost" || '.' !in h || ZASEBNE_KONCNICE.any { h.endsWith(it) }) return true
+        val d = h.split('.')
+        if (d.size == 4 && d.all { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }) {
+            val v = d.map { it.toIntOrNull() ?: 999 }
+            return v.any { it > 255 } || !jeJavniNaslovIp(ByteArray(4) { v[it].toByte() })
+        }
+        return false
+    }
+
+    /** Naslov IP (4 ali 16 bajtov) je javen: ne loopback, zasebni, link-local, CGNAT, multicast, nespecificiran, ULA, ::ffff:zasebni. */
+    fun jeJavniNaslovIp(b: ByteArray): Boolean {
+        fun u(i: Int) = b[i].toInt() and 0xff
+        return when (b.size) {
+            4 -> !(u(0) == 0 || u(0) == 10 || u(0) == 127 || u(0) >= 224 || (u(0) == 100 && u(1) in 64..127) || (u(0) == 169 && u(1) == 254) ||
+                (u(0) == 172 && u(1) in 16..31) || (u(0) == 192 && u(1) == 168) || (u(0) == 192 && u(1) == 0 && u(2) == 0))
+            16 -> when {
+                (0 until 10).all { b[it].toInt() == 0 } && u(10) == 0xff && u(11) == 0xff -> jeJavniNaslovIp(b.copyOfRange(12, 16))
+                u(0) == 0xff || (u(0) and 0xfe) == 0xfc || (u(0) == 0xfe && (u(1) and 0xc0) == 0x80) -> false
+                (0 until 16).all { b[it].toInt() == 0 || (it == 15 && u(15) == 1) } -> false
+                else -> true
+            }
+            else -> false
+        }
+    }
+
+    /**
+     * Imenik je vrnil vsaj en naslov in so VSI javni (en zaseben naslov zadostuje, da gostitelj ni javen). Zascita pred zamenjavo
+     * DNS med preverbo in prenosom brez pripenjanja naslova ni popolna: povezava ponovno razresi ime (TOCTOU) - lastnik 13. 12. 2026.
+     */
+    fun vsiJavni(naslovi: List<ByteArray>): Boolean = naslovi.isNotEmpty() && naslovi.all { jeJavniNaslovIp(it) }
 
     /** Slika iz uporabnikovega spletnega vira sme le na javno ime gostitelja po https (Grok 10, M6). */
     fun varnaSlikaVira(url: String): Boolean {
@@ -726,6 +771,10 @@ object OsPravila {
         }
         return if (vhod.read() < 0) polje else null
     }
+
+    /** Besedilo odgovora z mejo (PeerTube, Podkasti): vecji odgovor je napaka, ne OutOfMemory na TV z malo pomnilnika. */
+    fun beriBesedilo(vhod: java.io.InputStream, meja: Long = 4L * 1024 * 1024): String =
+        beriOmejeno(vhod, meja)?.toString(Charsets.UTF_8) ?: throw java.io.IOException("odgovor je prevelik")
 
     fun beriOmejeno(vhod: java.io.InputStream, meja: Long): ByteArray? {
         val izhod = java.io.ByteArrayOutputStream()
@@ -1248,6 +1297,9 @@ object OsPravila {
         else -> TipkaMenija.DRUGAM
     }
 
+    /** Zvok ponudbe »Poslji na napravo«, ki kaze na datoteko te naprave (content://, file:, pot): enako kot posiljatelj ga ne sprejmemo. */
+    fun jeLokalniZvok(zvok: String): Boolean = zvok.startsWith("content://") || zvok.startsWith("file:") || zvok.startsWith("/")
+
     /** Besedilo je ena sama spletna povezava: ob njem ponudimo »Odpri povezavo«. */
     fun jePovezava(besedilo: String): Boolean {
         val b = besedilo.trim()
@@ -1387,7 +1439,7 @@ object OsPravila {
      */
     /** Malo pomnilnika: manj kot petina prosta ali manj kot 400 MB. */
     fun maloPomnilnika(prostoMb: Int, skupajMb: Int): Boolean =
-        prostoMb in 0 until 400 || (skupajMb > 0 && prostoMb * 5 < skupajMb)
+        prostoMb in 1 until 400 || (skupajMb > 0 && prostoMb * 5 < skupajMb)
 
     /** Ali sme »Sprosti pomnilnik« zapreti paket (v ozadju): ne Safeer, tipkovnica, sistem televizorja, Googlove storitve. */
     fun smemoZapreti(paket: String, mojPaket: String, tipkovnica: String?, trajen: Boolean): Boolean =
@@ -1526,7 +1578,7 @@ object OsPravila {
         if (t.isEmpty()) return null
         val ure = Regex("(\\d+)\\s*h").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val minute = Regex("(\\d+)\\s*m").find(t)?.groupValues?.get(1)?.toIntOrNull()
-            ?: if (ure == 0) t.toIntOrNull() else 0
+            ?: if (ure == 0) t.toIntOrNull() else Regex("h\\s*(\\d{1,2})\\s*$").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val skupaj = ure * 60 + (minute ?: 0)
         return skupaj.takeIf { it in 1..600 }
     }
@@ -1718,7 +1770,7 @@ object OsPravila {
         t = FREKVENCA.replace(t, " ")
         val besede = BESEDA_POSTAJE.findAll(t).map { it.value }.toList()
             // Celo stevilo v obmocju FM na koncu je frekvenca (»... 87«), »Val 202« in »Radio 1« ostaneta.
-            .let { b -> if (b.size > 1 && FM_CELO.matches(b.last()) && b.dropLast(1).any { CRKA.containsMatchIn(it) }) b.dropLast(1) else b }
+            .let { b -> if (b.size > 1 && FM_CELO.matches(b.last()) && b.dropLast(1).any { CRKA.containsMatchIn(it) } && b.dropLast(1) != listOf("radio")) b.dropLast(1) else b }
         val brez = besede.filter { it != "radio" }
         val k = if (brez.any { CRKA.containsMatchIn(it) }) brez else besede
         // Drzava na koncu imena (»Rock Radio Slovenia«, »Rock Radio SLO«, »ROCK RADIO SI« - po icy-name isti ROCK RADIO,
@@ -1730,11 +1782,17 @@ object OsPravila {
     private val DRZAVNE_PRIPONE = setOf("si", "slo", "slovenia", "slovenija", "hr", "cro", "croatia", "hrvatska", "rs", "srb", "serbia",
         "srbija", "ba", "bih", "at", "aut", "austria", "de", "ger", "germany", "it", "ita", "italy", "italia", "uk", "usa", "us", "fr", "france")
 
-    /** Kljuc naslova toka: gostitelj in pot (brez sheme, www., poizvedbe in koncne posevnice), male crke. Prazno = toka se ne vemo. */
+    /**
+     * Kljuc naslova toka: gostitelj, pot in poizvedba (brez sheme, www., sidra in koncne posevnice), male crke. Poizvedbo obdrzimo:
+     * postaji, ki se razlikujeta samo v njej (»?station=a«), sta razlicni (lastnik 13. 12. 2026). Kljuc je samo za primerjavo -
+     * nikoli ne gre v dnevnik ali prikazan naslov. Prazno = toka se ne vemo.
+     */
     fun kljucTokaPostaje(naslov: String): String {
         var t = naslov.trim().lowercase(java.util.Locale.ROOT)
-        t = t.substringAfter("://", t).substringBefore('?').substringBefore('#').removePrefix("www.")
-        return t.trimEnd('/')
+        t = t.substringAfter("://", t).substringBefore('#').removePrefix("www.")
+        val pot = t.substringBefore('?').trimEnd('/')
+        val q = t.substringAfter('?', "")
+        return if (q.isEmpty()) pot else "$pot?$q"
     }
 
     /**
@@ -1798,7 +1856,7 @@ object OsPravila {
      */
     fun idPodnapisov(imdb: String, sezona: Int, epizoda: Int): Pair<String, String>? {
         val i = imdb.trim()
-        if (!(i.startsWith("tt") && i.length > 2 && i.drop(2).all { it.isDigit() })) return null
+        if (!(i.startsWith("tt") && i.length > 2 && i.drop(2).all { it in '0'..'9' })) return null
         return if (sezona > 0 && epizoda > 0) "series" to "$i:$sezona:$epizoda" else "movie" to i
     }
 
@@ -1846,8 +1904,10 @@ object OsPravila {
      * Vnosi odgovora dodatka {subtitles: [{id, url, lang}]} kot (url, lang, ujemanje): samo naslovi http(s) brez kontrolnih znakov in z
      * jezikom; jezik v ISO 639-1 ([jezikPodnapisa]); isti naslov enkrat. Vrstni red dodatka ostane (najboljsi prvi), s tem da imajo prednost vnosi z ujemanjem.
      */
-    fun podnapisiDodatka(vnosi: List<Triple<String, String, Boolean>>): List<PodnapisDodatka> = vnosi.mapNotNull { (url, lang, ujemanje) ->
+    fun podnapisiDodatka(vnosi: List<Triple<String, String, Boolean>>, javniDodatek: Boolean = false): List<PodnapisDodatka> = vnosi.mapNotNull { (url, lang, ujemanje) ->
         val u = url.trim()
+        // Lastnik 13. 12. 2026: javni dodatek ne sme TV usmeriti na zasebni naslov (LAN, localhost); lokalni dodatek sme na svojega.
+        if (javniDodatek && jeZasebenGostitelj(u.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#'))) return@mapNotNull null
         val j = jezikPodnapisa(lang)
         if ((u.startsWith("https://") || u.startsWith("http://")) && u.length <= 2048 && url.none { it < ' ' } && j.isNotEmpty() && j.length <= 3)
             PodnapisDodatka(u, j, ujemanje) else null
@@ -2165,7 +2225,7 @@ object OsPravila {
     // ------------------------------------------------------------------ naloga 89: posnetki uvozenih seznamov vnaprej
 
     /** Skladba, za katero iskanje posnetka ni uspelo, se isce znova sele cez toliko casa (ne ob vsakem odprtju Music). */
-    const val ISKANJE_ZNOVA_MS = 7L * 24 * 3_600_000
+    const val ISKANJE_ZNOVA_MS = 24L * 3_600_000
 
     /** Ali skladbi znova iscemo posnetek: se nikoli ni odpovedalo, ali je minil [ISKANJE_ZNOVA_MS] (ura nazaj: da). */
     fun poskusiZnovaIskanje(neuspehOb: Long?, zdaj: Long): Boolean =

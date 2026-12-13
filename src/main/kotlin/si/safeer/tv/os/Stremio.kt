@@ -1813,7 +1813,7 @@ object Stremio {
                     Triple(u, l, isMatch)
                 } 
             }
-            OsPravila.podnapisiDodatka(vnosi).map { PodnapisDodatka(it.url, it.jezik, m.ime, m.osnova, izdaje[it.url].orEmpty(), it.ujemanje) }
+            OsPravila.podnapisiDodatka(vnosi, javniDodatek = !OsPravila.jeZasebenGostitelj(m.osnova.substringAfter("://").substringBefore('/'))).map { PodnapisDodatka(it.url, it.jezik, m.ime, m.osnova, izdaje[it.url].orEmpty(), it.ujemanje) }
         }
     }
 
