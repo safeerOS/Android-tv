@@ -102,6 +102,16 @@ fun main() {
     preveriEnako("po 2 dneh znova", true, OsPravila.poskusiZnovaIskanje(0L, 2 * 86_400_000L))
     preveriEnako("po 12 urah ne", false, OsPravila.poskusiZnovaIskanje(0L, 43_200_000L))
 
+    println("== odlocitve 13. 12.: lupa »Weather Report« in »Mr.Robot« ==")
+    preveriEnako("Weather Report gre v iskanje", LupaPravila.Ukaz(LupaPravila.ISCI, "Weather Report"), LupaPravila.razcleni("Weather Report"))
+    preveriEnako("weather in Paris ostane vreme", LupaPravila.VREME, LupaPravila.razcleni("weather in Paris").vrsta)
+    preveriEnako("vreme Maribor ostane vreme", LupaPravila.VREME, LupaPravila.razcleni("vreme Maribor").vrsta)
+    preveriEnako("sam »weather« je vreme", LupaPravila.VREME, LupaPravila.razcleni("weather").vrsta)
+    preveriEnako("Mr.Robot ni naslov", false, LupaPravila.jeNaslov("Mr.Robot"))
+    preveriEnako("node.js ni naslov", false, LupaPravila.jeNaslov("node.js"))
+    preveriEnako("safeer.si je naslov", true, LupaPravila.jeNaslov("safeer.si"))
+    preveriEnako("example.com/pot je naslov", true, LupaPravila.jeNaslov("example.com/pot"))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
