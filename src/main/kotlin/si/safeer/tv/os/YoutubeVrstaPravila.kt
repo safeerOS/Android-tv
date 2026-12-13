@@ -189,3 +189,28 @@ object YoutubeVrstaPravila {
     fun posameznoPrekMedia3(jeYoutube: Boolean, video: Boolean, dovoliPrevzem: Boolean): Boolean =
         dovoliPrevzem && kotVrsta(jeYoutube, video)
 }
+
+/**
+ * Znak zavrnitve toka YouTube (pregled TV 242 B4, lastnik 13. 12. 2026): zavrnjena skladba gre na stran, vse ostale sele ob
+ * zavrnitvi DRUGEGA posnetka v [YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS]; uspesno predvajanje ([uspeh]) stevec ponastavi.
+ */
+class ZnakZavrnitve {
+    private var prviId: String? = null
+    private var prviMs = 0L
+    private var zadnjiId: String? = null
+    private var zadnjiMs = 0L
+    private var vseMs = 0L
+
+    @Synchronized fun zavrni(id: String?, zdajMs: Long) {
+        if (YoutubeVrstaPravila.zavrnitevZaVse(prviId, prviMs, id, zdajMs)) vseMs = zdajMs
+        prviId = id; prviMs = zdajMs; zadnjiId = id; zadnjiMs = zdajMs
+    }
+
+    /** Tok je uspesno zaigral: stevec in znak za vse odpadeta; ze zavrnjena skladba ostane na strani do izteka. */
+    @Synchronized fun uspeh() { prviId = null; vseMs = 0L }
+
+    @Synchronized fun velja(id: String, zdajMs: Long): Boolean {
+        val rok = YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS
+        return (vseMs != 0L && zdajMs - vseMs < rok) || (zadnjiId == id && zadnjiMs != 0L && zdajMs - zadnjiMs < rok)
+    }
+}

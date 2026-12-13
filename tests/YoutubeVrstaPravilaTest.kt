@@ -115,6 +115,23 @@ fun main() {
     preveriEnako("prva zavrnitev sploh: ne velja za vse", false, P.zavrnitevZaVse(null, 0L, "a", 2_000L))
     preveriEnako("drug posnetek zavrnjen v 30 min: velja za vse", true, P.zavrnitevZaVse("a", 1_000L, "b", 600_000L))
     preveriEnako("drug posnetek po 30 min: ne velja za vse", false, P.zavrnitevZaVse("a", 1_000L, "b", 1_000L + P.ZAVRNJEN_VELJA_MS))
+    // Lastnik 13. 12. 2026: stevec zavrnitev se po uspesnem predvajanju ponastavi (ZnakZavrnitve).
+    run {
+        val z = ZnakZavrnitve(); val T = P.ZAVRNJEN_VELJA_MS
+        z.zavrni("a", 1_000)
+        preveriEnako("ena zavrnitev: druga skladba ni na strani", false, z.velja("b", 2_000))
+        preveriEnako("ena zavrnitev: ista skladba na strani", true, z.velja("a", 2_000))
+        z.zavrni("b", 3_000)
+        preveriEnako("druga zavrnitev drugega posnetka: vse na strani", true, z.velja("c", 4_000))
+        preveriEnako("po 30 min znak poteče", false, z.velja("c", 3_000 + T))
+        val y = ZnakZavrnitve()
+        y.zavrni("a", 1_000); y.uspeh(); y.zavrni("b", 3_000)
+        preveriEnako("uspeh vmes: stevec ponastavljen, druga skladba ni na strani", false, y.velja("c", 4_000))
+        preveriEnako("uspeh vmes: zavrnjena skladba ostane na strani", true, y.velja("b", 4_000))
+        val x = ZnakZavrnitve()
+        x.zavrni("a", 1_000); x.zavrni("b", 2_000); x.uspeh()
+        preveriEnako("uspeh po dveh zavrnitvah: vse spet v Media3", false, x.velja("c", 3_000))
+    }
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

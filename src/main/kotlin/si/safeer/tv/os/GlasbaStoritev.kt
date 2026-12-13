@@ -237,7 +237,7 @@ class GlasbaStoritev : Service() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 igraZadnje = predvajalnik?.let { teceLokalno(it) } ?: isPlaying
-                if (isPlaying) { zacelo = true; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
+                if (isPlaying) { zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
                 // Naloga 75: pregled kanalov dodatkov v ozadju ne tece med predvajanjem.
                 if (isPlaying) PregledKanalov.ustavi("predvajanje")
                 // Naloga 64: nas predvajalnik igra - WebView-ji, ki so iskali tok, in njihov izrisovalnik (~178 MB) niso vec

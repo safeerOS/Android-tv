@@ -56,28 +56,23 @@ object YoutubeZvok {
         return zapisi[id]?.izid?.tok?.takeIf { YoutubeZvokPravila.velja(it, zdajS()) }
     }
 
-    /** Zadnji zavrnjeni posnetek in cas (HTTP 403/410 ob odprtju) - glej [YoutubeVrstaPravila.tokZavrnjen]. */
-    @Volatile private var zavrnjenId: String? = null
-    @Volatile private var zavrnjenOdMs = 0L
-    /** Kdaj so bili zavrnjeni vsaj DVA razlicna posnetka v roku: takrat YouTube zavraca tokove in gredo vse skladbe na stran. */
-    @Volatile private var zavrnjenoVseOdMs = 0L
+    /** Znak zavrnitve toka (HTTP 403/410 ob odprtju) - glej [ZnakZavrnitve] in [YoutubeVrstaPravila.tokZavrnjen]. */
+    private val znak = ZnakZavrnitve()
 
     /** Tok je bil zavrnjen: ta skladba gre [YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS] na stran; ostale sele ob drugi zavrnitvi. */
     fun tokZavrnjen(sk: Jamendo.Skladba) {
         val id = videoId(sk)
         id?.let { zapisi.remove(it) }
-        val zdaj = System.currentTimeMillis()
-        if (YoutubeVrstaPravila.zavrnitevZaVse(zavrnjenId, zavrnjenOdMs, id, zdaj)) zavrnjenoVseOdMs = zdaj
-        zavrnjenId = id
-        zavrnjenOdMs = zdaj
+        znak.zavrni(id, System.currentTimeMillis())
     }
+
+    /** Skladba YouTube je zaigrala prek Media3: tokovi delujejo, stevec zavrnitev se ponastavi. */
+    fun tokUspel(sk: Jamendo.Skladba) { if (jeYoutube(sk)) znak.uspeh() }
 
     /** Nedavno ugotovljeno, da posnetka ni mogoce poslati (DRM, ni toka, ni na voljo) - ali da YouTube tokove zavraca. */
     fun znanoNe(sk: Jamendo.Skladba): Boolean {
         val id = videoId(sk) ?: return false
-        val zdaj = System.currentTimeMillis()
-        if (zavrnjenoVseOdMs != 0L && zdaj - zavrnjenoVseOdMs < YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS) return true
-        if (zavrnjenId == id && zavrnjenOdMs != 0L && zdaj - zavrnjenOdMs < YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS) return true
+        if (znak.velja(id, System.currentTimeMillis())) return true
         val z = zapisi[id] ?: return false
         return z.izid.tok == null && System.currentTimeMillis() - z.kdajMs < NE_VELJA_MS &&
             z.izid.razlog in setOf(YoutubeZvokPravila.Razlog.DRM, YoutubeZvokPravila.Razlog.NI_OK, YoutubeZvokPravila.Razlog.BREZ_TOKA)
