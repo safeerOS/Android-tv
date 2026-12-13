@@ -241,6 +241,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/GlaveTokaPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/SpletniVirPravila.kt" \
     "$TEST_DIR/SpletniVirPravilaTest.kt" \
+    "$TEST_DIR/PopravkiD3NitiTest.kt" \
     "$SRC/si/safeer/tv/os/SporocilaVarnostPravila.kt" \
     "$TEST_DIR/SporocilaVarnostPravilaTest.kt" \
     "$TEST_DIR/PreusmeritevSledenjeTest.kt" \
@@ -473,6 +474,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.GlobalLinkPravilaTestKt "$
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.XmlGlobinaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.GlaveTokaPravilaTestKt "$SRC"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SpletniVirPravilaTestKt "$SRC"
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PopravkiD3NitiTestKt "$SRC"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SporocilaVarnostPravilaTestKt "$SRC"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PreusmeritevSledenjeTestKt "$SRC"
 # Pregled 5. 11. 2026: odgovor dodatka z globokim gnezdenjem ne sme do JSONObject (StackOverflowError sesuje aplikacijo)
