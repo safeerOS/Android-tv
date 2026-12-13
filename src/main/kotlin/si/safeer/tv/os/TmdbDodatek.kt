@@ -66,7 +66,7 @@ object TmdbDodatek {
         return try {
             if (c.responseCode !in 200..299) null
             else {
-                val bajti = c.inputStream.use { it.readBytes() }
+                val bajti = c.inputStream.use { SpletniVirPravila.beriDo(it, 2_000_001) }
                 if (bajti.size > 2_000_000) null else JSONObject(String(bajti, Charsets.UTF_8))
             }
         } catch (_: Exception) { null } finally { c.disconnect() }
