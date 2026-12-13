@@ -2784,6 +2784,26 @@ class HubUsmerjevalnik(
             }
         }
 
+        /**
+         * Izvorni naslov kanalov releja. Hub vir vzame iz naslova vticnice; kanal iz link.safeer.si pride prek lastne zanke
+         * ([GlobalLink.AgentHuba] ga poveze z 127.0.0.2), lastna naprava pa z 127.0.0.1. Obramba po IP (HubObramba.jeTaNaprava,
+         * `127.*`) in [jeKrajevni] ju se vedno obravnavata enako - to je odprto vprasanje; ta oznaka loci samo poti ispod.
+         * Oznaka sama NE overja nikogar: kdo sme prek releja, ugotavlja rele (njegova koda ni bila prebrana).
+         */
+        const val VIR_RELE = "127.0.0.2"
+        fun jeRele(naslov: String): Boolean = naslov == VIR_RELE
+
+        /**
+         * Poti seznanitve, ki jih rabi samo naprava, ki ZE stoji ob hubu (koda na zaslonu, QR): nova naprava se prek releja ne
+         * more pojaviti (rele spusti samo clane kroga). Prek releja se zavrnejo. NAMERNO NISO na seznamu (clan kroga jih morda
+         * klice od drugod; odlocitev lastnika): qr/info, qr/approve, qr/invite, qr/invite/status, qr/invite/cancel.
+         */
+        val POTI_SEZNANITVE_BREZ_RELEJA = setOf(
+            "/cast/pair/start", "/cast/pair/spake", "/cast/pair/finish", "/cast/pair/cancel", "/cast/pair/claim",
+            "/cast/pair/verify", "/cast/pair/sibling", "/cast/pair/qr/start", "/cast/pair/qr/status", "/cast/pair/qr/join",
+            "/cast/pair/qr/cancel", "/cast/pair/qr/odprto"
+        )
+
         /** Pripona sorodne naprave: kratka oznaka programa, nikoli oblika id-ja iz kljuca (16 sestnajstiskih znakov). */
         fun jePriponaSorodnika(pripona: String): Boolean =
             Regex("^[a-z][a-z0-9]{0,15}$").matches(pripona) && !Regex("^[0-9a-f]{16}$").matches(pripona)

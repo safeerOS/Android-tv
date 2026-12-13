@@ -340,8 +340,26 @@ object GlobalLink {
             }
         }
 
+        /**
+         * Kanal releja pride v hub z izvornim naslovom [si.safeer.tv.cast.HubUsmerjevalnik.VIR_RELE], da hub loci relay od lastne
+         * naprave (127.0.0.1) in prek releja ne sprejme seznanitve. Ce vezava na ta naslov ne uspe, gre kanal po stari poti
+         * (brez oznake): Global Link ne sme odpovedati zaradi oznake.
+         */
+        private fun poveziZOznakoReleja(vrata: Int): Socket {
+            val s = Socket()
+            try {
+                s.bind(InetSocketAddress(InetAddress.getByName(si.safeer.tv.cast.HubUsmerjevalnik.VIR_RELE), 0))
+                s.connect(InetSocketAddress("127.0.0.1", vrata), 5_000)
+                return s
+            } catch (e: Throwable) {
+                try { s.close() } catch (_: Throwable) { }
+                Log.w(TAG, "Oznaka releja ni mogoca (${e.message}); kanal brez oznake.")
+                return Socket("127.0.0.1", vrata)
+            }
+        }
+
         private fun sprejmi(kanal: String) {
-            val tcp = try { Socket("127.0.0.1", HubKrmilnik.vrata()) } catch (_: Throwable) { return }
+            val tcp = try { poveziZOznakoReleja(HubKrmilnik.vrata()) } catch (_: Throwable) { return }
             val pot = "/v1/accept?kanal=$kanal"
             val z = Request.Builder().url("https://$GOSTITELJ$pot").header("User-Agent", "SafeerLink/1.0")
             try { podpisaneGlave("GET", pot).forEach { (k, v) -> z.header(k, v) } } catch (_: Throwable) { tcp.close(); return }

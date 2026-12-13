@@ -29,6 +29,10 @@ import si.safeer.tv.cast.HubUsmerjevalnik.SeznanjenaNaprava
 
 /** Seznanitev naprave: koda (SPAKE2), preklic, sorodna naprava, QR. */
 internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, pot: String, krajevni: Boolean): HubStreznik.Odgovor? {
+    // Seznanitev je dejanje ob napravi (koda, QR): prek releja je ne sprejmemo (pregled TV 242, najdba 1).
+    if (HubUsmerjevalnik.jeRele(zahteva.odjemalec) && pot in HubUsmerjevalnik.POTI_SEZNANITVE_BREZ_RELEJA) {
+        return HubStreznik.Odgovor(403, napakaJson("Seznanjanje je mogoče samo ob napravi.", "samo_ob_napravi"))
+    }
     if (pot == "/cast/pair/start" && zahteva.metoda == "POST") {
         if (!krajevni) return HubStreznik.Odgovor(403, napakaJson("Seznanjanje je mogoče samo v krajevnem omrežju.", "samo_krajevno"))
         val telo = JsonLahki.objekt(zahteva.telo)
