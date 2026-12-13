@@ -133,7 +133,9 @@ class AplikacijeHostaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         // Lastnik 30. 10. 2026: »Sprosti pomnilnik« - zapre aplikacije v ozadju (ne Safeerja, tipkovnice, sistema TV).
         findViewById<LinearLayout>(R.id.dejanja).addView(gumb(getString(R.string.os_sprosti_pomnilnik), false).apply {
             (layoutParams as LinearLayout.LayoutParams).marginStart = (14 * resources.displayMetrics.density).toInt()
+            val sprosca = java.util.concurrent.atomic.AtomicBoolean(false)   // dvojni klik ne sprozi dveh sprostitev (pregled D1, najdba 23)
             setOnClickListener {
+                if (!sprosca.compareAndSet(false, true)) return@setOnClickListener
                 val c = applicationContext
                 Thread {
                     val prej = Pomnilnik.stanje(c)
@@ -143,6 +145,7 @@ class AplikacijeHostaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                     runOnUiThread {
                         android.widget.Toast.makeText(this@AplikacijeHostaActivity, getString(R.string.os_sproscen_pomnilnik,
                             (po.prostoMb - prej.prostoMb).coerceAtLeast(0), po.prostoMb, po.skupajMb), android.widget.Toast.LENGTH_LONG).show()
+                        sprosca.set(false)
                     }
                 }.apply { isDaemon = true }.start()
             }
