@@ -1457,7 +1457,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             }
             val activeTab = tabManager.getActiveTab()
             if (activeTab != null) {
-                activeTab.webView?.loadUrl(url)
+                tabManager.naloziNaslov(activeTab, url)
                 oznaciIzvorZavihka(activeTab, intent, novZavihek = false)
             } else {
                 oznaciIzvorZavihka(tabManager.createTab(this, url, true), intent, novZavihek = true)
@@ -1634,7 +1634,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 try { if (playback.isActive()) playback.exit() } catch (_: Exception) { }
                 val activeTab = tabManager.getActiveTab()
                 if (activeTab != null) {
-                    activeTab.webView?.loadUrl(url)
+                    tabManager.naloziNaslov(activeTab, url)
                 } else {
                     tabManager.createTab(this, url, true)
                 }
@@ -1697,7 +1697,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             try {
                 try { if (playback.isActive()) playback.exit() } catch (_: Exception) { }
                 val activeTab = tabManager.getActiveTab()
-                if (activeTab != null) activeTab.webView?.loadUrl(url) else tabManager.createTab(this, url, true)
+                if (activeTab != null) tabManager.naloziNaslov(activeTab, url) else tabManager.createTab(this, url, true)
                 // Tuj zaslon gledamo cez cel televizor: vrstica z naslovom bi le jemala prostor.
                 nastaviVidnostChrome(View.GONE)
                 showTvOsd("📱 " + getString(R.string.ui_share_screen_from), od)
@@ -2919,7 +2919,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         if (odlocitev.iskanje && SiteProfileResolver.fromUrl(activeUrl()).handleSearch(vnos, this)) return
         val activeTab = tabManager.getActiveTab()
         if (activeTab != null) {
-            activeTab.webView?.loadUrl(odlocitev.url)
+            tabManager.naloziNaslov(activeTab, odlocitev.url)
         } else {
             tabManager.createTab(this, odlocitev.url, true)
         }
@@ -3238,7 +3238,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     private fun odpriVZavihku(naslov: String) {
         val activeTab = tabManager.getActiveTab()
         if (activeTab != null) {
-            activeTab.webView?.loadUrl(naslov)
+            tabManager.naloziNaslov(activeTab, naslov)
         } else {
             tabManager.createTab(this, naslov, true)
         }
