@@ -348,6 +348,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/KodaSejeTest.kt" \
     "$SRC/si/safeer/tv/os/ZetonPravila.kt" \
     "$TEST_DIR/ZetonPravilaTest.kt" \
+    "$SRC/si/safeer/tv/os/IptvSifrirano.kt" \
+    "$TEST_DIR/IptvSifriranoTest.kt" \
     -include-runtime -d "$OUT/os.jar"
 
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.OsPravilaTestKt
@@ -654,3 +656,4 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LinaKljucObnovaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.JavnoBranjeTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.KodaSejeTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZetonPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.IptvSifriranoTestKt

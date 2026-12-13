@@ -206,7 +206,8 @@ object IptvSeznami {
                 val zaPogled = IptvPravila.virZRacunom(MedijskiViri.SEZNAM, naslov)
                 val besedilo = StringBuilder()
                 val zvrsti = HashSet<String>(); val jeziki = HashSet<String>()
-                zacasna.bufferedWriter().use { w ->
+                // Seznam z racunom: sifrirano (D1, najdba 9); brez Keystore ostane navadno besedilo kot doslej.
+                IptvSifrirano.pisalec(zacasna, if (zaPogled) IptvKljuc.kljuc(c) else null).use { w ->
                     p.inputStream.bufferedReader().use { r ->
                         // Naloga 86 (M7): vrstica najvec [IptvPravila.NAJVEC_VRSTICA] znakov (daljsa se preskoci, ne bere v pomnilnik),
                         // skupaj najvec [NAJVEC_BAJTOV] - prej je readLine() prebral celo vrstico brez preloma (OOM).
@@ -258,10 +259,11 @@ object IptvSeznami {
         val f = datoteka(c, v.naslov)
         if (!f.exists()) { v.konec = true; return emptyList() }
         val izhod = ArrayList<Jamendo.Skladba>(najvec)
+        val kljuc = kljucZaBranje(c, v.naslov, f)
         var preskoci = v.dal
         var konec = true
         try {
-            f.bufferedReader().useLines { vrstice ->
+            IptvSifrirano.bralnik(f, kljuc).useLines { vrstice ->
                 for (l in vrstice) {
                     val x = IptvPravila.izVrstice(l) ?: continue
                     if (!IptvPravila.ustreza(x, v.zvrst, v.jezik) || IptvPravila.jeDomac(x, drzavaNaprave, jezikNaprave) != v.domaci) continue
@@ -279,11 +281,21 @@ object IptvSeznami {
         return izhod
     }
 
+    /** Kljuc za branje datoteke seznama; stara navadna datoteka vira z racunom se tu enkrat prepise v sifrirano (D1, najdba 9). */
+    private fun kljucZaBranje(c: Context, naslov: String, f: File): ByteArray? {
+        val zRacunom = IptvPravila.virZRacunom(MedijskiViri.SEZNAM, naslov)
+        if (!zRacunom && !IptvSifrirano.jeSifrirana(f)) return null
+        val k = IptvKljuc.kljuc(c)
+        if (k != null && zRacunom) synchronized(IptvSifrirano) { IptvSifrirano.migriraj(f, k) }
+        return k
+    }
+
     /** Vsi kanali seznama po vrsti (za pregled mrtvih, [PregledKanalov]); [obVnosu] vrne false = ustavi. Klic iz ozadja. */
     fun zaVsakega(c: Context, naslov: String, obVnosu: (Jamendo.Skladba) -> Boolean) {
         val f = datoteka(c, naslov)
         if (!f.exists()) return
-        try { f.bufferedReader().useLines { vrstice -> for (l in vrstice) { val x = IptvPravila.izVrstice(l) ?: continue; if (!obVnosu(skladba(x, naslov))) break } } }
+        val kljuc = kljucZaBranje(c, naslov, f)
+        try { IptvSifrirano.bralnik(f, kljuc).useLines { vrstice -> for (l in vrstice) { val x = IptvPravila.izVrstice(l) ?: continue; if (!obVnosu(skladba(x, naslov))) break } } }
         catch (_: Exception) { }
     }
 
