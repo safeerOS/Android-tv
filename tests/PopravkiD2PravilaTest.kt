@@ -43,6 +43,13 @@ fun main() {
     val prevelik = try { OsPravila.beriBesedilo(ByteArray(5000) { 'a'.code.toByte() }.inputStream(), 1024); false } catch (_: java.io.IOException) { true }
     preveriEnako("odgovor nad mejo je IOException", true, prevelik)
 
+    println("== D2 7: ponudba z lokalnim zvokom se zavrne ==")
+    preveriEnako("content://", true, OsPravila.jeLokalniZvok("content://media/1"))
+    preveriEnako("file:", true, OsPravila.jeLokalniZvok("file:///sdcard/a.mp3"))
+    preveriEnako("pot", true, OsPravila.jeLokalniZvok("/sdcard/a.mp3"))
+    preveriEnako("https velja", false, OsPravila.jeLokalniZvok("https://192.0.2.10/a.mp3"))
+    preveriEnako("prazno velja (datoteka na strezniku naprave)", false, OsPravila.jeLokalniZvok(""))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

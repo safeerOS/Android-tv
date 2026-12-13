@@ -1252,6 +1252,9 @@ object OsPravila {
         else -> TipkaMenija.DRUGAM
     }
 
+    /** Zvok ponudbe »Poslji na napravo«, ki kaze na datoteko te naprave (content://, file:, pot): enako kot posiljatelj ga ne sprejmemo. */
+    fun jeLokalniZvok(zvok: String): Boolean = zvok.startsWith("content://") || zvok.startsWith("file:") || zvok.startsWith("/")
+
     /** Besedilo je ena sama spletna povezava: ob njem ponudimo »Odpri povezavo«. */
     fun jePovezava(besedilo: String): Boolean {
         val b = besedilo.trim()

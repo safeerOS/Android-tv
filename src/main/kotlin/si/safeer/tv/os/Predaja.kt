@@ -103,7 +103,7 @@ object Predaja {
         if (!IptvPravila.skladbaCelaZaNavadniKrog(IptvPravila.izViraSeznamaAliToka(sk.id, sk.mime == MedijskiViri.STRAN),
                 listOf(sk.zvok, sk.povezava, sk.streznik, sk.slika), if (Stremio.jeEnota(sk)) Stremio.razstavi(sk)?.first.orEmpty() else null) &&
             !(posiljatelj.isNotBlank() && try { OzjiKrog.vKrogu(ctx, posiljatelj) } catch (_: Throwable) { false })) return null
-        if (sk.zvok.startsWith("content://") || sk.zvok.startsWith("file:") || sk.zvok.startsWith("/")) return null
+        if (OsPravila.jeLokalniZvok(sk.zvok)) return null
         // Datoteka naprave brez znanega streznika (stara zgodovina): naslov z zetonom te naprave drugje ne velja.
         if (sk.id.startsWith("share:") || sk.id.startsWith("disk:") || sk.id.startsWith("media:")) return null
         return Vnos(vJson(sk.copy(podnapisi = emptyList())), null, "")
@@ -139,6 +139,7 @@ object Predaja {
         val s = p.optJSONObject("server")?.let { DatotekeActivity.Streznik(it.optString("base_url").trimEnd('/'), it.optString("fp"), it.optString("token"), posiljatelj) }
         val po = Ponujeno(posiljatelj, DatotekeActivity.lepoIme(ime), izJson(item), p.optLong("position_ms"), p.optLong("duration_ms"), s, p.optString("server_device"))
         if (po.skladba.zvok.isBlank() && po.streznikNaprava.isBlank()) return JSONObject().put("queued", false).put("reason", "ni_vnosa")
+        if (OsPravila.jeLokalniZvok(po.skladba.zvok)) return JSONObject().put("queued", false).put("reason", "ni_vnosa")   // pregled D2 7: prejemna stran kot posiljna
         cakajoca = po
         val z = prikaz
         // Kako jo uporabnik vidi: pasica na zaslonu v ospredju, tiho obvestilo, ali sele ob naslednjem odprtju Safeer OS
