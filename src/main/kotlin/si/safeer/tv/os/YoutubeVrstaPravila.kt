@@ -55,6 +55,11 @@ object YoutubeVrstaPravila {
     const val NEPREVERJENO_ENAKOMERNIH = 3
     /** Tik po koncu enakomerne serije (skladba se je koncala, naslednja se zacenja) okvir se ne steje za zastoj: serija se obnovi v nekaj sekundah. */
     const val NEPREVERJENO_MED_SKLADBAMA_MS = 10_000L
+    /** Serija enakomernega casa, krajsa od tega (s), je zanka (oglas, promocijski posnetek), ne skladba. */
+    const val NEPREVERJENO_KRATKA_S = 60.0
+    /** Toliko kratkih serij v [NEPREVERJENO_OKNO_KRATKIH_MS] pomeni zanko: odlog zastoja preneha (pregled 13. 12. 2026, najdba 9). */
+    const val NEPREVERJENO_KRATKIH_V_OKNU = 5
+    const val NEPREVERJENO_OKNO_KRATKIH_MS = 600_000L
     /** Najvecji rast casa t med dvema porociloma, ki se se steje za predvajanje (vecji skok je preskok v posnetku). */
     const val NEPREVERJENO_NAJVEC_SKOK_S = 5.0
 
@@ -73,13 +78,18 @@ object YoutubeVrstaPravila {
         private var zadnjiD = 0.0
         /** Cas (ms), ko je enakomerna serija ([NEPREVERJENO_ENAKOMERNIH] in vec porocil) nazadnje prenehala (nova skladba v seznamu). */
         private var serijaKonec = 0L
+        private val kratke = ArrayDeque<Long>()
         /** Zadnji cas (ms), ko je cas t okvirja zares napredoval (rast 0 < dt <= [NEPREVERJENO_NAJVEC_SKOK_S]); skok nazaj/naprej (preskok) se ne steje. */
         private var zadnjiNapredek = 0L
 
         fun znak(t: Double, d: Double, cas: Double, zdajMs: Long) {
             zadnjiZnak = zdajMs
             zadnjiD = if (d.isFinite()) d else 0.0
-            if (enakomernih >= NEPREVERJENO_ENAKOMERNIH && (!t.isFinite() || t <= 0.0 || t < prejT)) serijaKonec = zdajMs
+            if (enakomernih >= NEPREVERJENO_ENAKOMERNIH && (!t.isFinite() || t <= 0.0 || t < prejT)) {
+                serijaKonec = zdajMs
+                if (prejT < NEPREVERJENO_KRATKA_S) kratke.addLast(zdajMs)
+            }
+            while (kratke.isNotEmpty() && zdajMs - kratke.first() > NEPREVERJENO_OKNO_KRATKIH_MS) kratke.removeFirst()
             if (!t.isFinite() || t <= 0.0 || !cas.isFinite() || cas < 0.0) { enakomernih = 0; prejT = -1.0; prejCas = -1.0; return }
             if (cas == prejCas) return  // isto porocilo okvirja kot ob prejsnjem tiku
             if (prejT >= 0.0) {
@@ -105,7 +115,7 @@ object YoutubeVrstaPravila {
 
         // Lastnik 11. 12. 2026: trajanja ne zahtevamo vec (okvir ga pogosto ne javi ali je kratko) - skladba, ki igra, se ni
         // smela po 45 s znova nalagati. Zamrznjen oglas ali prazen predvajalnik ima t, ki stoji, in ga stevec ne sprejme.
-        fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) &&
+        fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) && kratke.size < NEPREVERJENO_KRATKIH_V_OKNU &&
             (enakomernih >= NEPREVERJENO_ENAKOMERNIH || (serijaKonec > 0L && zdajMs - serijaKonec < NEPREVERJENO_MED_SKLADBAMA_MS) ||
                 // 13. 12. 2026: cas t zares napreduje (tudi ce porocila niso enakomerna): skladba igra - zastoj ob 45 s ne sme ponovno nalozit strani
                 (zadnjiNapredek > 0L && zdajMs - zadnjiNapredek < NEPREVERJENO_ROK_MS))

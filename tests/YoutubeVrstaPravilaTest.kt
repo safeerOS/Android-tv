@@ -90,6 +90,20 @@ fun main() {
     }
     preveriEnako("13. 12.: neenakomerna porocila, t napreduje 2 min: ni ponovnega nalaganja", null, prviZastojNeenakomerno(120, tTece = true))
     preveriEnako("13. 12.: neenakomerna porocila, t stoji (zamrznjen oglas): zastoj pri 45 s", 45_000L, prviZastojNeenakomerno(120, tTece = false))
+    // Neodvisni pregled 13. 12. 2026 (najdba 9): oglas ali promocijski posnetek v zanki (t se vsakih 30 s vrne na 0, cas tece enakomerno)
+    // ne sme zadrzati zastoja za vedno; skladbe po 4 min v seznamu (zgoraj) ostanejo brez ponovnega nalaganja.
+    fun prviZastojZanka(sekund: Int, dolzinaZanke: Int): Long? {
+        val sl = YoutubeVrstaPravila.NepreverjenoSledenje()
+        for (s in 0..sekund) {
+            val ms = s * 1_000L
+            sl.znak(1.0 + (s % dolzinaZanke), 0.0, 1_000_000.0 + ms, 5_000_000L + ms)
+            if (P.zastoj(ms, 0L, pripravljeno = false, zelja = true, nepreverjenoIgra = sl.igra(5_000_000L + ms),
+                    nepreverjenoDolgo = sl.dolgIgra(5_000_000L + ms), trajanjeDolgo = sl.trajanjeDolgo(), tekMs = sl.tekMs())) return ms
+        }
+        return null
+    }
+    check(prviZastojZanka(1_800, 30) != null) { "zanka po 30 s: zastoj mora priti, ne nikoli" }
+    check(prviZastojZanka(1_800, 30)!! <= 600_000L) { "zanka po 30 s: zastoj najkasneje ob 10 min" }
     preveriEnako("N4: d=200 s, t stoji: zastoj pri 45 s", 45_000L, prviZastojOb(120, 200.0, tTece = false))
     preveriEnako("11. 12.: okvir z enakomernim casom brez trajanja (d=0) igra 2 min: ni ponovnega nalaganja", null, prviZastojOb(120, 0.0, tTece = true))
     // Isto porocilo dvakrat (tik pred novim porocilom) ne podre stetja; skok t (preskok v posnetku) ga podre.
