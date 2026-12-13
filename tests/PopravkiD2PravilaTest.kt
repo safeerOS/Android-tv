@@ -94,6 +94,10 @@ fun main() {
     preveriEnako("javni dodatek: samo javni gostitelj", listOf("https://subs.example/p.vtt"), OsPravila.podnapisiDodatka(zas, javniDodatek = true).map { it.url })
     preveriEnako("lokalni dodatek: oba", 2, OsPravila.podnapisiDodatka(zas, javniDodatek = false).size)
 
+    println("== odlocitve 13. 12.: kljuc toka postaje obdrzi poizvedbo ==")
+    preveriEnako("?station=a != ?station=b", true, OsPravila.kljucTokaPostaje("https://r.example/play?station=a") != OsPravila.kljucTokaPostaje("https://r.example/play?station=b"))
+    preveriEnako("brez poizvedbe enako", "r.example/play", OsPravila.kljucTokaPostaje("https://www.r.example/play/"))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
