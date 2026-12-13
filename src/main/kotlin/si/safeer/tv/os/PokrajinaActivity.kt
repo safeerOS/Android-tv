@@ -828,7 +828,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                     if (pretvorjen.keyCode != KeyEvent.KEYCODE_DEL) {
                         poljeLupe.append(String(Character.toChars(pretvorjen.unicodeChar)))
                     } else if (poljeLupe.text.isNotEmpty()) {
-                        poljeLupe.text.delete(poljeLupe.text.length - 1, poljeLupe.text.length)
+                        poljeLupe.text.delete(poljeLupe.text.length - PokrajinaPravila.dolzinaZadnjegaZnaka(poljeLupe.text), poljeLupe.text.length)
                     }
                     return true
                 }

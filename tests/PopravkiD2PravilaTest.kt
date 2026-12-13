@@ -50,6 +50,12 @@ fun main() {
     preveriEnako("https velja", false, OsPravila.jeLokalniZvok("https://192.0.2.10/a.mp3"))
     preveriEnako("prazno velja (datoteka na strezniku naprave)", false, OsPravila.jeLokalniZvok(""))
 
+    println("== D2b 19: DEL na nadomestnem paru ==")
+    preveriEnako("emoji = 2 enoti", 2, PokrajinaPravila.dolzinaZadnjegaZnaka("a😀"))
+    preveriEnako("navaden znak = 1", 1, PokrajinaPravila.dolzinaZadnjegaZnaka("ab"))
+    preveriEnako("prazno = 0", 0, PokrajinaPravila.dolzinaZadnjegaZnaka(""))
+    preveriEnako("sam nadomestni del = 1", 1, PokrajinaPravila.dolzinaZadnjegaZnaka("\uDE00"))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
