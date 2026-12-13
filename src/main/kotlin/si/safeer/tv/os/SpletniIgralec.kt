@@ -111,7 +111,12 @@ open class SpletniIgralec protected constructor(
 
     // Zunanji pregled 3. 11. 2026: pavza je prijela samo ovoj - okvir youtube.com/embed dobi ukaz se po uradnem
     // postMessage vmesnika IFrame (enablejsapi=1), ce posrednik v okvirju ne tece.
-    protected fun ukaz(c: String, t: Double = 0.0) =
+    protected fun ukaz(c: String, t: Double = 0.0) {
+        if (c == "pause") Log.i("SafeerOsMedia", "spletni igralec: ukaz pavza (zelja=$zelja, igra=$igra)")
+        ukazJs(c, t)
+    }
+
+    private fun ukazJs(c: String, t: Double) =
         pogled.evaluateJavascript("(function(){try{window.postMessage({safeer:'ukaz',c:'$c',t:$t},'*');}catch(e){}" +
             // Neodvisni pregled 4. 11. 2026: ukaz samo okvirjem, katerih gostitelj JE YouTube (ne iskanje podniza v src, ki ujame tudi
             // ?u=youtube.com/embed na tujem gostitelju).
@@ -170,6 +175,10 @@ open class SpletniIgralec protected constructor(
         (pogled.context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive
     } catch (_: Throwable) { false }
 
+    /** Cas (uptime), ko je sistem prvic in nazadnje javil aktiven zvok od zadnjega nalaganja; 0 = nikoli. */
+    private var prviZvok = 0L
+    private var zadnjiZvok = 0L
+
     private fun preveriZastoj() {
         if (zastojJavljen || obZastoju == null || nalozenoOd == 0L) return
         val zdaj = SystemClock.uptimeMillis()
@@ -180,7 +189,9 @@ open class SpletniIgralec protected constructor(
             vgradno = false
             nalozenoOd = SystemClock.uptimeMillis()
             Log.i("SafeerOsMedia", "vgradni predvajalnik brez polozaja v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s, polna stran (zvok=${zvokIgra()}, znak=${nepreverjeno.igra(zdaj)})")
-            pogled.loadUrl(sk.povezava)
+            val od = YoutubeVrstaPravila.nadaljujOdSek(prviZvok, zadnjiZvok)
+            if (od > 0) Log.i("SafeerOsMedia", "polna stran nadaljuje od $od s (zvok je ze igral)")
+            pogled.loadUrl(YoutubeVrstaPravila.povezavaOd(sk.povezava, od))
             return
         }
         zastojJavljen = true
@@ -194,6 +205,7 @@ open class SpletniIgralec protected constructor(
             if (kino) vklopiKino()
             if (vgradno && polozaj <= 0L) preveriVgradno()
             preveriNapakoStrani()
+            if (zvokIgra()) { val z = SystemClock.uptimeMillis(); if (prviZvok < nalozenoOd) prviZvok = z; zadnjiZvok = z }
             preveriZastoj()
             // Casovniki JS so skupni vsem pogledom procesa; ce jih je brskalnik ustavil, stran ne tece.
             if (zelja) pogled.resumeTimers()

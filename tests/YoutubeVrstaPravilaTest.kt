@@ -180,6 +180,16 @@ fun main() {
     preveriEnako("45 s, zvok igra, se brez porocila: odlog je mejen, zastoj", true, P.zastoj(45_000L, 0L, pripravljeno = false, zelja = true, zvokIgra = true))
     preveriEnako("15 s, zvok NE igra: zastoj kot prej", true, P.zastoj(15_000L, 0L, pripravljeno = false, zelja = true, zvokIgra = false))
     preveriEnako("zvok igra, a uporabnik je na pavzi: brez zastoja", false, P.zastoj(60_000L, 0L, pripravljeno = false, zelja = false, zvokIgra = true))
+    // 13. 12. 2026: ponovno nalaganje polne strani nadaljuje tam, kjer je zvok ze igral (ne od zacetka).
+    preveriEnako("brez zvoka: od zacetka", 0, P.nadaljujOdSek(0L, 0L))
+    preveriEnako("zvok 45,5 s: od 45 s", 45, P.nadaljujOdSek(1_000L, 46_500L))
+    preveriEnako("zvok manj kot 5 s: od zacetka", 0, P.nadaljujOdSek(1_000L, 5_000L))
+    preveriEnako("zadnji pred prvim (napaka): od zacetka", 0, P.nadaljujOdSek(9_000L, 1_000L))
+    preveriEnako("meja 4 h", 14400, P.nadaljujOdSek(1_000L, 1_000L + 30L * 3600_000L))
+    preveriEnako("YouTube povezava dobi &t", "https://m.youtube.com/watch?v=Ehv6uhIGXdI&t=45s", P.povezavaOd("https://m.youtube.com/watch?v=Ehv6uhIGXdI", 45))
+    preveriEnako("sek 0: nespremenjeno", "https://m.youtube.com/watch?v=abc", P.povezavaOd("https://m.youtube.com/watch?v=abc", 0))
+    preveriEnako("ze ima t=: nespremenjeno", "https://m.youtube.com/watch?v=abc&t=9s", P.povezavaOd("https://m.youtube.com/watch?v=abc&t=9s", 45))
+    preveriEnako("druga stran: nespremenjeno", "https://primer.si/video.m3u8", P.povezavaOd("https://primer.si/video.m3u8", 45))
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

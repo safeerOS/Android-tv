@@ -162,6 +162,22 @@ object YoutubeVrstaPravila {
      */
     fun poZastojuPolnaStran(vgradno: Boolean): Boolean = vgradno
 
+    /**
+     * 13. 12. 2026 (TV, 16:52 in 17:01): vgrajeni predvajalnik je skladbo ustavil sredi predvajanja (zvok ~45 s), stran pa ni javila
+     * polozaja, zato je ponovno nalaganje polne strani skladbo zagnalo od zacetka. Kar je zvok ze igral, stran dobi kot zacetek
+     * (`&t=Ns`). [prviZvokMs]/[zadnjiZvokMs] = cas (uptime), ko je sistem prvic/nazadnje javil aktiven zvok; 0 = nikoli.
+     * Manj kot 5 s ali brez zvoka: od zacetka. Zgornja meja 4 h (napacen cas ne skoci cez konec).
+     */
+    fun nadaljujOdSek(prviZvokMs: Long, zadnjiZvokMs: Long): Int {
+        if (prviZvokMs <= 0L || zadnjiZvokMs < prviZvokMs) return 0
+        val s = ((zadnjiZvokMs - prviZvokMs) / 1000L).coerceAtMost(4 * 3600L).toInt()
+        return if (s < 5) 0 else s
+    }
+
+    /** Povezava strani YouTube s pozicijo; druge povezave ostanejo nespremenjene. */
+    fun povezavaOd(url: String, sek: Int): String =
+        if (sek <= 0 || !url.contains("youtube.com/watch") || Regex("[?&]t=").containsMatchIn(url)) url else "$url&t=${sek}s"
+
     /** Toliko casa po odhodu z zaslona predvajanja mora polozaj strani narasti, sicer stran v ozadju stoji. */
     const val ROK_OZADJA_MS = 5_000L
 
