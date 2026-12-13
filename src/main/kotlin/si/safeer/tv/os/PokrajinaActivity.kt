@@ -1643,7 +1643,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         ozadjeDelavec.execute {
             val seznam = beri(url)?.let { LupaPravila.predlogi(it, q) }
             glavna.post { if (!isFinishing && !isDestroyed && st == iskanjeSt) nato(seznam) }
-        }, "safeer-lupa-predlogi").start()
+        }
     }
 
     /**
@@ -2923,7 +2923,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 if (isFinishing || isDestroyed || dni.isEmpty()) return@post
                 narisiTeden(dni)
             }
-        }, "safeer-vreme-teden").start()
+        }
     }
 
     /**
@@ -2982,7 +2982,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 vremeNapaka = true
             }
             glavna.post { if (!isFinishing && !isDestroyed) prikaziVreme() }
-        }, "safeer-vreme").start()
+        }
     }
 
     /** GET za vreme in predloge lupe (VremeKraj.beri: rok, brez preusmeritev, najvec 64 KiB). */
