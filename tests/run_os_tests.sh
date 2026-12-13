@@ -342,6 +342,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$SRC/si/safeer/tv/os/DvdPravila.kt" \
     "$TEST_DIR/DvdPravilaTest.kt" \
     "$TEST_DIR/LinaKljucObnovaTest.kt" \
+    "$SRC/si/safeer/tv/os/JavnoBranje.kt" \
+    "$TEST_DIR/JavnoBranjeTest.kt" \
     -include-runtime -d "$OUT/os.jar"
 
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.OsPravilaTestKt
@@ -645,3 +647,4 @@ KOTLINC="$KOTLINC" bash "$TEST_DIR/run_pregled_zaslonov_tests.sh"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.BesediloBranjeTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.DvdPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LinaKljucObnovaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.JavnoBranjeTestKt

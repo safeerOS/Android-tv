@@ -160,25 +160,24 @@ object IzvirniJeziki {
         if (!socasno.tryAcquire(20, TimeUnit.SECONDS)) return null
         val t1 = android.os.SystemClock.elapsedRealtime()
         try {
-            val c = URL(NASLOV + "?query=" + URLEncoder.encode(poizvedba, "UTF-8")).openConnection() as HttpURLConnection
-            c.connectTimeout = 8_000; c.readTimeout = 25_000
-            // Wikidata prosi za prepoznaven opis odjemalca z naslovom za stik.
-            c.setRequestProperty("User-Agent", "SafeerOS/${si.safeer.tv.BuildConfig.VERSION_NAME} (https://safeer.si)")
-            c.setRequestProperty("Accept", "text/tab-separated-values")
+            // Wikidata prosi za prepoznaven opis odjemalca z naslovom za stik. Meje in preusmeritve: JavnoBranje (D1, najdba 18).
+            val c = JavnoBranje.odpri(NASLOV + "?query=" + URLEncoder.encode(poizvedba, "UTF-8"), 25_000, mapOf(
+                "User-Agent" to "SafeerOS/${si.safeer.tv.BuildConfig.VERSION_NAME} (https://safeer.si)",
+                "Accept" to "text/tab-separated-values"))
             try {
-                val koda = c.responseCode
+                val koda = c.koda
                 if (koda == 429) {
-                    val cakaj = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(30, 3_600) ?: 120
+                    val cakaj = c.glava("Retry-After")?.toLongOrNull()?.coerceIn(30, 3_600) ?: 120
                     premorDo = System.currentTimeMillis() + cakaj * 1_000
                     Log.i(TAG, "Wikidata prosi za premor $cakaj s")
                     return null
                 }
                 if (koda !in 200..299) { Log.i(TAG, "Wikidata: HTTP $koda"); return null }
-                val odgovor = c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+                val odgovor = c.beri() ?: run { Log.i(TAG, "Wikidata: odgovor je prevelik"); return null }
                 // Trajanje (cakanje na prosto mesto + omrezje) in velikost: brez vsebine vprasanja.
                 Log.i(TAG, "Wikidata: ${if (poizvedba.contains("GROUP BY")) "seznam" else "paket"} ${odgovor.length} B v ${android.os.SystemClock.elapsedRealtime() - t1} ms (cakanje ${t1 - t0} ms)")
                 return odgovor
-            } finally { c.disconnect() }
+            } finally { c.close() }
         } catch (e: Throwable) {
             Log.i(TAG, "Wikidata: ${e.javaClass.simpleName}")
             return null

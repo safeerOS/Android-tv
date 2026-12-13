@@ -103,16 +103,10 @@ object JavnaLast {
     private fun kodirajDatoteko(s: String) = s.split('/').joinToString("/") { kodirajPot(it) }
 
     private fun beri(naslov: String): String {
-        val povezava = URL(naslov).openConnection() as HttpURLConnection
-        povezava.connectTimeout = ROK_MS
-        povezava.readTimeout = ROK_MS
-        povezava.setRequestProperty("User-Agent", "SafeerOS/1.0 (+https://safeer.si)")
-        povezava.setRequestProperty("Accept", "application/json")
-        try {
-            if (povezava.responseCode != 200) throw java.io.IOException("HTTP ${povezava.responseCode}")
-            return povezava.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            povezava.disconnect()
+        // Meje velikosti, casa in preusmeritev: JavnoBranje (pregled D1, najdba 18).
+        JavnoBranje.odpri(naslov, ROK_MS, mapOf("User-Agent" to "SafeerOS/1.0 (+https://safeer.si)", "Accept" to "application/json")).use { p ->
+            if (p.koda != 200) throw java.io.IOException("HTTP ${p.koda}")
+            return p.beri() ?: throw java.io.IOException("odgovor je prevelik")
         }
     }
 }
