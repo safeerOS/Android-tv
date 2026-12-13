@@ -328,7 +328,8 @@ class GlasbaStoritev : Service() {
                     Log.i("SafeerOsMedia", "youtube: tok zavrnjen (http=${httpKoda(error)}), spletna stran")
                     YoutubeZvok.tokZavrnjen(vVrsti)
                     // Pregled TV 242 (B1): sredi skladbe stran nadaljuje na istem mestu (ob zacetku null = od 0).
-                    zacetekSpleta = YoutubeVrstaPravila.mestoZaStran(p.currentPosition, zacetekPoskusa)?.let { vVrsti.id to it }
+                    // zacetekPoskusa velja za prvo skladbo vrste: ce je ze kaj igralo, ga ne uporabimo (zastarel za pozneje).
+                    zacetekSpleta = YoutubeVrstaPravila.mestoZaStran(p.currentPosition, if (zacelo) 0L else zacetekPoskusa)?.let { vVrsti.id to it }
                     zacniSplet(vVrsti.copy(zvok = "", mime = ""), true)
                     return
                 }
@@ -337,8 +338,10 @@ class GlasbaStoritev : Service() {
                 // na istem mestu, da uporabnik tezave ne opazi. Ce tudi to odpove, sledi drug vir (rezerva, druga izdaja) na istem
                 // mestu. Ponovitev najvec enkrat na 15 s (ce se tok vrne in takoj spet pade, gre naprej na drug vir).
                 val zdajPon = android.os.SystemClock.uptimeMillis()
-                val mestoPon = maxOf(p.currentPosition, zacetekPoskusa)
-                if (enota != null && YoutubeVrstaPravila.ponoviNaMestu(zacelo, p.playWhenReady, error.errorCode, mestoPon, zdajPon, zadnjaPonovitev)) {
+                val mestoPon = p.currentPosition   // zacelo = true: mesto je pravo; zacetekPoskusa je samo za prvo skladbo vrste
+                // Pavza uporabnika ustavi ponovitev samo pri vrsti z naslednjo skladbo; pri filmu (brez naslednje) velja odlocitev 21. 11.
+                val zeliIgrati = p.playWhenReady || !(p.hasNextMediaItem() || spletnaVrsta.size > spletniIndeks + 1)
+                if (enota != null && YoutubeVrstaPravila.ponoviNaMestu(zacelo, zeliIgrati, error.errorCode, mestoPon, zdajPon, zadnjaPonovitev)) {
                     zadnjaPonovitev = zdajPon
                     val idPon = enota.id
                     Log.i("SafeerOsMedia", "povezava odpovedala (koda=${error.errorCode}): ponovni poskus istega toka cez 1 s, mesto=$mestoPon")

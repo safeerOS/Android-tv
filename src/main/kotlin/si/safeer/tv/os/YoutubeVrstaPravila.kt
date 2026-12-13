@@ -141,7 +141,7 @@ object YoutubeVrstaPravila {
     fun ozadjeStoji(zelja: Boolean, igralObOdhodu: Boolean, polozajObOdhodu: Long, polozajZdaj: Long, odOdhodaMs: Long): Boolean =
         zelja && igralObOdhodu && odOdhodaMs >= ROK_OZADJA_MS && polozajZdaj <= polozajObOdhodu
 
-    /** Ko YouTube tok zavrne, gredo tudi naslednje skladbe toliko casa naravnost na stran (vsaka bi sicer izgubila ~4 s). */
+    /** Toliko casa po zavrnitvi toka gre ta posnetek (ob drugi zavrnitvi drugega posnetka vsi) naravnost na stran (vsak bi sicer izgubil ~4 s). */
     const val ZAVRNJEN_VELJA_MS = 30 * 60_000L
 
     /**

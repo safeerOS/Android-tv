@@ -56,5 +56,11 @@ preveri("SpletniIgralec: ukaz IFrame samo gostitelju YouTube", "new URL(x.src).h
 i = pool.find("fun obNativnemPredvajanju")
 blok = pool[i:pool.find("koncajIzrisovalnik(\"nativno predvajanje\")", i)]
 preveri("pool: odvzem pred unicenjem", 0 <= blok.find("klic?.invoke()") < blok.find("unicuj(w, \"nativno predvajanje\")"))
+# Pregled TV 242, popravki B (glasba »od zacetka«): pravila morajo klicati pravi razredi (GlasbaStoritev, YoutubeZvok).
+yz = koda("YoutubeZvok.kt")
+i403 = g.find("YoutubeZvok.tokZavrnjen(vVrsti)")
+preveri("403: mesto se nastavi pred zacniSplet", 0 <= i403 < g.find("zacetekSpleta = YoutubeVrstaPravila.mestoZaStran(", i403) < g.find("zacniSplet(vVrsti.copy", i403))
+preveri("izpad povezave: ponovitev na mestu pred preskokom", 0 <= g.find("YoutubeVrstaPravila.ponoviNaMestu(") < g.find("YoutubeVrstaPravila.naprejPoNapaki("))
+preveri("znak zavrnitve: znanoNe bere zavrnitev vseh in te skladbe", "zavrnjenoVseOdMs" in yz and "zavrnjenId == id" in yz and "YoutubeVrstaPravila.zavrnitevZaVse(" in yz)
 print("VSE OK" if napak == 0 else f"NAPAK: {napak}")
 sys.exit(1 if napak else 0)
