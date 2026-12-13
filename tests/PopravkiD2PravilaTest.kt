@@ -21,6 +21,9 @@ fun main() {
     preveriEnako("Radio 1 87: frekvenca se se vedno odreze", OsPravila.kljucImenaPostaje("Radio 1"), OsPravila.kljucImenaPostaje("Radio 1 87"))
     preveriEnako("Rock Radio 87 ostane rock (frekvenca)", OsPravila.kljucImenaPostaje("Rock Radio"), OsPravila.kljucImenaPostaje("Rock Radio 87"))
 
+    println("== D2c 13: podvojeni razdelki doka ==")
+    preveriEnako("mediji,mediji,splet brez podvojenih", 1, PokrajinaPravila.dokVrstniRed("mediji,mediji,splet").count { it == "mediji" })
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

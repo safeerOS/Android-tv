@@ -102,7 +102,7 @@ object PokrajinaPravila {
     fun dolNaMini(miniOdprt: Boolean, miniViden: Boolean): Boolean = miniViden
 
     fun dokVrstniRed(shranjeno: String?): List<String> {
-        val s = shranjeno?.split(",")?.map { it.trim() }?.filter { it in DOK }.orEmpty()
+        val s = shranjeno?.split(",")?.map { it.trim() }?.filter { it in DOK }?.distinct().orEmpty()
         val izid = s.toMutableList()
         for (r in DOK) if (r !in izid) izid.add(r)
         return izid
