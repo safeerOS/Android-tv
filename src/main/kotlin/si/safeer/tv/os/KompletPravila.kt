@@ -39,6 +39,13 @@ object KompletPravila {
      */
     fun naslednjiZaNamestitev(vrsta: List<String>, namesceni: Set<String>): String? = vrsta.firstOrNull { it !in namesceni }
 
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 6): paket je namescen, ko je zaupanja vreden IN je njegova razlicica VISJA od tiste pred
+     * namestitvijo ([prej] = -1, ce ga ni bilo). Pri POSODOBITVI je paket ze namescen, zato zgolj prisotnost ni dokaz; brez tega je
+     * zanka izstopila takoj, zaklep se je sprostil, sistemski pogovor pa je se tekel.
+     */
+    fun jeNamescen(zaupan: Boolean, prej: Long, zdaj: Long): Boolean = zaupan && zdaj > prej
+
     /** Besedilo polozaja v vrsti: »2/3«. Paketa, ki ga v vrsti ni, ne oznacimo. */
     fun polozaj(vrsta: List<String>, paket: String): String = vrsta.indexOf(paket).let { if (it < 0) "" else "${it + 1}/${vrsta.size}" }
 

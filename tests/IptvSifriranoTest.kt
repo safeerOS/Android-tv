@@ -32,6 +32,10 @@ fun main() {
     check(!String(s.readBytes(), Charsets.ISO_8859_1).contains("geslo-")) { "po migraciji ni gesla v besedilu" }
     check(IptvSifrirano.migriraj(s, kljuc) && preberi(s, kljuc) == vrstice) { "druga migracija je prazna" }
     check(File(mapa, "s.tsv.sifr").exists().not())
+    // Pregled 13. 12. 2026 (najdba 4): zamenjava brez vmesnega brisanja; ob odpovedi ostane stara datoteka.
+    val cilj = File(mapa, "cilj.tsv"); cilj.writeText("stara"); val nov = File(mapa, "nov.tsv.sifr"); nov.writeText("nova")
+    check(IptvSifrirano.zamenjaj(nov, cilj) && cilj.readText() == "nova" && !nov.exists()) { "zamenjava" }
+    check(!IptvSifrirano.zamenjaj(File(mapa, "ni.tmp"), cilj) && cilj.readText() == "nova") { "tmp manjka: cilj ostane" }
     mapa.deleteRecursively()
     println("IptvSifriranoTest: OK")
 }

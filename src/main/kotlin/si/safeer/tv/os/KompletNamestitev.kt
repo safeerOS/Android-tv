@@ -19,7 +19,7 @@ object KompletNamestitev {
     private const val PREFS = "safeer_komplet"
     private const val OPOMNIK_MS = 24 * 3600_000L
     /** Koliko cakamo, da uporabnik potrdi namestitev enega paketa, preden vrste ne nadaljujemo. */
-    private const val NAMESTITEV_ROK_MS = 3 * 60_000L
+    private const val NAMESTITEV_ROK_MS = 10 * 60_000L
 
     fun ponudiPrvic(a: Activity) {
         val p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -52,6 +52,10 @@ object KompletNamestitev {
     private fun preberiManifest(a: Activity): String = Posodobitve.preberiManifest(a)
 
     private val vrata = KompletPravila.Vrata()
+
+    /** Koda razlicice namescenega paketa (-1 = ni namescen ali ni mogoce prebrati). */
+    @Suppress("DEPRECATION")
+    private fun verzijaPaketa(a: Activity, paket: String): Long = try { a.packageManager.getPackageInfo(paket, 0).longVersionCode } catch (_: Throwable) { -1L }
 
     fun namesti(a: Activity, paketi: List<String>, obKoncu: () -> Unit = {}) {
         if (paketi.isEmpty()) { obKoncu(); return }
@@ -135,6 +139,7 @@ object KompletNamestitev {
                                 val paket = KompletPravila.naslednjiZaNamestitev(vrsta, namesceni) ?: break
                                 val cilj = prenesene.first { it.first == paket }.second
                                 val ime = if (paket == Sosed.TRGOVINA) "Safeer Play Store" else "Safeer TV Browser"
+                                val prej = verzijaPaketa(a, paket)
                                 glavna.post {
                                     Toast.makeText(a, KompletPravila.polozaj(vrsta, paket) + " " + ime, Toast.LENGTH_SHORT).show()
                                     NamestitevSeja.namesti(a, cilj, vnosi[paket]!!.sha256, paket, ime, NamestitevPravila.Izvor.POSODOBITEV) { d ->
@@ -143,8 +148,9 @@ object KompletNamestitev {
                                     }
                                 }
                                 val rok = System.currentTimeMillis() + NAMESTITEV_ROK_MS
-                                while (System.currentTimeMillis() < rok && !Sosed.namescen(a, paket)) Thread.sleep(2_000)
-                                if (!Sosed.namescen(a, paket)) break   // zavrnjeno ali ni uspelo: naslednjega ne sprozimo
+                                fun gotovo() = KompletPravila.jeNamescen(Sosed.namescen(a, paket), prej, verzijaPaketa(a, paket))
+                                while (System.currentTimeMillis() < rok && !gotovo()) Thread.sleep(2_000)
+                                if (!gotovo()) { Posodobitve.log("komplet: $paket ni namescen v roku, vrsta se ustavi"); break }   // zavrnjeno ali ni uspelo: naslednjega ne sprozimo
                                 namesceni += paket
                             }
                         } finally { vrata.izstopi() }
