@@ -408,9 +408,11 @@ class MagnetActivity : OsActivity() {
                 if (it.moveToFirst()) it.getString(0) else null
             } ?: "datoteka").replace('/', '_').replace(Regex("^\\.+"), "")
             val cilj = File(File(MagnetMotor.mapa(this), "Deljeno").apply { mkdirs() }, ime)
-            contentResolver.openInputStream(uri)!!.use { v -> cilj.outputStream().use { v.copyTo(it) } }
+            try { contentResolver.openInputStream(uri)!!.use { v -> cilj.outputStream().use { v.copyTo(it) } } }
+            catch (e: Throwable) { cilj.delete(); throw e }   // delna kopija ne ostane (preklican uri, poln disk)
             val magnet = MagnetMotor.deli(this, cilj)
             glavna.post {
+                if (isFinishing || isDestroyed) return@post   // dejavnost se je med kopiranjem zaprla: okno bi vrglo BadTokenException
                 pokazi(getString(R.string.magnet_deljeno, ime))
                 AlertDialog.Builder(this).setTitle(ime).setMessage(magnet)
                     .setPositiveButton(R.string.magnet_poslji) { _, _ -> posljiNaNapravo(magnet) }
