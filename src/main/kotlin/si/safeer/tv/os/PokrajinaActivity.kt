@@ -86,7 +86,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     /** Iskalni nacin: odprta tipkovnica ali plosca zadetkov - glava (ura, vreme), ploscice in spodnja vrstica so skriti. */
     override fun onDestroy() {
         // Neodvisni pregled 3. 11. 2026: niti lupe ne ostanejo po dejavnosti.
-        for (d in listOf(youtubeDelavecL, slikeLupeDelavecL, videoDelavecL)) if (d.isInitialized()) try { d.value.shutdownNow() } catch (_: Throwable) { }
+        for (d in listOf(youtubeDelavecL, slikeLupeDelavecL, videoDelavecL, kakovostDelavecL, ozadjeDelavecL)) if (d.isInitialized()) try { d.value.shutdownNow() } catch (_: Throwable) { }
         // Pregled D2b 11: zakasnjeni klici (iskanje, objava, fokus menija) in odprto okno ne prezivijo dejavnosti.
         glavna.removeCallbacksAndMessages(null)
         try { odprtiMeni?.dismiss() } catch (_: Throwable) { }
@@ -1241,6 +1241,23 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     }
 
     /** Iskanje YouTube v ozadju: ena nit, zastarelo iskanje se preskoci pred omrezjem. */
+    /**
+     * Skupen OMEJEN izvajalec za drobno delo v ozadju (predlogi, vreme, znacka sporocil): 2 niti, vrsta 8, ob polni vrsti se
+     * zavrze NAJSTAREJSE (zastarela poizvedba) - hitro tipkanje ne nabere niti (lastnik 13. 12. 2026, pregled D2b 5).
+     */
+    private val ozadjeDelavecL = lazy {
+        java.util.concurrent.ThreadPoolExecutor(2, 2, 10, java.util.concurrent.TimeUnit.SECONDS,
+            java.util.concurrent.ArrayBlockingQueue<Runnable>(8), { r -> Thread(r, "safeer-pokrajina-ozadje").apply { isDaemon = true } },
+            java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()).apply { allowCoreThreadTimeOut(true) }
+    }
+    private val ozadjeDelavec by ozadjeDelavecL
+
+    /** Kakovost znack lupe na LASTNI niti: iskanje videa (videoDelavec) ne caka za njo (lastnik 13. 12. 2026, pregled D2b 1). */
+    private val kakovostDelavecL = lazy {
+        java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-lupa-kakovost").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    }
+    private val kakovostDelavec by kakovostDelavecL
+
     private val youtubeDelavecL = lazy {
         java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-lupa-youtube").apply { isDaemon = true } }
     }
@@ -1623,7 +1640,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
      * (»Splet trenutno ni dosegljiv«), prazen seznam = ni predlogov.
      */
     private fun predlogiVOzadju(url: String, q: String, st: Int, nato: (List<String>?) -> Unit) {
-        Thread({
+        ozadjeDelavec.execute {
             val seznam = beri(url)?.let { LupaPravila.predlogi(it, q) }
             glavna.post { if (!isFinishing && !isDestroyed && st == iskanjeSt) nato(seznam) }
         }, "safeer-lupa-predlogi").start()
@@ -1662,7 +1679,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         if (naVrsti.isEmpty()) return
         for (x in naVrsti) kakovostLupeZahtevana.add(x.second)   // »zahtevan« so samo id-ji, ki res gredo v vrsto (ne tisti, ki jih je take/filter odrezal)
         try {
-            videoDelavec.execute {
+            kakovostDelavec.execute {
                 for ((tip, id, serija) in naVrsti) {
                     if (isFinishing || isDestroyed) { for (x in naVrsti) kakovostLupeZahtevana.remove(x.second); return@execute }
                     try {
@@ -2665,14 +2682,14 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
                 // aplikacij, ki cakajo na cloveka - po vklopu »Dostop do obvestil« je kazala 4 brez enega sporocila).
                 // CodeRabbit 8. 11.: vec zaporednih osvezitev - velja samo zadnja (rod), pocasnejsa nit ne prepise novejse.
                 val rod = ++rodZnackeSporocil
-                Thread({
+                ozadjeDelavec.execute {
                     val b = ZaganjalnikPravila.besediloZnacke(SporocilaZnak.steviloNeprebranih(this))
                     glavna.post {
                         if (isFinishing || isDestroyed || rod != rodZnackeSporocil) return@post
                         znacka.text = b
                         znacka.visibility = if (b.isNotEmpty()) View.VISIBLE else View.GONE
                     }
-                }, "SafeerZnackaSporocil").start()
+                }
             }
         }
         val nastavitve = dok.findViewWithTag<View>("dok:" + PokrajinaPravila.NASTAVITVE)
@@ -2900,7 +2917,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     private fun preklopiTeden() {
         if (teden.visibility == View.VISIBLE) { skrijTeden(); return }
         val k = kraj() ?: return
-        Thread({
+        ozadjeDelavec.execute {
             val dni = beri(VremePravila.naslovTedna(k))?.let { VremePravila.razcleniTeden(it) }.orEmpty()
             glavna.post {
                 if (isFinishing || isDestroyed || dni.isEmpty()) return@post
@@ -2953,7 +2970,7 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         val k = kraj() ?: return
         if (!prisilno && !VremePravila.osvezi(shramba().getLong(KLJUC_VREME_CAS, 0L), System.currentTimeMillis(), vremePoskusMs)) return
         vremePoskusMs = System.currentTimeMillis()
-        Thread({
+        ozadjeDelavec.execute {
             val json = beri(VremePravila.naslovNapovedi(k))
             val v = json?.let { VremePravila.razcleniVreme(it) }
             if (v != null) {
