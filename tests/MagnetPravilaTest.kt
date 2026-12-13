@@ -71,5 +71,15 @@ fun main(args: Array<String>) {
         if (MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se ne poskusa"); napak++ }
         if (MagnetPravila.ROK_POMOCNIKA_MS !in 15_000..60_000) { println("NAPAKA: rok pomocnika"); napak++ }
     }
+    // 13. 12. 2026: sledilniki magneta + privzeti; dolg rok branja samo za lokalni tok torrenta.
+    run {
+        val h = "a".repeat(40)
+        val m = MagnetPravila.zSledilniki("magnet:?xt=urn:btih:$h&tr=udp%3A%2F%2Fmrtev.example.com%3A1%2Fa", listOf("udp://zivi.example.com:2/b"))
+        if (!(m.contains("mrtev.example.com") && m.contains("zivi.example.com"))) { println("NAPAKA: sledilniki magneta in privzeti skupaj: $m"); napak++ }
+        if (m.indexOf("mrtev") > m.indexOf("zivi")) { println("NAPAKA: magnetovi imajo prednost"); napak++ }
+        if (MagnetPravila.zSledilniki("magnet:?xt=urn:btih:$h&tr=udp%3A%2F%2Fa.example.com%3A1%2Fa", listOf("udp://a.example.com:1/a")).split("&tr=").size != 2) { println("NAPAKA: podvojen sledilnik"); napak++ }
+        if (!MagnetPravila.jeLokalniTorrentTok("http://127.0.0.1:41234/t/abc")) { println("NAPAKA: lokalni tok torrenta"); napak++ }
+        if (MagnetPravila.jeLokalniTorrentTok("http://127.0.0.1:8080/video.mp4") || MagnetPravila.jeLokalniTorrentTok("https://x.example/t/a")) { println("NAPAKA: tuj tok ni torrent"); napak++ }
+    }
     if (napak == 0) println("MagnetPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

@@ -750,7 +750,7 @@ object SpletniVir {
         return ua
     }
 
-    fun virPodatkov(c: Context, glaveVsem: Map<String, String> = emptyMap(), rokPovezaveMs: Int = 0): DataSource.Factory {
+    fun virPodatkov(c: Context, glaveVsem: Map<String, String> = emptyMap(), rokPovezaveMs: Int = 0, rokBranjaMs: Int = 0): DataSource.Factory {
         if (ua.isBlank()) ua = try { WebSettings.getDefaultUserAgent(c) } catch (_: Exception) { "" }
         val odprto = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         // Pregled U4: tok po https ne sme preusmeritve na http (zeton ali vsebina bi sla necifrirano, cilj tudi v domace
@@ -758,6 +758,7 @@ object SpletniVir {
         val varno = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(false)
         // Kanal ali postaja v zivo: krajsi rok povezave ([OsPravila.ROK_POVEZAVE_V_ZIVO_MS]); 0 = privzeti rok predvajalnika.
         if (rokPovezaveMs > 0) { odprto.setConnectTimeoutMs(rokPovezaveMs); varno.setConnectTimeoutMs(rokPovezaveMs) }
+        if (rokBranjaMs > 0) { odprto.setReadTimeoutMs(rokBranjaMs); varno.setReadTimeoutMs(rokBranjaMs) }
         // Grok 15, N6: kanal ali postaja v zivo sme https -> http (2 od 87 postaj iz kataloga, izmerjeno 25. 10. 2026).
         val http = DataSource.Factory { PoProtokolu(varno.createDataSource(), odprto.createDataSource(), vZivo = rokPovezaveMs > 0) }
         val app = c.applicationContext

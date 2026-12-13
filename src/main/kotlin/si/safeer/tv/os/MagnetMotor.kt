@@ -64,7 +64,9 @@ object MagnetMotor {
     private const val CAKAJ_KOS_MS = 90_000L
     private const val PREFS = "safeer_magnet"
     val SLEDILNIKI = listOf("udp://tracker.opentrackr.org:1337/announce", "udp://open.demonii.com:1337/announce",
-        "udp://tracker.torrent.eu.org:451/announce")
+        "udp://tracker.torrent.eu.org:451/announce", "udp://open.stealth.si:80/announce", "udp://exodus.desync.com:6969/announce",
+        "udp://open.tracker.cl:1337/announce", "udp://explodie.org:6969/announce", "udp://tracker.dler.org:6969/announce",
+        "udp://opentracker.io:6969/announce", "udp://tracker.tiny-vps.com:6969/announce")
 
     private val VIDEO = setOf("mp4", "mkv", "webm", "avi", "mov", "m4v", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv")
     private val ZVOK = setOf("mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "alac", "ape")

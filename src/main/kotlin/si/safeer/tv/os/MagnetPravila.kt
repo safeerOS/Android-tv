@@ -18,6 +18,13 @@ object MagnetPravila {
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 
     /**
+     * Lokalni tok torrenta na tej napravi (`http://127.0.0.1:<vrata>/t/<skrivnost>`): prvi kos pri torrentu z malo viri pride pozno,
+     * zato predvajalnik ne sme potekati po privzetih 8 s (dnevnik 13. 12. 2026: SocketTimeoutException, torrent ustavljen).
+     */
+    const val ROK_BRANJA_TORRENTA_MS = 90_000
+    fun jeLokalniTorrentTok(url: String): Boolean = url.startsWith("http://127.0.0.1:") && "/t/" in url.substringAfter("127.0.0.1:")
+
+    /**
      * Neodvisni pregled 13. 12. 2026 (najdba 5): ime kopije za deljenje je enolicno v mapi Deljeno ("a.mp4", "a (2).mp4", ...). Prej je druga
      * datoteka z istim imenom prepisala kopijo, ki jo prvi torrent se seja, neuspelo kopiranje pa jo je izbrisalo.
      */
@@ -105,8 +112,9 @@ object MagnetPravila {
             val k = it.substringBefore('=', ""); if (k.isEmpty()) null else dekodiraj(it.substringAfter('='))?.let { v -> k to v }
         }
         val ime = deli.firstOrNull { it.first == "dn" }?.second.orEmpty().let { ocistiIme(it) }
-        val sledilniki = deli.filter { it.first == "tr" && javenSledilnik(it.second) }.map { it.second }.take(NAJVEC_SLEDILNIKOV)
-            .ifEmpty { privzeti }
+        // 13. 12. 2026: sledilniki iz magneta IN privzeti (prej samo privzeti, ce magnet nima nobenega): magnet z mrtvimi sledilniki
+        // je sicer ostal brez vsakega zivega vira. Najvec [NAJVEC_SLEDILNIKOV], magnetovi imajo prednost.
+        val sledilniki = (deli.filter { it.first == "tr" && javenSledilnik(it.second) }.map { it.second } + privzeti).distinct().take(NAJVEC_SLEDILNIKOV)
         fun kod(x: String) = java.net.URLEncoder.encode(x, "UTF-8")
         return "magnet:?xt=urn:btih:$h" + (if (ime.isNotEmpty()) "&dn=" + kod(ime) else "") +
             sledilniki.joinToString("") { "&tr=" + kod(it) }

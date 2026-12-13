@@ -859,7 +859,7 @@ class GlasbaStoritev : Service() {
         // vse ostalo (splet, datoteke televizorja) skozi obicajnega.
         // DvdVir: slike ISO (safeer-dvd:) bere kot tok glavnega naslova diska, vse drugo gre naravnost naprej.
         val tovarna = (if (s != null) androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DvdVir.Tovarna(PripetiVir.Tovarna(s.odtis, s.zeton, this, s.naprava)))
-            else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DvdVir.Tovarna(SpletniVir.virPodatkov(this, rokPovezaveMs = rokPovezave))).setLoadErrorHandlingPolicy(hitraNapaka))
+            else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(DvdVir.Tovarna(SpletniVir.virPodatkov(this, rokPovezaveMs = rokPovezave, rokBranjaMs = if (seznam.any { MagnetPravila.jeLokalniTorrentTok(it.zvok) }) MagnetPravila.ROK_BRANJA_TORRENTA_MS else 0))).setLoadErrorHandlingPolicy(hitraNapaka))
             .setSubtitleParserFactory(Podnapisi.Popravljalnik())
         // Tok z glavami (Stremio proxyHeaders) dobi svojo tovarno: glave spremljajo vse njegove zahteve, tudi dele HLS/DASH
         // na drugih gostiteljih, drugih tokov v vrsti pa ne zadevajo.
