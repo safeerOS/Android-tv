@@ -37,7 +37,7 @@ fun main(args: Array<String>) {
         preveriEnako("TorBox vMrezi($s)", pricakovano, FilterTorBoxPravila.vMrezi(s))
     }
     val izidiTorBox = mapOf(FilterTorBoxPravila.Stanje.TAKOJ to FilterViraPravila.Izid.NA_VOLJO, FilterTorBoxPravila.Stanje.TAKOJ_DRUGJE to FilterViraPravila.Izid.NA_VOLJO,
-        FilterTorBoxPravila.Stanje.PRIPRAVA to FilterViraPravila.Izid.NI, FilterTorBoxPravila.Stanje.NI to FilterViraPravila.Izid.NI,
+        FilterTorBoxPravila.Stanje.PRIPRAVA to FilterViraPravila.Izid.NE_VEMO, FilterTorBoxPravila.Stanje.NI to FilterViraPravila.Izid.NI,
         FilterTorBoxPravila.Stanje.NE_VEMO to FilterViraPravila.Izid.NE_VEMO)
     for ((s, i) in izidiTorBox) preveriEnako("TorBox izid zapisa za $s", i, FilterTorBoxPravila.izid(s))
 
@@ -53,6 +53,12 @@ fun main(args: Array<String>) {
     preveri("DomPreverjanje: pri »samo Stremio« se Usenet ne preverja", "MrezaPravila.samoStremio(" in dom)
     preveri("GlasbaActivity: mreza je stroga po pravilu", "MrezaPravila.stroga(" in glasba && "private fun strogaMreza(o: OdprtKatalog): Boolean = false" !in glasba)
     preveri("GlasbaActivity: filter TorBox je priklopljen v mrezo", "FilterTorBoxPravila.vMrezi(" in glasba || "TorBoxFilter.pokazi(" in glasba)
+    // TV 2.1.242, pregled 12. 12. 2026: filter TorBox ima ponoven poskus po »ne vemo«, napis »Iscem« in samodejna izbira ne zacne priprave.
+    val torbox = glasba.substringAfter("private fun preveriTorBox(").substringBefore("private fun poTorBoxu(")
+    preveri("GlasbaActivity: preveriTorBox ponovi poskus cez 30 s (kot Usenet)", "torboxNarocen" in torbox && "30_000L" in torbox)
+    preveri("GlasbaActivity: prazna mreza TorBox pove »iscem« / »ne odgovarja«", "praznoTorBox(" in glasba && "praznoTorBox(o)" in glasba.substringAfter("private fun praznaMreza("))
+    preveri("GlasbaActivity: samodejna izbira ne zacne priprave brez potrditve", "FilterTorBoxPravila.smemSamodejnoPripravo(" in glasba)
+    preveri("TorBoxFilter: torrent brez hasha ni »nic pripravljenih«", "FilterTorBoxPravila.pripravljenih(" in koda("TorBoxFilter.kt"))
     preveri("GlasbaActivity: izbira toka loci dodatke (4+ mesta)", Regex("dodatek = \\{ it\\.dodatek \\}").findAll(glasba).count() >= 4)
     // Komentarji z 28. 10. 2026 ne smejo zavajati: odlocitev »pokazi vse takoj« je razveljavljena z 10. 11. 2026.
     preveri("komentarji: nobenega »mreza ni vec stroga« ne »steje kot nima«",

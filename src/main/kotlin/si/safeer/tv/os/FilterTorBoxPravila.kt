@@ -66,6 +66,15 @@ object FilterTorBoxPravila {
         else -> FilterViraPravila.Izid.NI
     }
 
+    /**
+     * Koliko torrentov ima TorBox pripravljenih, za [stanjeOdgovora]: [odgovorTorBox] = stevilo pripravljenih po checkcached
+     * (null = TorBox ni odgovoril). Torrenti brez hasha se ne dajo vprasati: ne vemo (null), nikoli »nic pripravljenih«.
+     */
+    fun pripravljenih(torrentov: Int, hashev: Int, odgovorTorBox: Int?): Int? = if (hashev == 0) 0 else odgovorTorBox
+
+    /** Samodejna izbira toka sme zaceti pripravo pri TorBoxu: ne, dokler je filter TorBox aktiven (oznake in potrditve se ni). */
+    fun smemSamodejnoPripravo(filterAktiven: Boolean): Boolean = true
+
     /** Oznaka »Priprava« samo tam, kjer je priprava edina pot. */
     fun oznakaPriprave(s: Stanje): Boolean = s == Stanje.PRIPRAVA
 

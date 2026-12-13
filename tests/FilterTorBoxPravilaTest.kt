@@ -51,6 +51,22 @@ fun main() {
     preveriEnako("del odgovorov, a drug vir ima neposreden tok: takoj drugje", Stanje.TAKOJ_DRUGJE, so(true, false, 0, true, 0))
     preveriEnako("TorBox ni odgovoril, vsi dodatki odgovorili: ne vemo", Stanje.NE_VEMO, so(true, true, 3, false, null))
 
+    // Neodvisni pregled 12. 12. 2026: »priprava« in torrent brez hasha nista potrjen »ni« (TorBox naslov medtem lahko pripravi).
+    val izidi = Stanje.values().associateWith { FilterTorBoxPravila.izid(it) }
+    preveriEnako("izid PRIPRAVA je ne vemo (ne 6 ur »ni«)", FilterViraPravila.Izid.NE_VEMO, izidi[Stanje.PRIPRAVA])
+    preveriEnako("izid NI je ni", FilterViraPravila.Izid.NI, izidi[Stanje.NI])
+    preveriEnako("izid NE_VEMO je ne vemo", FilterViraPravila.Izid.NE_VEMO, izidi[Stanje.NE_VEMO])
+    preveriEnako("izid TAKOJ in TAKOJ_DRUGJE sta na voljo", listOf(FilterViraPravila.Izid.NA_VOLJO, FilterViraPravila.Izid.NA_VOLJO), listOf(izidi[Stanje.TAKOJ], izidi[Stanje.TAKOJ_DRUGJE]))
+    val pr = FilterTorBoxPravila::pripravljenih
+    preveriEnako("torrenti brez hashev: TorBoxa ni mogoce vprasati -> null", null, pr(3, 0, null))
+    preveriEnako("torrenti brez hashev, TorBox ne odgovori: stanje ne vemo", Stanje.NE_VEMO, so(true, true, 3, false, pr(3, 0, null)))
+    preveriEnako("brez torrentov: nic pripravljenih", 0, pr(0, 0, null))
+    preveriEnako("hashi, TorBox odgovori 0: 0", 0, pr(3, 3, 0))
+    preveriEnako("hashi, TorBox ne odgovori: null", null, pr(3, 3, null))
+    preveriEnako("hashi, TorBox odgovori 2: 2", 2, pr(3, 3, 2))
+    preveriEnako("filter TorBox: samodejna izbira ne zacne priprave", false, FilterTorBoxPravila.smemSamodejnoPripravo(true))
+    preveriEnako("brez filtra TorBox: samodejna izbira kot doslej", true, FilterTorBoxPravila.smemSamodejnoPripravo(false))
+
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("FilterTorBoxPravilaTest OK")
 }
