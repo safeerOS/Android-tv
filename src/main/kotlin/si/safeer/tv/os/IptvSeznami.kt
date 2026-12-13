@@ -226,7 +226,7 @@ object IptvSeznami {
                 zapisiNapakoRacuna(c, racun.poverilnica, null)
                 val podatkiNovi = Podatki(System.currentTimeMillis(), bralnik.kanalov, zvrsti, jeziki)
                 val cilj = File(m, ime(naslov) + ".tsv")
-                if (!zacasna.renameTo(cilj)) { cilj.delete(); if (!zacasna.renameTo(cilj)) { zacasna.delete(); return podatki(c, naslov) } }
+                if (!synchronized(IptvSifrirano) { IptvSifrirano.zamenjaj(zacasna, cilj) }) { zacasna.delete(); return podatki(c, naslov) }
                 File(m, ime(naslov) + ".info").writeText("${podatkiNovi.prenesenOb}\n${podatkiNovi.kanalov}\n${zvrsti.joinToString(",")}\n${jeziki.joinToString(",")}")
                 // Stara kopija na drugem mestu (notranji <-> USB) ni vec potrebna.
                 for (drug in listOfNotNull(mapa(c), mapaUsb(c)).filter { it.path != m.path })
@@ -275,6 +275,7 @@ object IptvSeznami {
         } catch (_: Exception) {
             // Naloga 87: branje z USB ni uspelo (odklop) - do naslednje preverbe notranji; pripravi() seznam prenese znova.
             if (!f.path.startsWith(mapa(c).path)) UsbPredpomnilnik.napaka()
+            else zavrziOkvarjeno(c, v.naslov, f, kljuc)
         }
         v.dal += izhod.size
         v.konec = konec
@@ -307,7 +308,18 @@ object IptvSeznami {
         if (!f.exists()) return
         val kljuc = kljucZaBranje(c, naslov, f)
         try { IptvSifrirano.bralnik(f, kljuc).useLines { vrstice -> for (l in vrstice) { val x = IptvPravila.izVrstice(l) ?: continue; if (!obVnosu(skladba(x, naslov))) break } } }
-        catch (_: Exception) { }
+        catch (_: Exception) { zavrziOkvarjeno(c, naslov, f, kljuc) }
+    }
+
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 5): sifrirana datoteka, ki je s PRAVIM kljucem ni mogoce prebrati (okvara, drug kljuc),
+     * se zavrze skupaj z opisom in pomnilnikom, da jo pripravi() prenese znova (premor I5 in meja 1-krat na minuto veljata). Brez kljuca
+     * (Keystore ne dela) ali ce datoteka ni sifrirana, se NE brise nic.
+     */
+    private fun zavrziOkvarjeno(c: Context, naslov: String, f: File, kljuc: ByteArray?) {
+        if (kljuc == null || !IptvSifrirano.jeSifrirana(f)) return
+        synchronized(IptvSifrirano) { f.delete(); opis(c, naslov).delete(); podatki.remove(naslov) }
+        android.util.Log.i("SafeerOsMedia", "seznam IPTV: sifrirana datoteka neberljiva, zavrzena (prenos znova)")
     }
 
     /** Kartica kanala: logo, ime brez tehnicnih pripon, tok (HLS), zvrst in jezik; [Jamendo.Skladba.streznik] = seznam, iz katerega je. */

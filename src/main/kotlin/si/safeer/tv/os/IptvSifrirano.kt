@@ -119,6 +119,17 @@ object IptvSifrirano {
      * nato zamenjava. Ob kakrsnikoli tezavi (brez kljuca, napaka pisanja) ostane STARA datoteka nedotaknjena - seznam ne izgine.
      * Vrne true, ce je datoteka po klicu sifrirana.
      */
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 4): zamenjava [cilj] z [tmp] brez vmesnega brisanja cilja (ob odpovedi ostane stara datoteka).
+     * Atomarno, kjer datotecni sistem to zna (notranji pomnilnik); USB (FAT) ne zna, tam REPLACE_EXISTING. Klici ob zamenjavi
+     * morajo biti pod skupnim zaklepom (`synchronized(IptvSifrirano)`), da migracija ne prepise svezega prenosa s staro vsebino.
+     */
+    fun zamenjaj(tmp: File, cilj: File): Boolean = try {
+        try { java.nio.file.Files.move(tmp.toPath(), cilj.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
+        catch (_: java.nio.file.AtomicMoveNotSupportedException) { java.nio.file.Files.move(tmp.toPath(), cilj.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+        true
+    } catch (_: Exception) { false }
+
     fun migriraj(f: File, kljuc: ByteArray?): Boolean {
         if (!f.exists()) return false
         if (jeSifrirana(f)) return true
@@ -128,7 +139,7 @@ object IptvSifrirano {
             val prej = odtis(f, null)
             bralnik(f, null).use { r -> pisalec(tmp, kljuc).use { w -> r.copyTo(w) } }
             if (!MessageDigest.isEqual(prej, odtis(tmp, kljuc))) { tmp.delete(); return false }
-            if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) { tmp.delete(); return false } }
+            if (!zamenjaj(tmp, f)) { tmp.delete(); return false }
             true
         } catch (_: Exception) { tmp.delete(); false }
     }
