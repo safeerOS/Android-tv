@@ -239,7 +239,6 @@ class QrPrijavaActivity : Activity() {
             povezava.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
             try {
                 povezava.requestMethod = "POST"
-                povezava.instanceFollowRedirects = false   // zeton in skrivnost ne smeta za preusmeritvijo na drug naslov
                 povezava.connectTimeout = 5000
                 povezava.readTimeout = 8000
                 povezava.setRequestProperty("x-safeer-token", HubPairing.token(this).orEmpty())
@@ -250,7 +249,7 @@ class QrPrijavaActivity : Activity() {
                 val status = povezava.responseCode
                 videni = zaupnik.videni
                 val tok = if (status >= 400) povezava.errorStream else povezava.inputStream
-                val vsebina = tok?.use { si.safeer.tv.cast.OmejenoBranje.beri(it) }.orEmpty()
+                val vsebina = tok?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 (try { JSONObject(vsebina) } catch (_: Exception) { JSONObject() }) to videni
             } finally {
                 povezava.disconnect()
