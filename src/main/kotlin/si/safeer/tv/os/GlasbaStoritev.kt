@@ -237,7 +237,7 @@ class GlasbaStoritev : Service() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 igraZadnje = predvajalnik?.let { teceLokalno(it) } ?: isPlaying
-                if (isPlaying) { zacelo = true; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
+                if (isPlaying) { zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
                 // Naloga 75: pregled kanalov dodatkov v ozadju ne tece med predvajanjem.
                 if (isPlaying) PregledKanalov.ustavi("predvajanje")
                 // Naloga 64: nas predvajalnik igra - WebView-ji, ki so iskali tok, in njihov izrisovalnik (~178 MB) niso vec
@@ -327,7 +327,27 @@ class GlasbaStoritev : Service() {
                     YoutubeVrstaPravila.tokZavrnjen(httpKoda(error), YoutubeZvok.jeYoutube(vVrsti))) {
                     Log.i("SafeerOsMedia", "youtube: tok zavrnjen (http=${httpKoda(error)}), spletna stran")
                     YoutubeZvok.tokZavrnjen(vVrsti)
+                    // Pregled TV 242 (B1): sredi skladbe stran nadaljuje na istem mestu (ob zacetku null = od 0).
+                    // zacetekPoskusa velja za prvo skladbo vrste: ce je ze kaj igralo, ga ne uporabimo (zastarel za pozneje).
+                    zacetekSpleta = YoutubeVrstaPravila.mestoZaStran(p.currentPosition, if (zacelo) 0L else zacetekPoskusa)?.let { vVrsti.id to it }
                     zacniSplet(vVrsti.copy(zvok = "", mime = ""), true)
+                    return
+                }
+                // Pregled TV 242 (B3): izpad povezave sredi skladbe najprej ponovi na istem mestu, sele nato preskok na naslednjo.
+                // Lastnik 21. 11. 2026: tezava s povezavo sredi predvajanja - cez 1 s se predvajalnik znova poveze z ISTIM tokom
+                // na istem mestu, da uporabnik tezave ne opazi. Ce tudi to odpove, sledi drug vir (rezerva, druga izdaja) na istem
+                // mestu. Ponovitev najvec enkrat na 15 s (ce se tok vrne in takoj spet pade, gre naprej na drug vir).
+                val zdajPon = android.os.SystemClock.uptimeMillis()
+                val mestoPon = p.currentPosition   // zacelo = true: mesto je pravo; zacetekPoskusa je samo za prvo skladbo vrste
+                // Pavza uporabnika ustavi ponovitev samo pri vrsti z naslednjo skladbo; pri filmu (brez naslednje) velja odlocitev 21. 11.
+                val zeliIgrati = p.playWhenReady || !(p.hasNextMediaItem() || spletnaVrsta.size > spletniIndeks + 1)
+                if (enota != null && YoutubeVrstaPravila.ponoviNaMestu(zacelo, zeliIgrati, error.errorCode, mestoPon, zdajPon, zadnjaPonovitev)) {
+                    zadnjaPonovitev = zdajPon
+                    val idPon = enota.id
+                    Log.i("SafeerOsMedia", "povezava odpovedala (koda=${error.errorCode}): ponovni poskus istega toka cez 1 s, mesto=$mestoPon")
+                    android.os.Handler(mainLooper).postDelayed({
+                        if (exo === p && trenutna()?.id == idPon) { p.seekTo(mestoPon); p.prepare(); p.play() }
+                    }, 1_000)
                     return
                 }
                 // Brez konca preskakovanja: najvec NAJVEC_ZAPOREDNIH_NAPAK zapored in samo, ce uporabnik ni ustavil.
@@ -351,20 +371,6 @@ class GlasbaStoritev : Service() {
                     if (OsPravila.brezMenjaveVira(enota?.video == true, PredvajanjeActivity.odprt, SprotnaPomoc.jeNapakaDekodiranja(error))) {
                         Log.i("SafeerOsMedia", "napaka dekodiranja brez zaslona predvajanja: vir ostane, mesto=${p.currentPosition}")
                         p.pause()
-                        return
-                    }
-                    // Lastnik 21. 11. 2026: tezava s povezavo sredi predvajanja - cez 1 s se predvajalnik znova poveze z ISTIM tokom
-                    // na istem mestu, da uporabnik tezave ne opazi. Ce tudi to odpove, sledi drug vir (rezerva, druga izdaja) na istem
-                    // mestu. Ponovitev najvec enkrat na 15 s (ce se tok vrne in takoj spet pade, gre naprej na drug vir).
-                    val zdajPon = android.os.SystemClock.uptimeMillis()
-                    val mestoPon = maxOf(p.currentPosition, zacetekPoskusa)
-                    if (zacelo && error.errorCode in 2000..2999 && mestoPon > 5_000 && zdajPon - zadnjaPonovitev > 15_000 && enota != null) {
-                        zadnjaPonovitev = zdajPon
-                        val idPon = enota.id
-                        Log.i("SafeerOsMedia", "povezava odpovedala (koda=${error.errorCode}): ponovni poskus istega toka cez 1 s, mesto=$mestoPon")
-                        android.os.Handler(mainLooper).postDelayed({
-                            if (exo === p && trenutna()?.id == idPon) { p.seekTo(mestoPon); p.prepare(); p.play() }
-                        }, 1_000)
                         return
                     }
                     // Film iz dodatka ima rezervne tokove (naslednji najboljsi): poskusimo jih po vrsti, brez vprasanj.

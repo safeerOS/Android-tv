@@ -141,8 +141,28 @@ object YoutubeVrstaPravila {
     fun ozadjeStoji(zelja: Boolean, igralObOdhodu: Boolean, polozajObOdhodu: Long, polozajZdaj: Long, odOdhodaMs: Long): Boolean =
         zelja && igralObOdhodu && odOdhodaMs >= ROK_OZADJA_MS && polozajZdaj <= polozajObOdhodu
 
-    /** Ko YouTube tok zavrne, gredo tudi naslednje skladbe toliko casa naravnost na stran (vsaka bi sicer izgubila ~4 s). */
+    /** Toliko casa po zavrnitvi toka gre ta posnetek (ob drugi zavrnitvi drugega posnetka vsi) naravnost na stran (vsak bi sicer izgubil ~4 s). */
     const val ZAVRNJEN_VELJA_MS = 30 * 60_000L
+
+    /**
+     * Pregled TV 242 (B1): ko skladba sredi predvajanja preide z Media3 na stran (403/410), mora stran nadaljevati na istem
+     * mestu, ne od 0. Vrne mesto (ms) za nadaljevanje ali null (zacetek skladbe / neznan polozaj).
+     */
+    fun mestoZaStran(trenutnoMs: Long, zacetekPoskusaMs: Long): Long? = maxOf(trenutnoMs, zacetekPoskusaMs).takeIf { it > 0L }
+
+    /**
+     * Pregled TV 242 (B3): kratek izpad omrezja (koda 2xxx) sredi skladbe, ki je ze igrala, se najprej poskusi znova na
+     * istem mestu (najvec enkrat na 15 s); sele nato preskok. Samo ce uporabnik zeli igrati.
+     */
+    fun ponoviNaMestu(zacelo: Boolean, zeliIgrati: Boolean, koda: Int, mestoMs: Long, zdajMs: Long, zadnjaMs: Long): Boolean =
+        zacelo && zeliIgrati && koda in 2000..2999 && mestoMs > 5_000L && zdajMs - zadnjaMs > 15_000L
+
+    /**
+     * Pregled TV 242 (B4): ena zavrnitev (potekel naslov enega posnetka) ne sme poslati VSEH skladb na stran. Za vse
+     * velja sele zavrnitev DRUGEGA posnetka v [ZAVRNJEN_VELJA_MS] po prejsnji; ista skladba gre na stran vedno.
+     */
+    fun zavrnitevZaVse(prejsnjiId: String?, prejsnjiMs: Long, idZdaj: String?, zdajMs: Long): Boolean =
+        prejsnjiId != null && idZdaj != null && prejsnjiId != idZdaj && zdajMs - prejsnjiMs < ZAVRNJEN_VELJA_MS
 
     /** Najvec napak predvajalnika zapored, nato predvajanje obstane z razlogom (ne preleti cele vrste brez zvoka). */
     const val NAJVEC_ZAPOREDNIH_NAPAK = 3
@@ -168,4 +188,29 @@ object YoutubeVrstaPravila {
      */
     fun posameznoPrekMedia3(jeYoutube: Boolean, video: Boolean, dovoliPrevzem: Boolean): Boolean =
         dovoliPrevzem && kotVrsta(jeYoutube, video)
+}
+
+/**
+ * Znak zavrnitve toka YouTube (pregled TV 242 B4, lastnik 13. 12. 2026): zavrnjena skladba gre na stran, vse ostale sele ob
+ * zavrnitvi DRUGEGA posnetka v [YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS]; uspesno predvajanje ([uspeh]) stevec ponastavi.
+ */
+class ZnakZavrnitve {
+    private var prviId: String? = null
+    private var prviMs = 0L
+    private var zadnjiId: String? = null
+    private var zadnjiMs = 0L
+    private var vseMs = 0L
+
+    @Synchronized fun zavrni(id: String?, zdajMs: Long) {
+        if (YoutubeVrstaPravila.zavrnitevZaVse(prviId, prviMs, id, zdajMs)) vseMs = zdajMs
+        prviId = id; prviMs = zdajMs; zadnjiId = id; zadnjiMs = zdajMs
+    }
+
+    /** Tok je uspesno zaigral: stevec in znak za vse odpadeta; ze zavrnjena skladba ostane na strani do izteka. */
+    @Synchronized fun uspeh() { prviId = null; vseMs = 0L }
+
+    @Synchronized fun velja(id: String, zdajMs: Long): Boolean {
+        val rok = YoutubeVrstaPravila.ZAVRNJEN_VELJA_MS
+        return (vseMs != 0L && zdajMs - vseMs < rok) || (zadnjiId == id && zadnjiMs != 0L && zdajMs - zadnjiMs < rok)
+    }
 }
