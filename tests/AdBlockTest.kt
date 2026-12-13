@@ -62,6 +62,9 @@ private val PRIMERI = listOf(
     // --- splosne oglasne poti pri nezaupanja vrednih gostiteljih ---
     Primer("https://neznanastran.si/ads.js", true, "pot /ads.js"),
     Primer("https://neznanastran.si/pixel.gif", true, "sledilna pika"),
+    // Pregled TV 242 (E4): vgrajena pravila poti ne smejo izprazniti strani, ki jo uporabnik odpre (glavni okvir).
+    Primer("https://neznanastran.si/pixel.html", false, "stran /pixel. v glavnem okvirju", glavniOkvir = true),
+    Primer("https://neznanastran.si/metrika/porocilo", false, "stran /metrika v glavnem okvirju", glavniOkvir = true),
     Primer("https://neznanastran.si/adservice.php", true, "adservice"),
 
     // --- kar mora ostati dosegljivo ---

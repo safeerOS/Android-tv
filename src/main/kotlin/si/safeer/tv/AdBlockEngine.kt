@@ -245,11 +245,11 @@ object AdBlockEngine {
     fun shouldBlockUrl(url: String): Boolean {
         if (!isEnabled || url.isEmpty()) return false
         val lower = url.lowercase()
-        return vgrajenoBlokira(lower, gostiteljIz(lower))
+        return vgrajenoBlokira(lower, gostiteljIz(lower), false)
     }
 
     /** Odlocitev vgrajenih pravil za ze razclenjen naslov. */
-    private fun vgrajenoBlokira(lower: String, host: String): Boolean {
+    private fun vgrajenoBlokira(lower: String, host: String, glavniOkvir: Boolean): Boolean {
 
         // 1. Devtools zaščita (disable-devtool.js vedno blokiraj)
         if (lower.contains("disable-devtool") || lower.contains("devtools-detector")) {
@@ -282,9 +282,10 @@ object AdBlockEngine {
             }
         }
 
-        // 3. Preverjanje poti samo za nezaupanja vredne gostitelje
+        // 3. Preverjanje poti samo za nezaupanja vredne gostitelje. Stran, ki jo uporabnik odpre (glavni okvir), podniz poti
+        // ne izprazni (pregled TV 242, E4: https://x.si/pixel.html je prazna stran brez razlage).
         for (pattern in BLOCKED_PATH_PATTERNS) {
-            if (lower.contains(pattern)) {
+            if (!glavniOkvir && lower.contains(pattern)) {
                 return true
             }
         }
@@ -367,7 +368,7 @@ object AdBlockEngine {
 
         // Naslov razclenimo enkrat; oba sloja dobita isti rezultat.
         val host = gostiteljIz(lower)
-        val vgrajeno = url.isNotEmpty() && vgrajenoBlokira(lower, host)
+        val vgrajeno = url.isNotEmpty() && vgrajenoBlokira(lower, host, isMainFrame)
         val poSeznamih = !vgrajeno && !isMainFrame && !jeZaupanjaVreden(host) &&
             filterListBlocks(url, pageUrl, accept, isMainFrame)
 
