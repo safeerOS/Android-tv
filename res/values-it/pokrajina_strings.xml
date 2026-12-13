@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Torna al launcher precedente</string>
     <string name="pk_vec">Altro</string>
     <string name="pk_varen_rob">Margine sicuro dello schermo</string>
+    <string name="pk_trgovina_nezaupana">Safeer Store su questo dispositivo non è firmato con la chiave Safeer, quindi non è stato aperto. Rimuovilo nelle Impostazioni e installa l\'originale dalla tessera.</string>
+    <string name="pk_trgovina_brez_zagona">Safeer Store non ha una schermata di avvio. Reinstallalo dalla tessera.</string>
 </resources>

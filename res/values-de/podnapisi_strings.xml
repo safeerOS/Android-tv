@@ -18,4 +18,5 @@
     <string name="podnapisi_ni_najdenih">Keine Untertitel gefunden</string>
     <string name="podnapisi_videa">Untertitel im Video …</string>
     <string name="podnapisi_ne_gre">Diesem Stream lassen sich keine Untertitel hinzufügen</string>
+    <string name="podnapisi_samo_slikovni">Bildbasierte Untertitel (PGS, VobSub, DVB) werden nicht unterstützt</string>
 </resources>

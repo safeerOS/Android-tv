@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Retour au lanceur précédent</string>
     <string name="pk_vec">Plus</string>
     <string name="pk_varen_rob">Marge de sécurité de l\'écran</string>
+    <string name="pk_trgovina_nezaupana">Safeer Store sur cet appareil n\'est pas signé avec la clé Safeer, il n\'a donc pas été ouvert. Supprimez-le dans les Paramètres et installez l\'original depuis la vignette.</string>
+    <string name="pk_trgovina_brez_zagona">Safeer Store n\'a pas d\'écran de lancement. Réinstallez-le depuis la vignette.</string>
 </resources>

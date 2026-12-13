@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Return to previous launcher</string>
     <string name="pk_vec">More</string>
     <string name="pk_varen_rob">Safe screen margin</string>
+    <string name="pk_trgovina_nezaupana">Safeer Store on this device is not signed by Safeer, so it was not opened. Remove it in Settings and install the original from the tile.</string>
+    <string name="pk_trgovina_brez_zagona">Safeer Store has no launchable screen. Reinstall it from the tile.</string>
 </resources>

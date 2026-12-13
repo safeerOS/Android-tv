@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Vrnitev prejšnjega zaganjalnika</string>
     <string name="pk_vec">Več</string>
     <string name="pk_varen_rob">Varen rob zaslona</string>
+    <string name="pk_trgovina_nezaupana">Safeer Store na tej napravi ni podpisan s Safeerjevim ključem, zato ni bil odprt. Odstranite ga v Nastavitvah in namestite izvirnik prek ploščice.</string>
+    <string name="pk_trgovina_brez_zagona">Safeer Store nima zagonskega zaslona. Namestite ga znova prek ploščice.</string>
 </resources>

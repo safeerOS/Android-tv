@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Zum vorherigen Launcher zurückkehren</string>
     <string name="pk_vec">Mehr</string>
     <string name="pk_varen_rob">Sicherer Bildschirmrand</string>
+    <string name="pk_trgovina_nezaupana">Der Safeer Store auf diesem Gerät ist nicht mit dem Safeer-Schlüssel signiert und wurde deshalb nicht geöffnet. Entfernen Sie ihn in den Einstellungen und installieren Sie das Original über die Kachel.</string>
+    <string name="pk_trgovina_brez_zagona">Der Safeer Store hat keinen startbaren Bildschirm. Installieren Sie ihn über die Kachel neu.</string>
 </resources>

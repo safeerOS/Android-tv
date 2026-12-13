@@ -29,8 +29,20 @@ private fun preveriTrgovino() {
     preveriEnako("trgovina: ze pripeta -> brez podvojene", false, PokrajinaPravila.trgovinaPloscica(true, true, listOf("yt", t)))
     preveriEnako("trgovina: telefon/tablica -> brez", false, PokrajinaPravila.trgovinaPloscica(false, true, emptyList()))
     preveriEnako("trgovina: ne smo Safeer OS (TV brskalnik) -> brez", false, PokrajinaPravila.trgovinaPloscica(true, false, emptyList()))
-    preveriEnako("trgovina: klik, namescena -> odpri", PokrajinaPravila.TrgovinaKlik.ODPRI, PokrajinaPravila.trgovinaKlik(true))
-    preveriEnako("trgovina: klik, ni namescena -> ponudi namestitev", PokrajinaPravila.TrgovinaKlik.NAMESTI, PokrajinaPravila.trgovinaKlik(false))
+    val K = object { val ODPRI = PokrajinaPravila.TrgovinaKlik.ODPRI; val NAMESTI = PokrajinaPravila.TrgovinaKlik.NAMESTI; val POSODOBI = PokrajinaPravila.TrgovinaKlik.POSODOBI; val NEZAUPANA = PokrajinaPravila.TrgovinaKlik.NEZAUPANA; val BREZ_ZAGONA = PokrajinaPravila.TrgovinaKlik.BREZ_ZAGONA }
+    val lastnik = setOf(PokrajinaPravila.TRGOVINA_PODPIS_SHA256)
+    val tuj = setOf("00".repeat(32))
+    preveriEnako("trgovina: klik, namescena 77 + lastnikov podpis -> odpri", K.ODPRI, PokrajinaPravila.trgovinaKlik(true, 77, lastnik, true))
+    preveriEnako("trgovina: klik, ni namescena -> ponudi namestitev", K.NAMESTI, PokrajinaPravila.trgovinaKlik(false, 0, emptySet(), false))
+    preveriEnako("trgovina: starejsa od 77 -> posodobitev", K.POSODOBI, PokrajinaPravila.trgovinaKlik(true, 76, lastnik, true))
+    preveriEnako("trgovina: novejsa od 77 -> odpri", K.ODPRI, PokrajinaPravila.trgovinaKlik(true, 90, lastnik, true))
+    preveriEnako("trgovina: tuj podpis -> ne odpri", K.NEZAUPANA, PokrajinaPravila.trgovinaKlik(true, 77, tuj, true))
+    preveriEnako("trgovina: tuj podpis in stara -> ne posodabljaj, opozori", K.NEZAUPANA, PokrajinaPravila.trgovinaKlik(true, 10, tuj, true))
+    preveriEnako("trgovina: podpisa ni mogoce prebrati -> ne odpri", K.NEZAUPANA, PokrajinaPravila.trgovinaKlik(true, 77, emptySet(), true))
+    preveriEnako("trgovina: eden tujih med podpisniki -> ne odpri", K.NEZAUPANA, PokrajinaPravila.trgovinaKlik(true, 77, lastnik + tuj, true))
+    preveriEnako("trgovina: brez zaganjalne dejavnosti -> sporocilo", K.BREZ_ZAGONA, PokrajinaPravila.trgovinaKlik(true, 77, lastnik, false))
+    preveriEnako("trgovina: odtis z dvopicji in velikimi crkami", true, PokrajinaPravila.podpisLastnikov(listOf("e7808780c6f492adc60036be680667cf74bde44164b5c63179e1d0f7bdfd7e16".uppercase().chunked(2).joinToString(":"))))
+    preveriEnako("trgovina: prazen odtis ni zaupan", false, PokrajinaPravila.podpisLastnikov(emptyList()))
 }
 
 fun main() {

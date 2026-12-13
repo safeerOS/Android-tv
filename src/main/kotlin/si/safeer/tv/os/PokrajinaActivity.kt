@@ -2130,12 +2130,17 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
         if (PokrajinaPravila.trgovinaPloscica(Sosed.jeTelevizor(this), Sosed.smoOs(this), vrsta)) {
             val v = kartica(Aplikacije.ikonaIzPomnilnika(Sosed.TRGOVINA), R.drawable.os_ikona_mreza, getString(R.string.os_trgovina_ime)) { _ ->
                 if (premikam != null) { koncajPremikanje(); return@kartica }
-                when (PokrajinaPravila.trgovinaKlik(Sosed.namescen(this, Sosed.TRGOVINA))) {
-                    PokrajinaPravila.TrgovinaKlik.ODPRI -> {
-                        val zagon = packageManager.getLeanbackLaunchIntentForPackage(Sosed.TRGOVINA) ?: packageManager.getLaunchIntentForPackage(Sosed.TRGOVINA)
-                        if (zagon != null) preveriInOdpri(Sosed.TRGOVINA, zagon.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    PokrajinaPravila.TrgovinaKlik.NAMESTI -> KompletNamestitev.namesti(this, listOf(Sosed.TRGOVINA))
+                // Pregled 12. 12. 2026: nameščena trgovina se ne odpre kar tiho - preveri podpis, razlicico in zaganjalno dejavnost.
+                val zagon = packageManager.getLeanbackLaunchIntentForPackage(Sosed.TRGOVINA) ?: packageManager.getLaunchIntentForPackage(Sosed.TRGOVINA)
+                val koda = try { packageManager.getPackageInfo(Sosed.TRGOVINA, 0).longVersionCode } catch (_: Throwable) { 0L }
+                val odtisi = NamestitevSeja.podpisnikiPaketa(this, Sosed.TRGOVINA).orEmpty()
+                val prisotna = try { packageManager.getPackageInfo(Sosed.TRGOVINA, 0); true } catch (_: Throwable) { false }
+                when (PokrajinaPravila.trgovinaKlik(prisotna, koda, odtisi, zagon != null)) {
+                    PokrajinaPravila.TrgovinaKlik.ODPRI -> if (zagon != null) preveriInOdpri(Sosed.TRGOVINA, zagon.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    PokrajinaPravila.TrgovinaKlik.NAMESTI, PokrajinaPravila.TrgovinaKlik.POSODOBI -> KompletNamestitev.namesti(this, listOf(Sosed.TRGOVINA))
+                    PokrajinaPravila.TrgovinaKlik.NEZAUPANA -> android.app.AlertDialog.Builder(this).setTitle(R.string.os_trgovina_ime)
+                        .setMessage(R.string.pk_trgovina_nezaupana).setPositiveButton(android.R.string.ok, null).show()
+                    PokrajinaPravila.TrgovinaKlik.BREZ_ZAGONA -> Toast.makeText(this, R.string.pk_trgovina_brez_zagona, Toast.LENGTH_LONG).show()
                 }
             }
             v.tag = "trgovina"

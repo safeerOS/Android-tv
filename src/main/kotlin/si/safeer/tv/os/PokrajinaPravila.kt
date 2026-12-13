@@ -258,10 +258,31 @@ object PokrajinaPravila {
      */
     fun trgovinaPloscica(jeTv: Boolean, smoOs: Boolean, vrsta: List<String>): Boolean = jeTv && smoOs && Sosed.TRGOVINA !in vrsta
 
-    enum class TrgovinaKlik { ODPRI, NAMESTI }
+    /** Najnizja koda razlicice Safeer Store, ki jo ta izdaja zahteva (APK 4.8.5, versionCode 77). */
+    const val TRGOVINA_NAJNIZJA_KODA = 77L
 
-    /** Klik na ploscico: namescena trgovina se odpre, sicer ponudimo namestitev (KompletNamestitev, brez novih odvisnosti). */
-    fun trgovinaKlik(namescena: Boolean): TrgovinaKlik = if (namescena) TrgovinaKlik.ODPRI else TrgovinaKlik.NAMESTI
+    /** SHA-256 potrdila, s katerim je podpisana prava Safeer Store (lastnik); izmerjeno na APK 4.8.5 s testnega telefona. */
+    const val TRGOVINA_PODPIS_SHA256 = "e7808780c6f492adc60036be680667cf74bde44164b5c63179e1d0f7bdfd7e16"
+
+    enum class TrgovinaKlik { ODPRI, NAMESTI, POSODOBI, NEZAUPANA, BREZ_ZAGONA }
+
+    /** SHA-256 odtisi podpisnikov so vsi lastnikov odtis (brez razlike velikosti crk, z dvopicji ali brez); prazno ni zaupanja. */
+    fun podpisLastnikov(odtisi: Collection<String>): Boolean =
+        odtisi.isNotEmpty() && odtisi.all { NamestitevPravila.enakaVsota(it.replace(":", ""), TRGOVINA_PODPIS_SHA256) }
+
+    /**
+     * Klik na ploscico (pregled 12. 12. 2026): ni je -> namestitev; podpis ni lastnikov -> NE odpremo (opozorilo; Android ob
+     * namestitvi iste vrste vseeno zavrne tuj podpis); starejsa od [TRGOVINA_NAJNIZJA_KODA] -> posodobitev (isti tok kot
+     * namestitev, KompletNamestitev); brez zaganjalne dejavnosti -> sporocilo; sicer odpri. [odtisi] = odtisi podpisnikov
+     * namescenega paketa (prazno, ce jih ni bilo mogoce prebrati).
+     */
+    fun trgovinaKlik(namescena: Boolean, koda: Long, odtisi: Collection<String>, imaZagon: Boolean): TrgovinaKlik = when {
+        !namescena -> TrgovinaKlik.NAMESTI
+        !podpisLastnikov(odtisi) -> TrgovinaKlik.NEZAUPANA
+        koda < TRGOVINA_NAJNIZJA_KODA -> TrgovinaKlik.POSODOBI
+        !imaZagon -> TrgovinaKlik.BREZ_ZAGONA
+        else -> TrgovinaKlik.ODPRI
+    }
 
     /** Premik plosce [id] za [korak] mest (-1 levo, +1 desno); null, ce se nic ne spremeni (rob vrstice, ni v vrstici). */
     fun premakni(vrsta: List<String>, id: String, korak: Int): List<String>? {

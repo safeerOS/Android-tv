@@ -7,6 +7,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.text.SpannableStringBuilder
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -324,6 +325,11 @@ object Podnapisi {
     /** Izbira: Izklopljeno ali eden od podnapisov. Izbira velja tudi za naslednje videe. */
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
         val posnetki = posnetki(p)   // tudi brez sledi: vrstica »Izklopljeno« ostane
+        val vse = try { p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } } catch (_: Throwable) { emptyList() }
+        // Lastnik na TV vidi dejanske vrednosti slikovnih sledi (adb logcat -s SafeerPodnapisi).
+        vse.filter { !PodnapisiPravila.besedilnaSled(it.sampleMimeType, it.codecs) }
+            .forEach { Log.i("SafeerPodnapisi", "slikovna sled: sampleMimeType=${it.sampleMimeType} codecs=${it.codecs} jezik=${it.language}") }
+        val samoSlikovne = posnetki.isEmpty() && PodnapisiPravila.samoSlikovne(vse.map { it.sampleMimeType to it.codecs })
         val imena = listOf(a.getString(R.string.podnapisi_izklop)) + posnetki.mapIndexed { k, (g, i) ->
             val f = g.getTrackFormat(i)
             listOfNotNull(f.label?.ifBlank { null } ?: imeJezika(a, f.language.orEmpty()).ifBlank { null },
@@ -331,10 +337,12 @@ object Podnapisi {
                 .joinToString(" · ").ifBlank { a.getString(R.string.podnapisi_st, k + 1) }
         }
         // Zamik je PRVA vrstica (lastnik 14. 11. 2026: gumba ni nasel - bil je zadnji, pod vsemi jeziki).
+        val vrstice = listOf(vrsticaZamika(a, p)) + imena + (if (samoSlikovne) listOf(a.getString(R.string.podnapisi_samo_slikovni)) else emptyList())
         val trenutni = posnetki.indexOfFirst { (g, i) -> g.isTrackSelected(i) } + 2
         AlertDialog.Builder(a).setTitle(R.string.podnapisi_naslov)
-            .setSingleChoiceItems((listOf(vrsticaZamika(a, p)) + imena).toTypedArray(), trenutni) { d, izbira ->
+            .setSingleChoiceItems(vrstice.toTypedArray(), trenutni) { d, izbira ->
                 if (izbira == 0) { d.dismiss(); pokaziZamik(a); return@setSingleChoiceItems }
+                if (izbira >= imena.size + 1) { d.dismiss(); return@setSingleChoiceItems }   // vrstica z obvestilom o slikovnih sledeh
                 val k = izbira - 1
                 val gradnik = p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 if (k == 0) {

@@ -18,4 +18,5 @@
     <string name="podnapisi_ni_najdenih">Nessun sottotitolo trovato</string>
     <string name="podnapisi_videa">Sottotitoli nel video…</string>
     <string name="podnapisi_ne_gre">Non è possibile aggiungere sottotitoli a questo flusso</string>
+    <string name="podnapisi_samo_slikovni">I sottotitoli a immagini (PGS, VobSub, DVB) non sono supportati</string>
 </resources>

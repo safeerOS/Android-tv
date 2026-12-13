@@ -32,5 +32,16 @@ fun main() {
     check(p.cakajoci("a", "a", premor = true, izklopljeno = true) == PodnapisiPravila.ObPremoru.POCISTI) { "izklop ob premoru ne sme vklopiti" }
     check(p.cakajoci("a", "a", premor = false, izklopljeno = true) == PodnapisiPravila.ObPremoru.POCISTI) { "izklop med igranjem pocisti cakajoci" }
     check(!p.samodejniDovoljen(izklopljeno = true) && p.samodejniDovoljen(izklopljeno = false))
+    // F2 (B2): primerjava brez razlike velikosti crk in "vsebuje" (codecs ni nujno cel mime); vec kodekov v enem nizu.
+    check(!p.besedilnaSled("application/x-media3-cues", "PGS")) { "codecs »PGS«" }
+    check(!p.besedilnaSled("application/x-media3-cues", "dvb_subtitle")) { "codecs »dvb_subtitle«" }
+    check(!p.besedilnaSled("application/x-media3-cues", "VobSub")) { "codecs »VobSub«" }
+    check(!p.besedilnaSled("application/x-media3-cues", "text/x-ssa, application/pgs")) { "pgs med vec kodeki" }
+    check(!p.besedilnaSled("application/x-pgs") && !p.besedilnaSled("video/mp2t;dvb"))
+    check(p.besedilnaSled("application/x-media3-cues", "text/vtt") && p.besedilnaSled("text/x-ssa", "ssa"))
+    // F2 (B1): datoteka samo s slikovnimi sledmi dobi obvestilo; mesana ali brez sledi ne.
+    check(p.samoSlikovne(listOf("application/x-media3-cues" to "application/pgs", "application/x-media3-cues" to "PGS")))
+    check(!p.samoSlikovne(listOf("application/x-media3-cues" to "application/pgs", "application/x-media3-cues" to "application/x-subrip")))
+    check(!p.samoSlikovne(emptyList())) { "brez sledi: ni obvestila" }
     println("PodnapisiPravilaTest OK")
 }

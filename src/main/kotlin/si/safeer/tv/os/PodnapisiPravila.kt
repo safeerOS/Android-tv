@@ -2,15 +2,22 @@ package si.safeer.tv.os
 
 /** Pravila podnapisov v predvajalnikih brez Androida (izklop, slikovne sledi, cakajoci samodejni podnapis). */
 object PodnapisiPravila {
-    private val SLIKOVNI = setOf("application/pgs", "application/dvbsubs", "application/vobsub")
+    // Delci mime/codecs, ki pomenijo slikovno sled (PGS, VobSub, DVB); primerjava brez razlike velikosti crk in z "vsebuje",
+    // ker Format.codecs na napravah ni zagotovljen v obliki »application/pgs« (lastnik pregled 12. 12. 2026).
+    private val SLIKOVNI = listOf("pgs", "vobsub", "dvb")
 
     /**
-     * Slikovne sledi (PGS, DVB, VobSub) prikaz podnapisov izpusti (Podnapisi.Prikaz.onCues), zato niso besedilne; neznan mime ostane.
+     * Slikovne sledi (PGS, DVB, VobSub) prikaz podnapisov izpusti (Podnapisi.Prikaz.onCues, TextView), zato niso besedilne in jih
+     * meni podnapisov NE ponuja (postena omejitev: bitmap prikaza ni); neznan mime ostane.
      * Pri razclenjevanju med branjem (setSubtitleParserFactory) Media3 vgrajeno sled pokaze kot application/x-media3-cues, izvirni mime pa
-     * ostane v [kodeki] (Format.codecs), zato gledamo oboje.
+     * ostane v [kodeki] (Format.codecs, lahko tudi vec, loceno z vejico), zato gledamo oboje.
      */
     fun besedilnaSled(mime: String?, kodeki: String? = null): Boolean =
-        mime?.lowercase() !in SLIKOVNI && kodeki?.split(',')?.none { it.trim().lowercase() in SLIKOVNI } != false
+        listOfNotNull(mime, kodeki).none { n -> val m = n.lowercase(); SLIKOVNI.any { it in m } }
+
+    /** Datoteka ima podnapisne sledi, vendar samo slikovne (uporabniku povemo, da niso podprte). Brez sledi: false. */
+    fun samoSlikovne(sledi: List<Pair<String?, String?>>): Boolean =
+        sledi.isNotEmpty() && sledi.none { (m, k) -> besedilnaSled(m, k) }
 
     /** Gumb za podnapise je pri videu vedno viden: izklop mora biti dosegljiv tudi, ko sledi se ni (ali je samo slikovna). */
     @Suppress("UNUSED_PARAMETER")

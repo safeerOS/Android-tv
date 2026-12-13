@@ -25,4 +25,6 @@
     <string name="pk_zaganjalnik_opusti">Volver al lanzador anterior</string>
     <string name="pk_vec">Más</string>
     <string name="pk_varen_rob">Margen seguro de pantalla</string>
+    <string name="pk_trgovina_nezaupana">Safeer Store en este dispositivo no está firmado con la clave de Safeer, por eso no se abrió. Elimínelo en Ajustes e instale el original desde el icono.</string>
+    <string name="pk_trgovina_brez_zagona">Safeer Store no tiene pantalla de inicio. Reinstálelo desde el icono.</string>
 </resources>

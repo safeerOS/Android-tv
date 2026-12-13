@@ -18,4 +18,5 @@
     <string name="podnapisi_ni_najdenih">Ni podnapisov</string>
     <string name="podnapisi_videa">Podnapisi v videu …</string>
     <string name="podnapisi_ne_gre">Temu toku podnapisov ni mogoče dodati</string>
+    <string name="podnapisi_samo_slikovni">Slikovni podnapisi (PGS, VobSub, DVB) niso podprti</string>
 </resources>
