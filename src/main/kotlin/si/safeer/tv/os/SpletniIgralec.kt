@@ -165,16 +165,21 @@ open class SpletniIgralec protected constructor(
      */
     private val nepreverjeno = YoutubeVrstaPravila.NepreverjenoSledenje()
 
+    /** Sistem javlja, da zvok (STREAM_MUSIC) igra - tudi ko okvir drugega izvora se ni poslal porocila. */
+    private fun zvokIgra(): Boolean = try {
+        (pogled.context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive
+    } catch (_: Throwable) { false }
+
     private fun preveriZastoj() {
         if (zastojJavljen || obZastoju == null || nalozenoOd == 0L) return
         val zdaj = SystemClock.uptimeMillis()
         if (!YoutubeVrstaPravila.zastoj(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno.igra(zdaj),
-                nepreverjeno.dolgIgra(zdaj), nepreverjeno.trajanjeDolgo(), nepreverjeno.tekMs())) return
+                nepreverjeno.dolgIgra(zdaj), nepreverjeno.trajanjeDolgo(), nepreverjeno.tekMs(), zvokIgra())) return
         if (YoutubeVrstaPravila.poZastojuPolnaStran(vgradno)) {
             // Pregled 3. 11. 2026: okvir v roku ni dal polozaja - polna stran watch?v= v isti pogled (nov rok).
             vgradno = false
             nalozenoOd = SystemClock.uptimeMillis()
-            Log.i("SafeerOsMedia", "vgradni predvajalnik brez polozaja v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s, polna stran")
+            Log.i("SafeerOsMedia", "vgradni predvajalnik brez polozaja v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s, polna stran (zvok=${zvokIgra()}, znak=${nepreverjeno.igra(zdaj)})")
             pogled.loadUrl(sk.povezava)
             return
         }

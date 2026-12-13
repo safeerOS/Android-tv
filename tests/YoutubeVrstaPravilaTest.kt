@@ -174,6 +174,12 @@ fun main() {
         x.zavrni("a", 1_000); x.zavrni("b", 2_000); x.uspeh()
         preveriEnako("uspeh po dveh zavrnitvah: vse spet v Media3", false, x.velja("c", 3_000))
     }
+    // 13. 12. 2026 (TV, 16:52): skladba igra, okvir pa se ni javil - sistem javlja aktiven zvok: brez ponovnega nalaganja (zacetek od zacetka).
+    preveriEnako("15 s, zvok igra, brez porocila: ni zastoja", false, P.zastoj(15_000L, 0L, pripravljeno = false, zelja = true, zvokIgra = true))
+    preveriEnako("44 s, zvok igra: se vedno odlog", false, P.zastoj(44_999L, 0L, pripravljeno = false, zelja = true, zvokIgra = true))
+    preveriEnako("45 s, zvok igra, se brez porocila: odlog je mejen, zastoj", true, P.zastoj(45_000L, 0L, pripravljeno = false, zelja = true, zvokIgra = true))
+    preveriEnako("15 s, zvok NE igra: zastoj kot prej", true, P.zastoj(15_000L, 0L, pripravljeno = false, zelja = true, zvokIgra = false))
+    preveriEnako("zvok igra, a uporabnik je na pavzi: brez zastoja", false, P.zastoj(60_000L, 0L, pripravljeno = false, zelja = false, zvokIgra = true))
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

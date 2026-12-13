@@ -33,8 +33,12 @@ object YoutubeVrstaPravila {
      * pa zeli, da igra (pavza ni zastoj). Prej je tak posnetek ostal v BUFFERING za vedno, brez sporocila.
      */
     fun zastoj(odNalaganjaMs: Long, polozajMs: Long, pripravljeno: Boolean, zelja: Boolean, nepreverjenoIgra: Boolean = false,
-               nepreverjenoDolgo: Boolean = false, trajanjeDolgo: Boolean = false, tekMs: Long = odNalaganjaMs): Boolean =
+               nepreverjenoDolgo: Boolean = false, trajanjeDolgo: Boolean = false, tekMs: Long = odNalaganjaMs,
+               zvokIgra: Boolean = false): Boolean =
         zelja && !pripravljeno && polozajMs <= 0L && odNalaganjaMs >= ROK_ZASTOJA_MS &&
+            // 13. 12. 2026 (TV): skladba je igrala, okvir pa prvega porocila se ni poslal - sistem javlja aktiven zvok (STREAM_MUSIC);
+            // ponovno nalaganje bi jo zagnalo od zacetka. Odlog je omejen (rok + podaljsek), potem velja prejsnje pravilo.
+            !(zvokIgra && odNalaganjaMs < ROK_ZASTOJA_MS + NEPREVERJENO_PODALJSEK_MS) &&
             !(nepreverjenoIgra && (
                 odNalaganjaMs < ROK_ZASTOJA_MS + NEPREVERJENO_PODALJSEK_MS ||
                     // dolg posnetek (okvir javi vsaj 90 s) z enakomernim casom: brez meje (skladba, ki igra, se ne preskoci)
