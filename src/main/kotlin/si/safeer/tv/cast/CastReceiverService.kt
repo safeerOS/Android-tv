@@ -748,6 +748,8 @@ class CastReceiverService : Service() {
                     }
                     if (vstopnica.isBlank()) {
                         Log.w(TAG, "Odgovor Controla ne vsebuje vstopnice.")
+                        // Kot pri vsaki drugi napaki povezave: brez ponovnega poskusa bi sprejemnik obtical.
+                        mainHandler.post { odklopljen(); scheduleReconnect() }
                         return
                     }
                     val locilo = if (wsUrl.contains("?")) "&" else "?"

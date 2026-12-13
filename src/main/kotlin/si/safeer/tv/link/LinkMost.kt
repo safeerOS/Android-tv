@@ -214,6 +214,8 @@ class LinkMost(
             return
         }
         try {
+            // Opuscen poskus (uporabnik je zapustil zaslon) bi sicer tiho zavrnil ta klic (HubPairing.tece); enako kot PrijavaActivity.
+            HubPairing.prekini()
             HubPairing.pair(
                 dejavnost, naslov, ime(), imeTeNaprave(),
                 { nacin, koda ->
