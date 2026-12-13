@@ -174,7 +174,7 @@ object MedijskiViri {
     private fun rocni(ctx: Context): List<Vir> {
         preseliSkrivne(ctx)
         val a = try { JSONArray(ctx.getSharedPreferences(NASTAVITVE, Context.MODE_PRIVATE).getString(KLJUC, "[]")) } catch (_: Exception) { JSONArray() }
-        return (0 until a.length()).map { a.getJSONObject(it) }.map { Vir(it.optString("tip"), it.optString("ime"), it.optString("naslov")) }
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Vir(it.optString("tip"), it.optString("ime"), it.optString("naslov")) }
             .map { v ->
                 // Prehod 0.5.108 -> 0.5.109 (izmerjeno 23. 10. 2026 na telefonu): radio-browser.info / tunein.com, dodana pred
                 // nalogo 69, sta shranjena kot spletni strani in Radio ostane prazen. Beremo ju kot imenik postaj.
@@ -418,7 +418,7 @@ object MedijskiViri {
 
     fun seznami(ctx: Context): List<Seznam> {
         val a = try { JSONArray(beri(ctx, SEZNAMI)) } catch (_: Exception) { JSONArray() }
-        return (0 until a.length()).map { a.getJSONObject(it) }.map {
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
             Seznam(it.optString("ime"), beriSkladbe(it.optJSONArray("skladbe")?.toString() ?: "[]"), it.optLong("cas"), it.optString("vir"))
         }.filter { it.ime.isNotBlank() && it.skladbe.isNotEmpty() }
     }
@@ -453,7 +453,7 @@ object MedijskiViri {
     }
 
     /** Shrani seznam (isto ime zamenja); vrne shranjeni seznam ali null, ce v njem ni nicesar shranljivega. */
-    fun shraniSeznam(ctx: Context, ime: String, skladbe: List<Jamendo.Skladba>, vir: String = ""): Seznam? {
+    @Synchronized fun shraniSeznam(ctx: Context, ime: String, skladbe: List<Jamendo.Skladba>, vir: String = ""): Seznam? {
         val sz = Seznam(ime, skladbe.filter { zaSeznam(it) }.map { zaShranjevanje(it) }.distinctBy { it.id }.take(NAJVEC_V_SEZNAMU),
             novCasSeznama(ctx, ime), vir)
         if (sz.skladbe.isEmpty()) return null
@@ -465,7 +465,7 @@ object MedijskiViri {
     const val NAJVEC_V_SEZNAMU = 400
 
     /** Doda skladbo na konec seznama (ustvari ga, ce ga se ni); vrne false, ce je ze na njem ali je ni mogoce shraniti. */
-    fun dodajNaSeznam(ctx: Context, ime: String, s: Jamendo.Skladba): Boolean {
+    @Synchronized fun dodajNaSeznam(ctx: Context, ime: String, s: Jamendo.Skladba): Boolean {
         if (!zaSeznam(s)) return false
         val vsi = seznami(ctx)
         val obstojeci = vsi.firstOrNull { it.ime == ime }
@@ -483,7 +483,7 @@ object MedijskiViri {
      * z istim id-jem); prazen seznam izgine. Nov cas seznama: uskladitev v ozjem krogu ([SeznamiSink]) prenese odstranitev
      * enako kot dodajanje.
      */
-    fun odstraniSSeznama(ctx: Context, ime: String, s: Jamendo.Skladba, mesto: Int = -1) {
+    @Synchronized fun odstraniSSeznama(ctx: Context, ime: String, s: Jamendo.Skladba, mesto: Int = -1) {
         val zdaj = novCasSeznama(ctx, ime)
         val vsi = seznami(ctx).map { if (it.ime == ime) it.copy(skladbe = MeniVsebinePravila.odstraniNaMestu(it.skladbe, mesto, s.id) { x -> x.id }, cas = zdaj) else it }
         if (vsi.any { it.ime == ime && it.skladbe.isEmpty() }) odstraniSeznam(ctx, ime) else pisiSeznami(ctx, vsi)
@@ -508,7 +508,7 @@ object MedijskiViri {
     }
 
     /** Izbrise seznam in si izbris zapomni ([cas]; privzeto zdaj), da ga usklajevanje ne vrne z druge naprave. */
-    fun odstraniSeznam(ctx: Context, ime: String, cas: Long = novCasSeznama(ctx, ime)) {
+    @Synchronized fun odstraniSeznam(ctx: Context, ime: String, cas: Long = novCasSeznama(ctx, ime)) {
         pisiSeznami(ctx, seznami(ctx).filterNot { it.ime == ime })
         zapomniIzbrisSeznama(ctx, ime, cas)
     }
@@ -535,7 +535,7 @@ object MedijskiViri {
 
     private fun beriSkladbe(json: String): List<Jamendo.Skladba> {
         val a = try { JSONArray(json) } catch (_: Exception) { JSONArray() }
-        return (0 until a.length()).map { a.getJSONObject(it) }.map {
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
             Jamendo.Skladba(it.optString("id"), it.optString("naslov"), it.optString("izvajalec"), it.optString("slika"), it.optString("zvok"),
                 it.optString("povezava"), it.optBoolean("radio"), it.optBoolean("video"), it.optString("mime"), it.optString("streznik"),
                 it.optString("kanal"), mediaType = it.optString("mediaType"), year = it.optInt("year"), language = it.optString("language"),

@@ -308,7 +308,7 @@ class MagnetActivity : OsActivity() {
             var storitev = Debrid.aktivna(applicationContext)?.let { DebridPravila.ime(it) } ?: getString(R.string.os_debrid)
             val izid = try {
                 Debrid.tok(applicationContext, uri, -1, samoTakoj, { odst ->
-                    glavna.post { if (!isFinishing) pokazi(getString(R.string.os_torbox_prenasa_odstotek, storitev, odst)) }
+                    glavna.post { if (!isFinishing) pokazi(if (odst == TorBoxPravila.NAPREDEK_ZASTOJ) getString(R.string.os_torbox_zastoj, storitev) else getString(R.string.os_torbox_prenasa_odstotek, storitev, odst)) }
                 }) { p -> storitev = DebridPravila.ime(p) }
             } catch (_: InterruptedException) { return@Runnable
             } catch (e: Exception) {

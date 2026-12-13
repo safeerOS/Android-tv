@@ -24,6 +24,7 @@
     <string name="os_torbox_odstranjeno">TorBox-Schlüssel entfernt</string>
     <string name="os_torbox_pripravlja">TorBox bereitet den Stream vor …</string>
     <string name="os_torbox_prenasa_odstotek">%1$s lädt herunter: %2$d %%</string>
+    <string name="os_torbox_zastoj">%1$s: Download steht still (derzeit keine Quellen). Ich warte; du kannst jederzeit abbrechen.</string>
     <string name="os_torbox_napaka_naslov">%1$s konnte das nicht abspielen</string>
     <string name="os_torbox_napaka_kljuc">%1$s hat den API-Schlüssel abgelehnt. Prüfe ihn unter Meine Quellen → Debrid-Dienste.</string>
     <string name="os_torbox_napaka_meja">TorBox-Limit erreicht (60 neue Torrents pro Stunde). Versuche es in %1$d Min. erneut.</string>

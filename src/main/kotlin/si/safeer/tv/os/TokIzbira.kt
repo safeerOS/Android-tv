@@ -22,16 +22,22 @@ object TokIzbira {
                     /** Naloga 142: 10-bitni HEVC (Main10) - »10bit«, »Main10« ali HDR/DV (HDR10 je po definiciji 10-bitni). */
                     val desetbitni: Boolean = false)
 
-    private val V2160 = Regex("2160p?|\\b4k\\b|\\buhd\\b")
-    private val V1440 = Regex("1440p")
-    private val V1080 = Regex("1080[pi]?|\\bfhd\\b|full[ .-]?hd")
-    private val V720 = Regex("720p?")
-    private val V480 = Regex("480p?|576p?|\\bsd\\b|dvdrip")
-    private val V360 = Regex("360p?|240p?")
+    /**
+     * Locljivost z mejami (pregled TV 242, A1): »720p« je lahko za letnico (»2024.720p«), a »1720 seeders« in »1.7208 GB« nista
+     * 720p; brez pripone »p« stevilka ne sme slediti decimalni vejici/piki (»1.720 GB«).
+     */
+    private fun vis(n: String, pripona: String) = "(?<!\\d)$n$pripona(?!\\d)|(?<!\\d)(?<!\\d[.,])$n$pripona?(?!\\d)"
+
+    private val V2160 = Regex("${vis("2160", "p")}|\\b4k\\b|\\buhd\\b")
+    private val V1440 = Regex(vis("1440", "p"))
+    private val V1080 = Regex("${vis("1080", "[pi]")}|\\bfhd\\b|full[ .-]?hd")
+    private val V720 = Regex(vis("720", "p"))
+    private val V480 = Regex("${vis("(?:480|576)", "p")}|\\bsd\\b|dvdrip")
+    private val V360 = Regex(vis("(?:360|240)", "p"))
     private val HEVC = Regex("x265|h[ .]?265|hevc")
     private val AV1 = Regex("\\bav1\\b")
     private val DV = Regex("\\bdv\\b|dolby[ .]?vision|\\bdovi\\b")
-    private val HDR = Regex("hdr")
+    private val HDR = Regex("(?<![a-z])hdr(?![a-z])")
     private val BIT10 = Regex("10[ .-]?bit|\\bmain ?10\\b")
     private val TRUEHD = Regex("true[ .-]?hd")
     private val DTS = Regex("\\bdts")

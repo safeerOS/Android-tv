@@ -1150,6 +1150,8 @@ object Stremio {
     /** Naloga 81: ime dodatka zadetka za vrstico izvorov (iz predpomnilnika manifesta). */
     fun imeIzvora(s: Jamendo.Skladba): String? = razstavi(s)?.first?.let { o -> manifesti[o]?.ime ?: znanaImena[o] }?.let { OsPravila.imeIzvora(it) }
 
+    /** Najdlje, kar dodatek dela za tokove (dve zahtevi + ponovitev); po tem ga preskocimo, ostali odgovori ostanejo. */
+    private const val ROK_DODATKA_TOKOV_MS = 25_000L
     private const val ROK_ISKANJA_MS = 10_000L
     private const val ROK_SAMO_ISKANJA_MS = 15_000L
 
@@ -1768,12 +1770,17 @@ object Stremio {
             if (d == null) {
                 val koda = zadnjaKoda.get() ?: 0
                 if (koda == 429 || koda == 403) zacniPremor(m.osnova)
-                
-                // Naloga PN-1, tocka 5: Ce dodatek sprejme extra, a vrne prazno (ali napako), poskusi se enkrat brez extra (podnapisi kot doslej).
-                // Ampak tocka 5 pravi "Ce dodatek sprejme extra, a vrne prazno, poskusi se enkrat brez extra". Prazno je {} ali prazno polje subtitles.
-                // Tu preverjamo tudi null izpad, morda poskusimo brez extra?
-                // Let's implement this lower down.
-                return@flatMap emptyList()
+                // Pregled TV 242 (A3): dodatek, ki dodatnih parametrov (hash, velikost, ime) ne sprejme (400/404), odgovori brez njih.
+                // Ob premoru (429/403) ne poskusamo znova. Nepreizkuseno brez Androida.
+                val brezExtra = OsPravila.naslovPodnapisov(m.osnova, tip, id, null, null, null)
+                if (koda == 429 || koda == 403 || (hash == null && velikost == null && ime == null) || brezExtra == url ||
+                    (odgovori[brezExtra] == null && !zeton(m.osnova))) return@flatMap emptyList()
+                d = json(brezExtra)
+                if (d == null) {
+                    val koda2 = zadnjaKoda.get() ?: 0
+                    if (koda2 == 429 || koda2 == 403) zacniPremor(m.osnova)
+                    return@flatMap emptyList()
+                }
             }
             var a = d.optJSONArray("subtitles")
             if ((a == null || a.length() == 0) && (hash != null || velikost != null || ime != null)) {
@@ -1912,7 +1919,12 @@ object Stremio {
         // Dodatek, ki ga ne dosezemo (manifesta ni), bi vsebino morda imel: to je izpad, ne "ni na voljo".
         .mapNotNull { manifest(it) ?: run { zadnjiIzpad.set(System.currentTimeMillis()); brezOdgovora.set(true); null } }
         .filter { m -> ZdravjeDodatkov.dajeTokove(m.viri, m.tipi, m.predpone, tip, id) }
-        .flatMap { m ->
+        .let { dodatki ->
+            // Pregled TV 242 (A2): vzporedno (najvec 4), rezultati v vrstnem redu dodatkov, pocasen dodatek zadrzi samo sebe.
+            val vOzadju = zahtevekVOzadju.get()
+            VzporednoPravila.zberi(dodatki, VzporednoPravila.NITI, ROK_DODATKA_TOKOV_MS,
+                nadomestek = { zadnjiIzpad.set(System.currentTimeMillis()); brezOdgovora.set(true); emptyList<Tok>() }) { m ->
+            zahtevekVOzadju.set(vOzadju)
             vprasanih.incrementAndGet()
             val naslov = "${m.osnova}/stream/${enc(tip)}/${enc(id)}.json"
             var d = json(naslov)
@@ -1921,7 +1933,7 @@ object Stremio {
                 // v ozadju ustavimo (premor) in poskusimo se enkrat; ce spet nic, to zabelezimo kot izpad.
                 val koda = zadnjaKoda.get() ?: 0
                 if (koda == 429 || koda == 403) zacniPremor(m.osnova)
-                try { Thread.sleep(1_200) } catch (_: InterruptedException) { brezOdgovora.set(true); return@flatMap emptyList<Tok>() }
+                try { Thread.sleep(1_200) } catch (_: InterruptedException) { brezOdgovora.set(true); return@zberi emptyList<Tok>() }
                 d = json(naslov)
                 if (d == null && !kodaPomeniNima(zadnjaKoda.get() ?: 0)) {
                     zadnjiIzpad.set(System.currentTimeMillis())
@@ -1944,6 +1956,7 @@ object Stremio {
             } catch (_: Throwable) { }
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> tok(o, m.ime)?.let { prilagodi(it, o, m.osnova, m.id) } } }
                 .also { t -> if (d != null && razred(tip) == TV) zabeleziTokove(m.osnova, a, t.count { jePredvajljiv(it) }, placilnihDodatka) }
+        }.flatten()
         }
 
     /**

@@ -113,6 +113,15 @@ object TorBoxPravila {
     fun pripravljen(stanje: String, koncano: Boolean, prisoten: Boolean): Boolean =
         koncano || prisoten || stanje.lowercase() in setOf("cached", "completed", "uploading")
 
+    /** Torrent je pri TorBoxu propadel (stanje »failed«/»error«): cakanje je zaman. »stalled« lahko okreva - tega ne steje. */
+    fun propadel(stanje: String): Boolean = stanje.lowercase() in setOf("failed", "error")
+
+    /** Vrednost [napredek] namesto odstotka: torrent stoji (»stalled«); prikaz pokaze napis, cakanje in preklic ostaneta. */
+    const val NAPREDEK_ZASTOJ = -1
+
+    /** Torrent stoji (»stalled«, tudi »stalled (no seeds)«): lahko okreva, zato cakamo naprej, uporabnik pa to vidi. */
+    fun zastoj(stanje: String): Boolean = stanje.lowercase().startsWith("stalled")
+
     /** Toliko casa (in na toliko) cakamo, da TorBox prenese nov torrent, preden uporabniku povemo, naj poskusi kasneje. */
     const val CAKAJ_NOVEGA_MS = 180_000L
     const val CAKAJ_KORAK_MS = 5_000L

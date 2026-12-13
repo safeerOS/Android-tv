@@ -24,6 +24,7 @@
     <string name="os_torbox_odstranjeno">Chiave TorBox rimossa</string>
     <string name="os_torbox_pripravlja">TorBox sta preparando lo stream…</string>
     <string name="os_torbox_prenasa_odstotek">%1$s sta scaricando: %2$d %%</string>
+    <string name="os_torbox_zastoj">%1$s: il download è fermo (nessuna fonte al momento). In attesa; puoi annullare in qualsiasi momento.</string>
     <string name="os_torbox_napaka_naslov">%1$s non è riuscito a riprodurlo</string>
     <string name="os_torbox_napaka_kljuc">%1$s ha rifiutato la chiave API. Controllala in Le mie fonti → Servizi debrid.</string>
     <string name="os_torbox_napaka_meja">Limite TorBox raggiunto (60 nuovi torrent all’ora). Riprova tra %1$d min.</string>
