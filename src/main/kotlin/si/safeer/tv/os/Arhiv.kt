@@ -29,9 +29,10 @@ object Arhiv {
         return (0 until d.length()).map { d.getJSONObject(it) }.mapNotNull { o ->
             val id = o.optString("identifier")
             val vrsta = o.optString("mediatype")
+            val kodiranId = URLEncoder.encode(id, "UTF-8").replace("+", "%20")   // `/`, `?` v identifierju ne smejo spremeniti poti
             if (id.isBlank() || vrsta !in setOf("audio", "movies", "etree")) return@mapNotNull null
             Jamendo.Skladba(PREDPONA + id, o.optString("title").ifBlank { id }, besedilo(o.opt("creator")),
-                "https://archive.org/services/img/$id", "", "https://archive.org/details/$id", video = vrsta == "movies")
+                "https://archive.org/services/img/$kodiranId", "", "https://archive.org/details/$kodiranId", video = vrsta == "movies")
         }
     }
 
@@ -64,12 +65,10 @@ object Arhiv {
     }
 
     private fun beri(naslov: String): String {
-        val p = URL(naslov).openConnection() as HttpURLConnection
-        p.connectTimeout = 5_000; p.readTimeout = 10_000
-        p.setRequestProperty("User-Agent", "SafeerOS/0.4 (+https://safeer.si)")
-        try {
-            if (p.responseCode != 200) throw java.io.IOException("HTTP ${p.responseCode}")
-            return p.inputStream.bufferedReader().use { it.readText() }
-        } finally { p.disconnect() }
+        // Meje velikosti, casa in preusmeritev: JavnoBranje (pregled D1, najdba 18).
+        JavnoBranje.odpri(naslov, 10_000, mapOf("User-Agent" to "SafeerOS/0.4 (+https://safeer.si)")).use { p ->
+            if (p.koda != 200) throw java.io.IOException("HTTP ${p.koda}")
+            return p.beri() ?: throw java.io.IOException("odgovor je prevelik")
+        }
     }
 }

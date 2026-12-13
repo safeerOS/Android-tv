@@ -83,6 +83,7 @@ class LahkaStran private constructor(
         pogled.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 trenutnaStran = url ?: trenutnaStran
+                LahkiWebViewPool.zacetekIzvora(url)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {

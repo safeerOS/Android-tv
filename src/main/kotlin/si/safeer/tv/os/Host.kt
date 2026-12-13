@@ -49,22 +49,24 @@ object Host {
     fun poverilnice(context: Context): Sorodnik.Poverilnice? {
         val s = p(context)
         val url = s.getString(KLJUC_URL, null) ?: return null
-        val zeton = s.getString(KLJUC_ZETON, null) ?: return null
+        val zeton = ZetonPravila.preberi(ZetonKeystore.shramba(s), ZetonKeystore, KLJUC_ZETON, KLJUC_ZETON + "_k") ?: return null
         val odtis = s.getString(KLJUC_ODTIS, null) ?: return null
         return Sorodnik.Poverilnice(url, zeton, odtis, s.getString(KLJUC_ID, "") ?: "")
     }
 
     fun shrani(context: Context, url: String, zeton: String, odtis: String, hubId: String) {
         p(context).edit()
-            .putString(KLJUC_KJE, ODDALJEN).putString(KLJUC_URL, url).putString(KLJUC_ZETON, zeton)
+            .putString(KLJUC_KJE, ODDALJEN).putString(KLJUC_URL, url)
             .putString(KLJUC_ODTIS, odtis).putString(KLJUC_ID, hubId).apply()
+        // Zeton v Keystore (D1, najdba 16); ce ne gre, zetona ni (ponovna seznanitev).
+        ZetonPravila.shrani(ZetonKeystore.shramba(p(context)), ZetonKeystore, KLJUC_ZETON, KLJUC_ZETON + "_k", zeton)
         Log.i(TAG, "Host je oddaljen: ${try { URI(url).host } catch (_: Throwable) { "?" }}")
     }
 
     /** Nazaj na domace omrezje; poverilnice oddaljenega hosta pozabimo. */
     fun domov(context: Context) {
         p(context).edit().putString(KLJUC_KJE, DOMA)
-            .remove(KLJUC_URL).remove(KLJUC_ZETON).remove(KLJUC_ODTIS).remove(KLJUC_ID).apply()
+            .remove(KLJUC_URL).remove(KLJUC_ZETON).remove(KLJUC_ZETON + "_k").remove(KLJUC_ODTIS).remove(KLJUC_ID).apply()
         Log.i(TAG, "Host je spet v domacem omrezju.")
     }
 

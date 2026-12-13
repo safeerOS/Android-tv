@@ -874,7 +874,7 @@ object SpletniVir {
     private open class Zaprt(private val lastnik: Any, private val obZrusitvi: (() -> Unit)? = null) : WebViewClient() {
         @Volatile private var stran: String? = null
 
-        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) { stran = url }
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) { stran = url; LahkiWebViewPool.zacetekIzvora(url) }
 
         override fun shouldOverrideUrlLoading(view: WebView?, req: WebResourceRequest?): Boolean =
             req?.url?.scheme?.lowercase() !in setOf("http", "https", "blob", "data")

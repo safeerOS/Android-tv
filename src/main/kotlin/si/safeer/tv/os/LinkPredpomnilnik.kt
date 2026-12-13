@@ -33,7 +33,7 @@ object LinkPredpomnilnik {
     private fun povezava(c: Context): LinkUpravitelj? =
         try { LinkUpravitelj.pridobi(c).takeIf { it.povezan && !it.jeKrajevni() } } catch (_: Throwable) { null }
 
-    private fun napaka() { napak++; napakaOb = System.currentTimeMillis() }
+    @Synchronized private fun napaka() { napak++; napakaOb = System.currentTimeMillis() }
 
     /** (cas zapisa, bajti) ali null - nikoli dlje od 300 ms, nikoli z glavne niti. */
     fun beri(c: Context, vrsta: String, odtis: String): Pair<Long, ByteArray>? {

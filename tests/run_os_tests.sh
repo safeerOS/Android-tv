@@ -350,6 +350,19 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/TokiPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/ZdravjeDodatkov.kt" \
     "$TEST_DIR/ZdravjeDodatkovTest.kt" \
+    "$SRC/si/safeer/tv/os/BesediloBranje.kt" \
+    "$TEST_DIR/BesediloBranjeTest.kt" \
+    "$SRC/si/safeer/tv/os/DvdPravila.kt" \
+    "$TEST_DIR/DvdPravilaTest.kt" \
+    "$TEST_DIR/LinaKljucObnovaTest.kt" \
+    "$SRC/si/safeer/tv/os/JavnoBranje.kt" \
+    "$TEST_DIR/JavnoBranjeTest.kt" \
+    "$SRC/si/safeer/tv/os/KodaSeje.kt" \
+    "$TEST_DIR/KodaSejeTest.kt" \
+    "$SRC/si/safeer/tv/os/ZetonPravila.kt" \
+    "$TEST_DIR/ZetonPravilaTest.kt" \
+    "$SRC/si/safeer/tv/os/IptvSifrirano.kt" \
+    "$TEST_DIR/IptvSifriranoTest.kt" \
     -include-runtime -d "$OUT/os.jar"
 
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.OsPravilaTestKt
@@ -657,3 +670,10 @@ node "$TEST_DIR/tv_brez_samodejnih_piskotkov_test.js"
 python3 "$TEST_DIR/preveri_zaganjalnik_beta.py"
 # Pregled zaslonov Aplikacije, Datoteke, Naprave, Sporocila, Zapiski (5. 11. 2026): prenos APK in odlocitve zaslonov.
 KOTLINC="$KOTLINC" bash "$TEST_DIR/run_pregled_zaslonov_tests.sh"
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.BesediloBranjeTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.DvdPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LinaKljucObnovaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.JavnoBranjeTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.KodaSejeTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZetonPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.IptvSifriranoTestKt

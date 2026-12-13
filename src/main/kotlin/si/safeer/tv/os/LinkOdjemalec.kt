@@ -101,14 +101,17 @@ class LinkOdjemalec(private val context: Context) {
     fun zahtevajPovabilo(preklici: String, naprej: (Povabilo?) -> Unit) {
         val w = ws
         if (!povezan || w == null) { glavna.post { naprej(null) }; return }
+        glavna.removeCallbacks(potekPovabila)   // casovnik prejsnjega klica ne sme odgovoriti na ta klic (pregled D1, najdba 7)
         naPovabilo = naprej
         val poslano = try {
             w.send(JSONObject().put("id", UUID.randomUUID().toString()).put("type", "pair.invite")
                 .put("payload", JSONObject().put("preklici", preklici)).toString())
         } catch (_: Throwable) { false }
         if (!poslano) { naPovabilo = null; glavna.post { naprej(null) }; return }
-        glavna.postDelayed({ naPovabilo?.let { naPovabilo = null; it(null) } }, 8_000)
+        glavna.postDelayed(potekPovabila, 8_000)
     }
+
+    private val potekPovabila = Runnable { naPovabilo?.let { naPovabilo = null; it(null) } }
 
     /** Koda, ki jo je pokazala ta naprava, ni vec potrebna. */
     fun prekliciPovabilo(qrId: String) {
@@ -131,8 +134,9 @@ class LinkOdjemalec(private val context: Context) {
     private var poverilnice: Sorodnik.Poverilnice? = null
     private var odjemalec: OkHttpClient? = null
     @Volatile private var ws: WebSocket? = null
-    private var tece = false
-    private var poskusov = 0
+    // Pisejo jih glavna nit in niti OkHttp (pregled D1, najdba 6).
+    @Volatile private var tece = false
+    private val poskusov = java.util.concurrent.atomic.AtomicInteger(0)
     /** Global Link: domaci hub ni v tem omrezju, povezava gre prek link.safeer.si (LAN ostane prvi). */
     @Volatile private var prekReleja = false
     private fun naslovHuba(p: Sorodnik.Poverilnice): String =
@@ -151,7 +155,7 @@ class LinkOdjemalec(private val context: Context) {
     fun zazeni(p: Sorodnik.Poverilnice) {
         poverilnice = p
         tece = true
-        poskusov = 0
+        poskusov.set(0)
         // Nova generacija: ponovni poskusi prejsnje povezave (ze nacrtovani na glavni niti) ne veljajo vec,
         // sicer bi ob vsakem novem zagonu tekla se ena zanka poskusov vzporedno s staro.
         generacija++
@@ -321,13 +325,14 @@ class LinkOdjemalec(private val context: Context) {
         ws = k.newWebSocket(Request.Builder().url(naslov).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (webSocket !== ws) { webSocket.cancel(); return }
-                poskusov = 0
+                poskusov.set(0)
                 povezan = true
                 seznamNaprav = si.safeer.tv.cast.SeznamSprememb.Prejemnik()
                 val u = webSocket.request().url
                 if (prekReleja && !si.safeer.tv.link.GlobalLink.jeRele(u.host, u.port)) prekReleja = false
                 // Tudi branje datotek z drugih naprav gre odslej po poti, po kateri tece ta povezava.
                 si.safeer.tv.link.GlobalLink.zdoma = si.safeer.tv.link.GlobalLink.jeRele(u.host, u.port)
+                glavna.removeCallbacks(nazajVLan)   // brez kopicenja casovnikov ob vsaki ponovni povezavi (D1, najdba 10)
                 if (prekReleja) glavna.postDelayed(nazajVLan, 300_000L)
                 val prijava = JSONObject()
                     .put("id", UUID.randomUUID().toString())
@@ -474,13 +479,14 @@ class LinkOdjemalec(private val context: Context) {
 
     private fun ponovno() {
         if (!tece) return
-        val zamik = si.safeer.tv.link.GlobalLinkPravila.razprsen(minOf(30_000L, 2_000L * (1 shl minOf(poskusov, 4))))
-        poskusov++
+        val prejsnjih = poskusov.getAndIncrement()
+        val zamik = si.safeer.tv.link.GlobalLinkPravila.razprsen(minOf(30_000L, 2_000L * (1 shl minOf(prejsnjih, 4))))
+        val poskusovZdaj = prejsnjih + 1
         // Izgubo sredisca javimo enkrat na povezavo (po treh neuspehih); upravitelj takrat vzame
         // poverilnice znova - ce vodijo k istemu srediscu, tu mirno poskusamo naprej.
         // Global Link: po dveh neuspehih v LAN poskusimo domaci hub prek link.safeer.si, preden javimo izgubo.
         val p = poverilnice
-        if (poskusov == 2 && !prekReleja && p != null && si.safeer.tv.link.GlobalLink.vklopljen(context) &&
+        if (poskusovZdaj == 2 && !prekReleja && p != null && si.safeer.tv.link.GlobalLink.vklopljen(context) &&
             si.safeer.tv.link.GlobalLink.osnovniId(p.hubId) != null) {
             // Samo ce v tem omrezju ni nobenega huba; sicer ostanemo v LAN (naIzgubo prinese novega).
             try {
@@ -492,12 +498,12 @@ class LinkOdjemalec(private val context: Context) {
                 }
             } catch (e: Throwable) { Log.w(TAG, "Iskanje huba v LAN: ${e.message}") }
         }
-        if (poskusov == 3 && !izgubaJavljena) { izgubaJavljena = true; glavna.post { poslusalec?.naIzgubo() } }
+        if (poskusovZdaj == 3 && !izgubaJavljena) { izgubaJavljena = true; glavna.post { poslusalec?.naIzgubo() } }
         val gen = generacija
         glavna.postDelayed({ if (tece && !povezan && gen == generacija) povezi() }, zamik)
     }
 
-    private var generacija = 0
+    @Volatile private var generacija = 0
 
     /** Na releju: vsakih 5 min preverimo, ali je domaci hub spet v LAN; ce je, gremo domov. */
     private val nazajVLan: Runnable = Runnable {
@@ -516,7 +522,7 @@ class LinkOdjemalec(private val context: Context) {
             }
         }, "safeer-global-link-lan").apply { isDaemon = true }.start()
     }
-    private var izgubaJavljena = false
+    @Volatile private var izgubaJavljena = false
 
     private fun javiStanje(povezan: Boolean, sporocilo: String) {
         glavna.post { poslusalec?.naStanje(povezan, sporocilo) }
@@ -623,6 +629,7 @@ class LinkOdjemalec(private val context: Context) {
                     (t.optDouble("expires_in_seconds", 300.0) * 1000).toLong(), pin)
                 val naprej = naPovabilo
                 naPovabilo = null
+                glavna.removeCallbacks(potekPovabila)
                 if (naprej != null) glavna.post { naprej(if (p.qrId.isBlank() || p.skrivnost.isBlank()) null else p) }
             }
             "pair.code", "pair.done" -> si.safeer.tv.cast.HubKrmilnik.sporociloPrijave(json.optString("type"), json.optJSONObject("payload")) { id ->

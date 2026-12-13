@@ -257,20 +257,25 @@ object LahkiWebViewPool {
         try { w.webViewClient = MirujociKlient() } catch (_: Throwable) { }
     }
 
+    /** Piskotki izvora ob zacetku nalaganja (D1, najdba 5): brisemo samo, kar je pool naredil sam. */
+    private val piskotkiPred = HashMap<String, Set<String>>()
+
+    /** Klic ob zacetku nalaganja strani v pogledu poola; prvi zacetek izvora si zapomni stanje piskotkov. */
+    fun zacetekIzvora(naslov: String?) {
+        val izvor = LahkiPoolPravila.izvor(naslov) ?: return
+        if (piskotkiPred.containsKey(izvor)) return
+        piskotkiPred[izvor] = try { LahkiPoolPravila.imenaPiskotkov(CookieManager.getInstance().getCookie(izvor)) } catch (_: Throwable) { return }
+    }
+
     private fun odstraniPodatkeIzvora(naslov: String?) {
-        val uri = try { Uri.parse(naslov) } catch (_: Throwable) { null } ?: return
-        val shema = uri.scheme?.lowercase() ?: return
-        val gostitelj = uri.host ?: return
-        if (shema != "http" && shema != "https") return
-        val vrata = uri.port
-        val nestandardnaVrata = vrata >= 0 && !((shema == "http" && vrata == 80) || (shema == "https" && vrata == 443))
-        val izvor = "$shema://$gostitelj" + if (nestandardnaVrata) ":$vrata" else ""
-        try { WebStorage.getInstance().deleteOrigin(izvor) } catch (_: Throwable) { }
+        val izvor = LahkiPoolPravila.izvor(naslov) ?: return
+        val pred = piskotkiPred.remove(izvor)
+        // Izpis izvora (samo shema in gostitelj), da je razvidno, kateri izvori dejansko pridejo v pool.
+        Log.i(TAG, "pool: izvor $izvor, piskotkov ob zacetku ${pred?.size ?: -1}")
+        if (LahkiPoolPravila.smeBrisatiShrambo(pred)) try { WebStorage.getInstance().deleteOrigin(izvor) } catch (_: Throwable) { }
         try {
             val cm = CookieManager.getInstance()
-            cm.getCookie(izvor).orEmpty().split(';').mapNotNull { del ->
-                del.substringBefore('=').trim().takeIf { it.isNotEmpty() }
-            }.distinct().forEach { ime ->
+            LahkiPoolPravila.piskotkiZaBrisanje(pred, LahkiPoolPravila.imenaPiskotkov(cm.getCookie(izvor))).forEach { ime ->
                 cm.setCookie(izvor, "$ime=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/")
             }
             cm.flush()

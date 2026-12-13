@@ -38,6 +38,10 @@
     <!-- Naloga 69: ime vira imenika postaj (Radio Browser, TuneIn), ki ga uporabnik doda sam. -->
     <string name="os_mediji_imenik_postaj">Radio stations (%1$s)</string>
     <string name="os_mediji_dodaj_razlaga">Enter a PeerTube server, a radio stream or video, a website with music and video, or your own search API (address with {q}, optionally | Header: value for a key). Safeer checks what is at the address.</string>
+    <string name="os_mediji_http_opozorilo">This source is not encrypted (http): its address and password travel in plain text.</string>
+    <string name="os_mediji_http_naslov">Add an unencrypted source?</string>
+    <string name="os_mediji_http_potrditev">This source is not encrypted (http). Anyone on the network can read its address and password. Add it anyway?</string>
+    <string name="os_mediji_http_vseeno">Add anyway</string>
     <string name="os_mediji_dodaj_gumb">Add</string>
     <string name="os_mediji_preverjam">Checking source…</string>
     <string name="os_mediji_streznik_ne_odgovarja">The server is not responding (code %1$d) – the source was not added.</string>

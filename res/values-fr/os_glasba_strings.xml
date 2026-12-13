@@ -38,6 +38,10 @@
     <!-- Naloga 69: ime vira imenika postaj (Radio Browser, TuneIn), ki ga uporabnik doda sam. -->
     <string name="os_mediji_imenik_postaj">Stations de radio (%1$s)</string>
     <string name="os_mediji_dodaj_razlaga">Saisis un serveur PeerTube, un flux radio ou vidéo, un site web avec musique et vidéo, ou ta propre API de recherche (adresse avec {q}, éventuellement | En-tête : valeur pour une clé). Safeer vérifie l’adresse.</string>
+    <string name="os_mediji_http_opozorilo">Cette source n’est pas chiffrée (http) : l’adresse et le mot de passe circulent en clair.</string>
+    <string name="os_mediji_http_naslov">Ajouter une source non chiffrée ?</string>
+    <string name="os_mediji_http_potrditev">Cette source n’est pas chiffrée (http). Toute personne sur le réseau peut lire son adresse et son mot de passe. L’ajouter quand même ?</string>
+    <string name="os_mediji_http_vseeno">Ajouter quand même</string>
     <string name="os_mediji_dodaj_gumb">Ajouter</string>
     <string name="os_mediji_preverjam">Vérification de la source…</string>
     <string name="os_mediji_streznik_ne_odgovarja">Le serveur ne répond pas (code %1$d) – la source n’a pas été ajoutée.</string>

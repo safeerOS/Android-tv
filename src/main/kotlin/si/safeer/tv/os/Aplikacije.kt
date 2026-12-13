@@ -81,7 +81,7 @@ object Aplikacije {
         } catch (e: Throwable) { android.util.Log.w("SafeerAplikacije", "Seznama ni mogoce posodobiti: ${e.message}") }
     }
 
-    @Volatile private var osvezujem = false
+    private val osvezujem = java.util.concurrent.atomic.AtomicBoolean(false)   // compareAndSet: dve niti ne vstopita hkrati (pregled D1, najdba 20)
     @Volatile private var zadnjeOsvezevanje = 0L
 
     /**
@@ -92,8 +92,7 @@ object Aplikacije {
     fun osveziVOzadju(context: Context, prikazan: List<Vnos>?, brezIkon: Boolean = false, naSpremembo: (List<Vnos>) -> Unit) {
         val app = context.applicationContext
         val zdaj = android.os.SystemClock.elapsedRealtime()
-        if (osvezujem || zdaj - zadnjeOsvezevanje < 2000L) return
-        osvezujem = true
+        if (zdaj - zadnjeOsvezevanje < 2000L || !osvezujem.compareAndSet(false, true)) return
         prijaviSprejemnik(app)
         val prikazanoZapisi = prikazan?.let { zapisi(it).sortedBy { z -> z.ime.lowercase() } }
         Thread({
@@ -108,7 +107,7 @@ object Aplikacije {
                 android.util.Log.w("SafeerAplikacije", "Osvezitev seznama ni uspela: ${e.message}")
             } finally {
                 zadnjeOsvezevanje = android.os.SystemClock.elapsedRealtime()
-                osvezujem = false
+                osvezujem.set(false)
             }
         }, "SafeerAplikacijeOsvezi").start()
     }

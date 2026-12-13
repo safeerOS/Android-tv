@@ -127,12 +127,15 @@ object Zvocniki {
     class CastNiPristen : Exception("Cast: naprava ni pristna")
     /** Zvocnik, ki je ze dokazal pristnost Cast, ta hip ni dosegljiv prek Casta: tok YouTube ne gre tiho na DLNA. */
     class CastNedosegljiv : Exception("Cast: ni dosegljiv")
+    /** Ura TV je napacna: preverba potrdil Cast ne more uspeti, uporabnik mora nastaviti uro (D1, najdba 3). */
+    class CastUraNiPrava : Exception("Cast: ura TV ni pravilna")
 
     /** Besedilo napake zvocnika za uporabnika (sl, en, de, es, fr, it). */
     fun besediloNapake(ctx: Context, napaka: Exception, ime: String): String = when (napaka) {
         is YoutubeZvok.NiToka -> ctx.getString(si.safeer.tv.R.string.zvocnik_yt_ni)
         is CastNiPristen -> ctx.getString(si.safeer.tv.R.string.zvocnik_cast_preverba, ime)
         is CastNedosegljiv -> ctx.getString(si.safeer.tv.R.string.zvocnik_cast_ni, ime)
+        is CastUraNiPrava -> ctx.getString(si.safeer.tv.R.string.zvocnik_cast_ura)
         else -> ctx.getString(si.safeer.tv.R.string.zvocnik_napaka, ime)
     }
     private val najGlasnosti = HashMap<String, Int>()      // samo delavec
@@ -373,6 +376,7 @@ object Zvocniki {
             val izid = try {
                 if (s.zagotoviDmr(true)) CastPravila.Poskus.OK else CastPravila.Poskus.NI_CASTA
             } catch (e: CastSeja.Preverba) {
+                if (e.razlog == CastPravila.Pristnost.URA) { s.zapri(); castSeje.remove(kljuc); throw CastUraNiPrava() }   // ura TV, ne zvocnik
                 Log.w(TAG, "Cast: ${z.ime} ni opravil preverbe pristnosti (${e.razlog})")
                 CastPravila.Poskus.PREVERBA
             } catch (e: Exception) {

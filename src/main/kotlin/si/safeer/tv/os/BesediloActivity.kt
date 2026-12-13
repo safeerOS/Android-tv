@@ -52,17 +52,17 @@ class BesediloActivity : OsActivity() {
         ozadje.execute {
             var prevelika = false
             val besedilo = try {
-                val bajti: ByteArray? = if (lokalno) {
-                    contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes() }
+                val izid: BesediloBranje.Izid? = if (lokalno) {
+                    contentResolver.openInputStream(Uri.parse(url))?.use { BesediloBranje.preberi(it, NAJVEC) }
                 } else {
                     val s = streznik!!
                     val k = PripetiVir.odjemalecZaNapravo(s.odtis, this, s.naprava)
                     k.newCall(Request.Builder().url(url).header("X-Safeer-Token", s.zeton).build())
-                        .execute().use { o -> if (o.isSuccessful) o.body?.bytes() else null }
+                        .execute().use { o -> if (o.isSuccessful) o.body?.byteStream()?.let { BesediloBranje.preberi(it, NAJVEC) } else null }
                 }
-                if (bajti == null) null else {
-                    prevelika = bajti.size > NAJVEC
-                    String(bajti, 0, minOf(bajti.size, NAJVEC), StandardCharsets.UTF_8)
+                if (izid == null) null else {
+                    prevelika = izid.prevelika
+                    String(izid.bajti, StandardCharsets.UTF_8)
                 }
             } catch (_: Throwable) { null }
             glavna.post {
