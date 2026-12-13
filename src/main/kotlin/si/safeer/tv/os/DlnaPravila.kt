@@ -238,6 +238,13 @@ object DlnaPravila {
         return obseg(glava, velikost) == null
     }
 
+    /**
+     * Datoteke te naprave (file://, goli poti) ponudimo zvocniku samo iz skupne shrambe (notranji pomnilnik, kartica, USB), ne
+     * iz sistema ali podatkov aplikacij. [kanonicna] mora biti ze razresena (canonicalPath: brez ../ in povezav).
+     */
+    fun potVSkupniShrambi(kanonicna: String): Boolean =
+        listOf("/storage/", "/sdcard/", "/mnt/media_rw/").any { kanonicna.startsWith(it) && kanonicna.length > it.length }
+
     /** Ali je odjemalec isti naslov kot zvocnik (IPv4, tudi v obliki ::ffff:a.b.c.d). */
     fun istiNaslov(odjemalec: String?, zvocnik: String): Boolean {
         if (odjemalec.isNullOrBlank() || zvocnik.isBlank()) return false

@@ -27,7 +27,22 @@ import java.security.SecureRandom
  */
 class ZvocnikStreznik(ctx: Context) {
     private val app = ctx.applicationContext
-    private val streznik = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(0)) }
+    /**
+     * Pregled C13: posluša samo na naslovu vmesnika, prek katerega ta naprava doseze zvocnik (ne na vseh vmesnikih, npr. mobilnih
+     * podatkih ali VPN). Naslov je znan sele ob ponudbi, zato se vtic odpre tam in se ob menjavi vmesnika odpre znova.
+     */
+    @Volatile private var streznik: ServerSocket? = null
+    @Volatile private var vezanNa = ""
+
+    @Synchronized private fun vezi(naslov: String): Int {
+        val ss = streznik
+        if (ss != null && !ss.isClosed && vezanNa == naslov) return ss.localPort
+        try { ss?.close() } catch (_: Exception) {}
+        val nov = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(InetAddress.getByName(naslov), 0)) }
+        vezanNa = naslov
+        streznik = nov
+        return nov.localPort
+    }
     @Volatile private var pot = ""
     @Volatile private var vir: String = ""
     @Volatile private var mime = "audio/mpeg"
@@ -56,7 +71,8 @@ class ZvocnikStreznik(ctx: Context) {
         mime = if (znanMime.startsWith("audio/")) znanMime else (app.contentResolver.getType(Uri.parse(url))
             ?.takeIf { it.startsWith("audio/") } ?: DlnaPravila.mime(ime))
         pot = "/$zeton/$ime"
-        return "http://${lokalniNaslov(zvocnikIp)}:${streznik.localPort}$pot"
+        val lokalni = lokalniNaslov(zvocnikIp)
+        return "http://$lokalni:${vezi(lokalni)}$pot"
     }
 
     /**
@@ -72,7 +88,8 @@ class ZvocnikStreznik(ctx: Context) {
         dovoljen = zvocnikIp
         mime = if (znanMime.startsWith("audio/")) znanMime else "audio/mp4"
         pot = "/$zeton/" + (if (mime == "audio/webm") "zvok.webm" else "zvok.m4a")
-        return "http://${lokalniNaslov(zvocnikIp)}:${streznik.localPort}$pot"
+        val lokalni = lokalniNaslov(zvocnikIp)
+        return "http://$lokalni:${vezi(lokalni)}$pot"
     }
 
     fun mime(): String = mime
@@ -82,7 +99,7 @@ class ZvocnikStreznik(ctx: Context) {
 
     fun zapri() {
         odprt = false
-        try { streznik.close() } catch (_: Exception) {}
+        try { streznik?.close() } catch (_: Exception) {}
         zapriOdjemalce()
     }
 
@@ -99,7 +116,9 @@ class ZvocnikStreznik(ctx: Context) {
 
     private fun sprejemaj() {
         while (odprt) {
-            val s = try { streznik.accept() } catch (_: Exception) { if (!odprt) return else continue }
+            val ss = streznik
+            if (ss == null || ss.isClosed) { try { Thread.sleep(100) } catch (_: InterruptedException) {}; continue }   // se ni ponudbe ali menjava vmesnika
+            val s = try { ss.accept() } catch (_: Exception) { if (!odprt) return else { try { Thread.sleep(50) } catch (_: InterruptedException) {}; continue } }
             // Samo zvocnik, ki mu je vir ponujen; drug naslov v omrezju (ali na drugem vmesniku) takoj zapremo.
             if (!DlnaPravila.istiNaslov(s.inetAddress?.hostAddress, dovoljen)) {
                 Log.w("SafeerZvocniki", "Streznik: zavrnjena povezava z naslova, ki ni zvocnik.")
@@ -249,6 +268,8 @@ class ZvocnikStreznik(ctx: Context) {
         val zasebne = listOfNotNull(app.applicationInfo.dataDir, app.applicationInfo.deviceProtectedDataDir)
             .map { File(it).canonicalPath }
         if (zasebne.any { f.path == it || f.path.startsWith("$it/") }) throw SecurityException("zasebna datoteka")
+        // Pregled C13: file:// in goli poti samo iz skupne shrambe (ne /system, /proc, podatki drugih aplikacij).
+        if (!DlnaPravila.potVSkupniShrambi(f.path)) throw SecurityException("datoteka izven skupne shrambe")
         return f
     }
 
