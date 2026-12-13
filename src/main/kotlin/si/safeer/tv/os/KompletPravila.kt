@@ -46,6 +46,12 @@ object KompletPravila {
      */
     fun jeNamescen(zaupan: Boolean, prej: Long, zdaj: Long): Boolean = zaupan && zdaj > prej
 
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 6): APK z isto (ali nizjo) kodo kot ze namescen paket se ne namesca; sistem ga zavrne in vrsta bi
+     * zaman cakala cel rok. [prej] = -1: paketa ni; [apk] = null: kode ni bilo mogoce prebrati (namestimo kot doslej).
+     */
+    fun potrebnaNamestitev(prej: Long, apk: Long?): Boolean = prej < 0 || apk == null || apk > prej
+
     /** Besedilo polozaja v vrsti: »2/3«. Paketa, ki ga v vrsti ni, ne oznacimo. */
     fun polozaj(vrsta: List<String>, paket: String): String = vrsta.indexOf(paket).let { if (it < 0) "" else "${it + 1}/${vrsta.size}" }
 

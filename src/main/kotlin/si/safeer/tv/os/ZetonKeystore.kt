@@ -34,6 +34,9 @@ object ZetonKeystore : ZetonPravila.Sifra {
     @android.annotation.TargetApi(33)
     private fun ocena33(e: Throwable): Boolean? = (e as? android.security.KeyStoreException)?.isTransientFailure
 
+    /** Ali je napaka Keystore ZNANO trajna (kljuc razveljavljen); drugo je zacasno in kljuca ne smemo unititi. */
+    internal fun jeTrajna(e: Throwable): Boolean = ZetonPravila.razvrsti(e, ::trajnaZnak, ::ocenaSistema) == ZetonPravila.Napaka.TRAJNA
+
     @Synchronized private fun kljuc(): SecretKey? = try {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         LinaVmesnikPravila.kljucObnoviSamoTrajno({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }, {

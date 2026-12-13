@@ -24,5 +24,18 @@ fun main() {
     val napaka = VzporednoPravila.zberi(listOf(0, 1, 2), 4, 5_000, { -1 }) { i -> if (i == 1) throw IllegalStateException("x") else i }
     check(napaka == listOf(0, -1, 2)) { "izjema: $napaka" }
     check(VzporednoPravila.zberi(emptyList<Int>(), 4, 100, { -1 }) { it }.isEmpty())
+    // 5. Neodvisni pregled 13. 12. 2026 (najdba 2): vec dodatkov, kot je niti, prvi se obesijo v branju, ki ga prekinitev ne ustavi:
+    //    peti se nikoli ne zacne - zberi() mora vseeno koncati z nadomestki (rok tudi od oddaje).
+    run {
+        val konec = java.util.concurrent.atomic.AtomicBoolean(false)
+        var izid: List<String>? = null
+        val nit = Thread { izid = VzporednoPravila.zberi((0 until 6).toList(), 4, 300, { "n$it" }) { i ->
+            if (i < 4) { while (!konec.get()) { try { Thread.sleep(50) } catch (_: InterruptedException) { } }; "obvisel$i" } else "ok$i" } }
+        nit.isDaemon = true; nit.start(); nit.join(8_000)
+        val obvisel = nit.isAlive
+        konec.set(true)
+        check(!obvisel) { "zberi() obvisi, ko se prve niti ne vrnejo (vrsta brez zacetka)" }
+        check(izid == listOf("n0", "n1", "n2", "n3", "n4", "n5")) { "obviseli: $izid" }
+    }
     println("VzporednoPravilaTest: OK")
 }

@@ -57,6 +57,12 @@ object KompletNamestitev {
     @Suppress("DEPRECATION")
     private fun verzijaPaketa(a: Activity, paket: String): Long = try { a.packageManager.getPackageInfo(paket, 0).longVersionCode } catch (_: Throwable) { -1L }
 
+    /** Koda razlicice APK-ja (null, ce je ni mogoce prebrati). */
+    @Suppress("DEPRECATION")
+    private fun kodaApk(a: Activity, f: File): Long? = try {
+        a.packageManager.getPackageArchiveInfo(f.absolutePath, 0)?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() }
+    } catch (_: Throwable) { null }
+
     fun namesti(a: Activity, paketi: List<String>, obKoncu: () -> Unit = {}) {
         if (paketi.isEmpty()) { obKoncu(); return }
         // Ena namestitev naenkrat (D1, najdba 14): drugi klic bi izbrisal datoteke prvega.
@@ -140,6 +146,7 @@ object KompletNamestitev {
                                 val cilj = prenesene.first { it.first == paket }.second
                                 val ime = if (paket == Sosed.TRGOVINA) "Safeer Play Store" else "Safeer TV Browser"
                                 val prej = verzijaPaketa(a, paket)
+                                if (!KompletPravila.potrebnaNamestitev(prej, kodaApk(a, cilj))) { Posodobitve.log("komplet: $paket je ze na tej razlicici, preskocen"); namesceni += paket; continue }
                                 glavna.post {
                                     Toast.makeText(a, KompletPravila.polozaj(vrsta, paket) + " " + ime, Toast.LENGTH_SHORT).show()
                                     NamestitevSeja.namesti(a, cilj, vnosi[paket]!!.sha256, paket, ime, NamestitevPravila.Izvor.POSODOBITEV) { d ->

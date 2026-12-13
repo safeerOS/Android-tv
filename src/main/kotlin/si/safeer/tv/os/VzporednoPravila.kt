@@ -19,6 +19,7 @@ object VzporednoPravila {
     fun <T, R> zberi(vhodi: List<T>, niti: Int, rokMs: Long, nadomestek: (T) -> R, naloga: (T) -> R): List<R> {
         if (vhodi.isEmpty()) return emptyList()
         val zacetki = AtomicLongArray(vhodi.size)
+        val oddaja = System.nanoTime()
         val bazen = Executors.newFixedThreadPool(minOf(niti.coerceAtLeast(1), vhodi.size)) { r -> Thread(r, "safeer-vzporedno").apply { isDaemon = true } }
         try {
             val f: List<Future<R>> = vhodi.mapIndexed { i, v -> bazen.submit<R> { zacetki.set(i, System.nanoTime()); naloga(v) } }
@@ -31,6 +32,9 @@ object VzporednoPravila {
                         catch (_: TimeoutException) {
                             val z = zacetki.get(i)
                             if (z != 0L && (System.nanoTime() - z) / 1_000_000 > rokMs) { f[i].cancel(true); return@mapIndexed nadomestek(v) }
+                            // Neodvisni pregled 13. 12. 2026 (najdba 2): vrsta, ki se zaradi obvisenih niti nikoli ne zacne, ima rok tudi od ODDAJE
+                            // (vsak krog niti dobi svoj rok), sicer zberi() ne konca nikoli.
+                            if (z == 0L && (System.nanoTime() - oddaja) / 1_000_000 > rokMs * (i / minOf(niti.coerceAtLeast(1), vhodi.size) + 2)) { f[i].cancel(true); return@mapIndexed nadomestek(v) }
                         }
                     }
                     @Suppress("UNCHECKED_CAST") (izid as R)

@@ -88,7 +88,8 @@ class LinaVmesnikShramba private constructor(context: Context) {
 
     private fun kljuc(): SecretKey? = try {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        P.kljucAliObnovi({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }) {
+        // Neodvisni pregled 13. 12. 2026 (najdba 1): kljuc se izbrise samo ob ZNANO trajni napaki; zacasna ga ne unici (kot ZetonKeystore).
+        P.kljucObnoviSamoTrajno({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }, {
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
                 init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -98,7 +99,7 @@ class LinaVmesnikShramba private constructor(context: Context) {
                     .build())
                 generateKey()
             }
-        }
+        }, { e -> ZetonKeystore.jeTrajna(e) })
     } catch (_: Exception) { null }
 
     companion object {

@@ -631,9 +631,11 @@ object OsPravila {
 
     /** Gostitelj (z vrati ali [IPv6]) je zaseben ali lokalen: localhost, ime brez pike, zasebna koncnica, IPv4 v zasebnem obsegu, vsak IPv6 literal. */
     fun jeZasebenGostitelj(gostitelj: String): Boolean {
-        val g = gostitelj.trim().lowercase(java.util.Locale.ROOT).trimEnd('.')
+        // Neodvisni pregled 13. 12. 2026 (najdba 5): user@gostitelj, 127.1, 0177.0.0.1 in druge nekanonicne oblike niso javni naslov.
+        val g = gostitelj.trim().lowercase(java.util.Locale.ROOT).trimEnd('.').substringAfterLast('@')
         if (g.startsWith("[")) return true
         val h = g.substringBefore(':')
+        if (ZasebniNaslovi.jeZasebenGostitelj(h) || ZasebniNaslovi.jeNenavadenZapis(h)) return true
         if (h.isEmpty() || h == "localhost" || '.' !in h || ZASEBNE_KONCNICE.any { h.endsWith(it) }) return true
         val d = h.split('.')
         if (d.size == 4 && d.all { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }) {

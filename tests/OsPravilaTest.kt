@@ -1884,4 +1884,9 @@ private fun preizkusZapriObMenjavi() {
     preveriEnako("galerija: largeHeap 512 MiB -> 12 MiB", 12 * 1024, OsPravila.galerijaPredpomnilnikKb(512L * 1024 * 1024))
     preveriEnako("galerija: kopica 64 MiB -> 8 MiB", 8 * 1024, OsPravila.galerijaPredpomnilnikKb(64L * 1024 * 1024))
     preveriEnako("galerija: majhna kopica vsaj 1 MiB", 1024, OsPravila.galerijaPredpomnilnikKb(4L * 1024 * 1024))
+    // Neodvisni pregled 13. 12. 2026 (najdba 5): userinfo in nekanonicne oblike ne skrijejo zasebnega gostitelja.
+    for (g in listOf("x@192.168.1.5", "user:pass@10.0.0.5:8080", "127.1", "0177.0.0.1", "0x7f.0.0.1", "2130706433", "localhost", "192.168.1.5:80"))
+        preveriEnako("zaseben: $g", true, OsPravila.jeZasebenGostitelj(g))
+    for (g in listOf("dodatek.example.com", "8.8.8.8", "u@dodatek.example.com:443", "1.1.1.1:8080"))
+        preveriEnako("javen: $g", false, OsPravila.jeZasebenGostitelj(g))
 }

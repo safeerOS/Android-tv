@@ -24,6 +24,8 @@ object JavnoBranje {
         override fun close() = zapri()
     }
 
+    private fun razresiNaslove(gostitelj: String): List<ByteArray> = java.net.InetAddress.getAllByName(gostitelj).map { it.address }
+
     fun interface Odpri { fun odpri(naslov: String, rokMs: Int, glave: Map<String, String>): Odgovor }
 
     /** Navadna povezava brez samodejnih preusmeritev. */
@@ -44,7 +46,7 @@ object JavnoBranje {
      * dokoncno kodo (klicatelj ga zapre); preusmeritev, ki jo pravila zavrnejo, je IOException.
      */
     fun odpri(naslov: String, rokMs: Int, glave: Map<String, String> = emptyMap(), povezava: Odpri = NAVADNA,
-              dovoliZacetek: Boolean = false): Odgovor {
+              dovoliZacetek: Boolean = false, razresi: (String) -> List<ByteArray> = ::razresiNaslove): Odgovor {
         var trenutni = naslov
         var skokov = 0
         while (true) {
@@ -53,6 +55,10 @@ object JavnoBranje {
             val dovoljen = if (dovoliZacetek && skokov == 0) u.protocol.lowercase() in setOf("http", "https") && !u.host.isNullOrBlank()
                 else u.protocol.equals("https", ignoreCase = true) && !ZasebniNaslovi.jeZasebenGostitelj(u.host)
             if (!dovoljen) throw java.io.IOException("naslov ni dovoljen")
+            // Neodvisni pregled 13. 12. 2026 (najdba 4): javno ime, ki kaze na zasebni naslov (domace omrezje), ne sme skozi.
+            // Preverjeno za vsak skok; dobesedni IP se ne razresuje. shortcut: razresitev in povezava sta loceni (DNS rebinding), preverba je mejna.
+            if (!(dovoliZacetek && skokov == 0) && !OsPravila.vsiJavni(try { razresi(u.host) } catch (_: Exception) { throw java.io.IOException("gostitelj se ne razresi") }))
+                throw java.io.IOException("naslov kaze v zasebno omrezje")
             val o = povezava.odpri(trenutni, rokMs, glave)
             if (o.koda !in 300..399) return o
             val lokacija = o.glava("Location"); o.close()

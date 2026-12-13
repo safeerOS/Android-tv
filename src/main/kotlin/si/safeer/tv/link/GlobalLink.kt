@@ -342,8 +342,9 @@ object GlobalLink {
 
         /**
          * Kanal releja pride v hub z izvornim naslovom [si.safeer.tv.cast.HubUsmerjevalnik.VIR_RELE], da hub loci relay od lastne
-         * naprave (127.0.0.1) in prek releja ne sprejme seznanitve. Ce vezava na ta naslov ne uspe, gre kanal po stari poti
-         * (brez oznake): Global Link ne sme odpovedati zaradi oznake.
+         * naprave (127.0.0.1) in prek releja ne sprejme seznanitve. Neodvisni pregled 13. 12. 2026 (najdba 3): ce vezava na ta naslov
+         * ne uspe, kanala NE odpremo (prej brez oznake: hub bi ga imel za lastno napravo in seznanitev prek releja bi spet bila mogoca).
+         * Na TV ima lo 127.0.0.1/8, zato je vezava obicajno mogoca.
          */
         private fun poveziZOznakoReleja(vrata: Int): Socket {
             val s = Socket()
@@ -353,8 +354,8 @@ object GlobalLink {
                 return s
             } catch (e: Throwable) {
                 try { s.close() } catch (_: Throwable) { }
-                Log.w(TAG, "Oznaka releja ni mogoca (${e.message}); kanal brez oznake.")
-                return Socket("127.0.0.1", vrata)
+                Log.w(TAG, "Oznaka releja ni mogoca (${e.message}); kanal zavrnjen.")
+                throw e
             }
         }
 
