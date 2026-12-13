@@ -55,7 +55,9 @@ object DvdVir {
 
     /** Zapisi mape ISO9660: ime -> (sektor, velikost, je mapa). */
     private fun mapa(ds: DataSource, u: Uri, sektor: Long, velikost: Long): List<Triple<String, Pair<Long, Long>, Boolean>> {
-        val podatki = beri(ds, u, sektor * SEKTOR, minOf(velikost, 64L * SEKTOR).toInt())
+        val dolzina = DvdPravila.dolzinaMape(velikost)
+        if (!DvdPravila.smemBrati(dolzina)) return emptyList()   // pokvarjen ISO: DataSpec z dolzino 0 vrze IllegalArgumentException
+        val podatki = beri(ds, u, sektor * SEKTOR, dolzina)
         val izid = mutableListOf<Triple<String, Pair<Long, Long>, Boolean>>()
         var i = 0
         while (i + 33 < podatki.size) {
@@ -90,7 +92,7 @@ object DvdVir {
 
     /** Ali je slika DVD in ali je zaščitena (bajt 0x14 glave sektorja MPEG, kot libdvdcss). Klic iz ozadja. */
     fun preveri(tovarna: DataSource.Factory, iso: Uri): Stanje {
-        val odseki = try { odseki(tovarna, iso) } catch (_: IOException) { return Stanje.NI_DVD }
+        val odseki = try { odseki(tovarna, iso) } catch (_: Exception) { return Stanje.NI_DVD }
         if (odseki.isEmpty()) return Stanje.NI_DVD
         val ds = tovarna.createDataSource()
         return try {
@@ -108,7 +110,7 @@ object DvdVir {
                 }
             }
             Stanje.V_REDU
-        } catch (_: IOException) { Stanje.NI_DVD }
+        } catch (_: Exception) { Stanje.NI_DVD }   // ne le IOException: nit »safeer-dvd« nima svojega lovljenja
     }
 
     /** Vir za ExoPlayer: naslove `safeer-dvd:` bere kot en tok iz odsekov slike, ostale posreduje naprej. */
