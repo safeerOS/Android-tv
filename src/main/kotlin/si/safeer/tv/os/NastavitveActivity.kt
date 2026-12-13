@@ -925,7 +925,7 @@ class NastavitveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             return
         }
         Scit.vklopi(this) { s ->
-            if (s.potrebujeOkno) sistemskoOkno { Scit.odpriVklop(this) } else osveziScit()
+            if (s.potrebujeOkno) sistemskoOkno { if (!Scit.odpriVklop(this)) koren.visibility = View.VISIBLE } else osveziScit()
         }
     }
 

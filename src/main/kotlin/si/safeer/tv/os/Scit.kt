@@ -64,14 +64,14 @@ object Scit {
     }
 
     /** Sistemsko okno z dovoljenjem za VPN (prvic); po vrnitvi klicatelj znova prebere stanje. */
-    fun odpriVklop(context: Context) {
-        if (tujiLastnik(context) != null) return
+    fun odpriVklop(context: Context): Boolean {
+        if (tujiLastnik(context) != null) return false
         val brskalnik = sosed(context)
         val namera = if (brskalnik != null)
             Intent().setComponent(ComponentName(brskalnik, "si.safeer.tv.scit.ScitActivity"))
         else Intent(context, ScitActivity::class.java)
-        try { context.startActivity(namera.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (e: Throwable) { Log.w(TAG, "Okna za vklop ni mogoce odpreti: ${e.message}") }
+        return try { context.startActivity(namera.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }
+        catch (e: Throwable) { Log.w(TAG, "Okna za vklop ni mogoce odpreti: ${e.message}"); false }
     }
 
     /** Zaslon Scita (zadnja imena, izjeme) - samo, kadar Scit vodimo mi; sicer false (klicatelj pokaze kratko razlago). */
