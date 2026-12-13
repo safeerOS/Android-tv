@@ -237,9 +237,15 @@ object OsPravila {
     fun mrtevKanal(koda: Int, http: Int): Boolean = when (koda) {
         2004 -> http in 400..499 && http !in setOf(401, 407, 408, 425, 429)
         2003, 2005 -> true
-        in 3001..3004 -> true
+        in 3001..3002 -> true
         else -> false
     }
+
+    /**
+     * 3003/3004 (nepodprt vsebnik/manifest) je lahko omejitev te naprave ali zacasna napaka vira: kanala ne ubije za 24 ur.
+     * Sele [NEGOTOVIH_ZA_MRTEV] zaporednih (MrtviKanali.zapomniNegotovega) ga skrije; vmes ga klik poskusi znova (lastnik 13. 12. 2026).
+     */
+    fun negotovKanal(koda: Int): Boolean = koda == 3003 || koda == 3004
 
     /** Koliko casa najvec cakamo na odgovor imenika (DNS) o strezniku toka. */
     const val IMENIK_ROK_MS = 1_500L

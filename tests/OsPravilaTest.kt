@@ -742,7 +742,7 @@ private fun preizkusKanalov() {
     preveriEnako("izpad omrezja te naprave ni mrtev kanal", false, OsPravila.mrtevKanal(2001, 0))
     preveriEnako("casovna omejitev ni mrtev kanal", false, OsPravila.mrtevKanal(2002, 0))
     preveriEnako("seznama ni mogoce prebrati", true, OsPravila.mrtevKanal(3002, 0))
-    preveriEnako("neznan vsebnik", true, OsPravila.mrtevKanal(3003, 0))
+    preveriEnako("neznan vsebnik: prehodno, ne takoj mrtev (lastnik 13. 12. 2026)", false, OsPravila.mrtevKanal(3003, 0))
     preveriEnako("napaka dekodirnika ni mrtev kanal (pomaga naprava v Linku)", false, OsPravila.mrtevKanal(4001, 0))
     preveriEnako("zaostanek za prenosom v zivo ni mrtev kanal", false, OsPravila.mrtevKanal(1002, 0))
     preveriEnako("imenik: imena ni, kontrola odgovori -> kanala pri viru ni", true, OsPravila.mrtevGostitelj(false, true))

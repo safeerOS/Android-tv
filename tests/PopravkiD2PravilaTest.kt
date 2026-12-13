@@ -56,6 +56,13 @@ fun main() {
     preveriEnako("prazno = 0", 0, PokrajinaPravila.dolzinaZadnjegaZnaka(""))
     preveriEnako("sam nadomestni del = 1", 1, PokrajinaPravila.dolzinaZadnjegaZnaka("\uDE00"))
 
+    println("== odlocitve 13. 12.: mrtev kanal 3003/3004 ==")
+    preveriEnako("3003 ni takoj mrtev", false, OsPravila.mrtevKanal(3003, 0))
+    preveriEnako("3004 ni takoj mrtev", false, OsPravila.mrtevKanal(3004, 0))
+    preveriEnako("3003 je negotov", true, OsPravila.negotovKanal(3003))
+    preveriEnako("3002 ostane mrtev", true, OsPravila.mrtevKanal(3002, 0))
+    preveriEnako("mrtev sele po zaporednih", true, OsPravila.mrtevPoNegotovih(OsPravila.NEGOTOVIH_ZA_MRTEV))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
