@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Réessayer</string>
     <string name="ui_history_clear_podatki">Effacer aussi les cookies, les données de sites et le cache (déconnexion des sites)</string>
     <string name="ui_zavihek_zaprt">L’onglet « %1$s » a été fermé car trop d’onglets sont ouverts.</string>
+    <string name="ui_zavihek_zavrnjen">Aucun nouvel onglet n’a été ouvert : tous les autres sont en lecture ou contiennent un formulaire non envoyé.</string>
+    <string name="ui_history_clear_nepopolno">Tout n’a pas pu être effacé : %1$s</string>
 </resources>

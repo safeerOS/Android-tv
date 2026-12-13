@@ -536,7 +536,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                     if (spremenjena) obstojeci.webView?.reload()
                     obstojeci.id
                 } else {
-                    tabManager.createTab(this, zacetni, true, zeljenaSirina).also { it.jeAplikacija = true }.id
+                    tabManager.createTab(this, zacetni, true, zeljenaSirina)?.also { it.jeAplikacija = true }?.id
                 }
             } catch (_: Throwable) { null }
 
@@ -596,14 +596,14 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         return vstop == ZavihkiPravila.VstopAplikacije.V_LUPINI
     }
 
-    private fun odpriAplikacijoVLupini(naslov: String, namera: Intent?): TabModel {
+    private fun odpriAplikacijoVLupini(naslov: String, namera: Intent?): TabModel? {
         zapriAplikacijoVLupini()
         pustiEnZavihek(ZavihkiPravila.Namera.APLIKACIJA)
         // Nadaljevanje je zapomnjen naslov iste aplikacije; tudi ta gre skozi preverbo vhoda.
         val zacetni = (try { si.safeer.tv.os.SpletneAplikacije.nadaljevanje(this, naslov) } catch (_: Throwable) { naslov })
             .let { varenVhod(it, SpletVarnostPravila.Vhod.SPLET) } ?: naslov
         prejsnjiVLupini = tabManager.getActiveTab()?.id
-        val tab = tabManager.createTab(this, zacetni, true).also { it.jeAplikacija = true }
+        val tab = tabManager.createTab(this, zacetni, true)?.also { it.jeAplikacija = true } ?: return null
         zavihekVLupini = tab.id
         kljucVLupini = naslov
         zvokVLupini = namera?.getBooleanExtra(EXTRA_ZVOK_V_OZADJU, false) == true
@@ -2239,6 +2239,11 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             osveziGumbAplikacije(fokus = false)
         }
         // A4 (2.1.242): zavihek, zaprt zaradi omejitve stevila zavihkov, ne izgine tiho.
+        tabManager.naZavrnjenZavihek = {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) Toast.makeText(this, getString(R.string.ui_zavihek_zavrnjen), Toast.LENGTH_LONG).show()
+            }
+        }
         tabManager.naZavrzenZavihek = { naslov ->
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) Toast.makeText(this, getString(R.string.ui_zavihek_zaprt, naslov.take(40)), Toast.LENGTH_LONG).show()
@@ -2330,7 +2335,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                         if (nacinAplikacije != null) izklopiNacinAplikacije()
                         try {
                             // Nazaj zapre zavihek in vrne na stran, ki ga je odprla (kot pri prijavnem oknu).
-                            val nov = tabManager.createTab(this, naslov, true)
+                            val nov = tabManager.createTab(this, naslov, true) ?: return@post
                             nov.jePojavni = true
                             nov.odpiralec = odpiralec
                             podedujIzvor(nov.webView, starsevski)
@@ -2356,7 +2361,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                             try {
                                 // Tudi ta zavihek je pojavno okno: Nazaj ga zapre in vrne na
                                 // stran, ki ga je odprla, ne pa hodi po njegovi zgodovini.
-                                val nov = tabManager.createTab(this, naslov, true)
+                                val nov = tabManager.createTab(this, naslov, true) ?: return@post
                                 nov.jePojavni = true
                                 nov.odpiralec = odpiralec
                                 podedujIzvor(nov.webView, starsevski)
@@ -3975,17 +3980,32 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 tudiPodatke = vklopljeno
             }
             .setPositiveButton(UiText.get(R.string.ui_ok)) { _, _ ->
-                for (opravilo in CiscenjePodatkovPravila.opravila(tudiPodatke)) when (opravilo) {
-                    CiscenjePodatkovPravila.Opravilo.ZGODOVINA -> repository.clearHistory()
-                    CiscenjePodatkovPravila.Opravilo.PISKOTKI -> try {
-                        android.webkit.CookieManager.getInstance().removeAllCookies(null)
-                        android.webkit.CookieManager.getInstance().flush()
-                    } catch (_: Throwable) {}
-                    CiscenjePodatkovPravila.Opravilo.LOKALNA_SHRAMBA -> try { android.webkit.WebStorage.getInstance().deleteAllData() } catch (_: Throwable) {}
-                    // Predpomnilnik HTTP je skupen vsem pogledom procesa; dovolj je klic na enem.
-                    CiscenjePodatkovPravila.Opravilo.PREDPOMNILNIK -> try { tabManager.getActiveTab()?.webView?.clearCache(true) } catch (_: Throwable) {}
+                val neuspela = CiscenjePodatkovPravila.izvedi(tudiPodatke) { opravilo ->
+                    when (opravilo) {
+                        CiscenjePodatkovPravila.Opravilo.ZGODOVINA -> { repository.clearHistory(); true }
+                        CiscenjePodatkovPravila.Opravilo.PISKOTKI -> {
+                            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                            android.webkit.CookieManager.getInstance().flush()
+                            true
+                        }
+                        // WebStorage.deleteAllData v Chromiumu pobrise vso shrambo izvorov (localStorage, IndexedDB, Cache Storage, service workerje);
+                        // ServiceWorkerController nima API-ja za brisanje, zato posebnega klica ni.
+                        CiscenjePodatkovPravila.Opravilo.LOKALNA_SHRAMBA -> { android.webkit.WebStorage.getInstance().deleteAllData(); true }
+                        // Service workerji in Cache Storage: platformni deleteAllData jih po dokumentaciji ne omenja, ServiceWorkerController
+                        // nima brisanja. androidx.webkit deleteBrowsingData jih pobrise, kjer je funkcija na voljo; sicer opravilo velja za neuspelo.
+                        CiscenjePodatkovPravila.Opravilo.SERVICE_WORKERJI,
+                        CiscenjePodatkovPravila.Opravilo.CACHE_STORAGE ->
+                            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DELETE_BROWSING_DATA)) {
+                                androidx.webkit.WebStorageCompat.deleteBrowsingData(android.webkit.WebStorage.getInstance()) {}
+                                true
+                            } else false
+                        // Predpomnilnik HTTP je skupen vsem pogledom procesa; en zivi pogled zadostuje (spece zavihke zajame skupni predpomnilnik).
+                        CiscenjePodatkovPravila.Opravilo.PREDPOMNILNIK -> tabManager.pocistiPredpomnilnik()
+                    }
                 }
-                Toast.makeText(this, UiText.get(R.string.ui_history_cleared), Toast.LENGTH_SHORT).show()
+                val sporocilo = UiText.get(R.string.ui_history_cleared) +
+                    if (neuspela.isEmpty()) "" else "\n" + UiText.get(R.string.ui_history_clear_nepopolno, neuspela.joinToString { CiscenjePodatkovPravila.oznaka(it) })
+                Toast.makeText(this, sporocilo, if (neuspela.isEmpty()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(UiText.get(R.string.ui_cancel), null)
             .show()

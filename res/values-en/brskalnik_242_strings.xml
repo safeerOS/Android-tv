@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Try again</string>
     <string name="ui_history_clear_podatki">Also clear cookies, site data and cache (signs you out of websites)</string>
     <string name="ui_zavihek_zaprt">Tab “%1$s” was closed because too many tabs are open.</string>
+    <string name="ui_zavihek_zavrnjen">No new tab was opened: all other tabs are playing or have unsent form data.</string>
+    <string name="ui_history_clear_nepopolno">Not everything was cleared: %1$s</string>
 </resources>

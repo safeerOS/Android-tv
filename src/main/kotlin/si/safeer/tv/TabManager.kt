@@ -115,14 +115,22 @@ class TabManager(
         return pogled
     }
 
-    /** Naredi prostor za nov zavihek, kadar jih je ze toliko, kot jih dovoli [BrowserMemoryPolicy]. */
-    private fun sprostiProstor() {
+    /** A4: odprtje novega zavihka je bilo zavrnjeno, ker so vsi ostali zasciteni (predvajajo ali imajo neoddan obrazec). */
+    var naZavrnjenZavihek: (() -> Unit)? = null
+
+    /** Naredi prostor za nov zavihek, kadar jih je ze toliko, kot jih dovoli [BrowserMemoryPolicy]. Vrne false, ce prostora ni (zavrnitev). */
+    private fun sprostiProstor(): Boolean {
         val najvec = BrowserMemoryPolicy.za(container.context).najvecZavihkov
         while (tabs.size >= najvec) {
             // Zapremo najdlje neuporabljenega (ne aktivnega); zavihek, ki predvaja ali ima neoddan obrazec, sele ko ni drugega (A4).
-            val izbran = ZrtevZavihkaPravila.izberi(tabs.filter { it.id != activeTabId }.map {
-                ZrtevZavihkaPravila.Kandidat(it.id, nedavni.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i }, it.predvaja, it.umazanObrazec)
-            })?.id
+            val kandidati = tabs.filter { it.id != activeTabId }.map {
+                ZrtevZavihkaPravila.Kandidat(it.id, nedavni.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i }, it.predvaja, it.umazanObrazec, it.spi)
+            }
+            if (ZrtevZavihkaPravila.zavrni(kandidati)) {
+                try { naZavrnjenZavihek?.invoke() } catch (_: Exception) {}
+                return false
+            }
+            val izbran = ZrtevZavihkaPravila.izberi(kandidati)?.id
             val victim = tabs.firstOrNull { it.id == izbran } ?: tabs.firstOrNull() ?: break
             nedavni.remove(victim.id)
             val idx = tabs.indexOf(victim)
@@ -133,6 +141,7 @@ class TabManager(
             // A4: zavihek se ne sme zapreti tiho; uporabnik dobi obvestilo, kateri zavihek je moral stran.
             try { naZavrzenZavihek?.invoke(victim.title.ifBlank { victim.url }) } catch (_: Exception) {}
         }
+        return true
     }
 
     /**
@@ -155,8 +164,8 @@ class TabManager(
     }
 
     /** Okno se je izkazalo za pravo (prijava): pogled sprejmemo med zavihke in ga pokazemo. */
-    fun posvoji(pogled: ChromiumEngineView, naslov: String, odpiralec: String? = null): TabModel {
-        sprostiProstor()
+    fun posvoji(pogled: ChromiumEngineView, naslov: String, odpiralec: String? = null): TabModel? {
+        if (!sprostiProstor()) { zavrziPojavni(pogled); return null }
         pogled.layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
@@ -208,8 +217,8 @@ class TabManager(
         url: String = "https://www.google.com",
         makeActive: Boolean = true,
         namiznaSirina: Int = 0
-    ): TabModel {
-        sprostiProstor()
+    ): TabModel? {
+        if (!sprostiProstor()) return null
         val webView = ustvariPogled(context)
         // Lastnik 9. 11. 2026: na TV vsaka stran v namizni sirini (KazalecPravila.sirinaStrani).
         val sirina = KazalecPravila.sirinaStrani(namiznaSirina, si.safeer.tv.os.Naprava.jeTelevizor(context))
@@ -457,8 +466,8 @@ class TabManager(
             w.isDesktopMode = tab.isDesktop
             w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             w.onResume()
-            val obnovljeno = tab.shranjenoStanje?.let { w.restoreState(it) } != null
-            if (!obnovljeno && naslov.isNotBlank()) w.loadUrl(naslov)
+            val obnovljeno = tab.shranjenoStanje?.let { !ObnovaPoSmrtiPravila.trebaNaloziti(w.restoreState(it)?.size) } == true
+            if (!obnovljeno) w.loadUrl(naslov.ifBlank { SpletDomaca.naslov(container.context) })
             if (odmik > 0) {
                 // Mesto branja obnovimo, ko je stran ze na zaslonu.
                 w.postDelayed({
@@ -494,6 +503,15 @@ class TabManager(
      * Ob hudi stiski s pomnilnikom sprostimo se predpomnilnik strani v pomnilniku (slike in
      * viri se po potrebi preberejo z diska). Vsebine, ki jo uporabnik gleda, to ne pokvari.
      */
+    /** Predpomnilnik HTTP je skupen vsem pogledom procesa: dovolj je en zivi pogled. Brez zivega pogleda (vsi speci) ga ni mogoce pocistiti: false. */
+    fun pocistiPredpomnilnik(): Boolean {
+        for (tab in tabs) {
+            val w = tab.webView ?: continue
+            try { w.clearCache(true); return true } catch (_: Exception) {}
+        }
+        return false
+    }
+
     fun sprostiPredpomnilnike() {
         for (tab in tabs) {
             try { tab.webView?.clearCache(false) } catch (_: Exception) {}
@@ -533,11 +551,11 @@ class TabManager(
         val prej = zadnjaSmrt[tab.id]
         val ponovitev = prej != null && prej.first == naslov && (zdaj - prej.second) < PONOVITEV_MS
         zadnjaSmrt[tab.id] = naslov to zdaj
-        val zaNalozit = if (ponovitev) SpletDomaca.naslov(container.context) else naslov
+        val zaNalozit = ObnovaPoSmrtiPravila.cilj(naslov, ponovitev, SpletDomaca.naslov(container.context), PRAZNA)
 
         Log.w(TAG, "Izrisovalnik je umrl (${if (sesul) "sesutje" else "sistem je sprostil pomnilnik"}); " +
             (if (ponovitev) "stran se je sesula dvakrat, odpiram domaco stran: "
-             else "obnavljam zavihek ") + naslov.take(60))
+             else "obnavljam zavihek ") + si.safeer.tv.os.Zasebno.zaDnevnik(naslov))
 
         val odl = ObnovaPoSmrtiPravila.odlocitev(bilAktiven, ponovitev)
         // Zgodovino zavihka vzamemo iz starega pogleda, dokler ga se ne unicimo (navigacijski seznam je v procesu brskalnika, ne v izrisovalniku).
@@ -557,10 +575,10 @@ class TabManager(
             KazalecPravila.sirinaStrani(tab.namiznaSirina, si.safeer.tv.os.Naprava.jeTelevizor(container.context))
                 .takeIf { it > 0 }?.let { nov.namiznaSirina = it }
             tab.webView = nov
-            container.removeAllViews()
+            // Stari pogled je ze odstranjen; skritih pojavnih oken (prijava) ne smemo tiho izgubiti.
             container.addView(nov)
             tab.spi = false
-            if (zgodovina == null || nov.restoreState(zgodovina) == null) nov.loadUrl(zaNalozit)
+            if (zgodovina == null || ObnovaPoSmrtiPravila.trebaNaloziti(nov.restoreState(zgodovina)?.size)) nov.loadUrl(zaNalozit)
             // Daljinec: nov pogled se ni imel fokusa (brez tega krmili orodno vrstico).
             if (odl.fokus) try { nov.requestFocus() } catch (_: Exception) {}
             Log.i(TAG, "obnovljen zavihek po smrti rendererja: ${si.safeer.tv.os.Zasebno.zaDnevnik(zaNalozit)}")

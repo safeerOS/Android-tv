@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Poskusi znova</string>
     <string name="ui_history_clear_podatki">Počisti tudi piškotke, podatke strani in predpomnilnik (odjava s strani)</string>
     <string name="ui_zavihek_zaprt">Zavihek »%1$s« je bil zaprt, ker je odprtih preveč zavihkov.</string>
+    <string name="ui_zavihek_zavrnjen">Novega zavihka ni bilo mogoče odpreti: vsi ostali zavihki predvajajo ali imajo neoddan obrazec.</string>
+    <string name="ui_history_clear_nepopolno">Vsega ni bilo mogoče počistiti: %1$s</string>
 </resources>

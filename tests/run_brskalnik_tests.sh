@@ -29,8 +29,8 @@ pozeni() {
 }
 
 pozeni BesediloVelikostPravilaTest "" "$S/BesediloVelikostPravila.kt" "$TEST_DIR/BesediloVelikostPravilaTest.kt"
-pozeni ObnovaPoSmrtiPravilaTest "" "$S/ObnovaPoSmrtiPravila.kt" "$TEST_DIR/ObnovaPoSmrtiPravilaTest.kt"
-pozeni StranNapakeOmrezjaTest "" "$S/StranNapakeOmrezja.kt" "$S/SslNapaka.kt" "$TEST_DIR/StranNapakeOmrezjaTest.kt"
+pozeni ObnovaPoSmrtiPravilaTest "$SRC" "$S/ObnovaPoSmrtiPravila.kt" "$TEST_DIR/ObnovaPoSmrtiPravilaTest.kt"
+pozeni StranNapakeOmrezjaTest "$SRC" "$S/StranNapakeOmrezja.kt" "$S/SslNapaka.kt" "$TEST_DIR/StranNapakeOmrezjaTest.kt"
 pozeni CiscenjePodatkovPravilaTest "$SRC" "$S/CiscenjePodatkovPravila.kt" "$TEST_DIR/CiscenjePodatkovPravilaTest.kt"
 pozeni ZrtevZavihkaPravilaTest "" "$S/ZrtevZavihkaPravila.kt" "$TEST_DIR/ZrtevZavihkaPravilaTest.kt"
 # Blokator oglasov: isti viri kot run_adblock_tests.sh.

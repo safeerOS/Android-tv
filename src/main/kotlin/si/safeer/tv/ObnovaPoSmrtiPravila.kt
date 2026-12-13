@@ -12,6 +12,19 @@ object ObnovaPoSmrtiPravila {
      */
     class Odlocitev(val fokus: Boolean, val zgodovinaIzStarega: Boolean, val pocistiShranjeno: Boolean)
 
+    /** restoreState je vrnil seznam brez vnosov ali null: stran se ni obnovila, treba je loadUrl. [velikost]: WebBackForwardList.size ali null. */
+    fun trebaNaloziti(velikost: Int?): Boolean = (velikost ?: 0) <= 0
+
+    /**
+     * Kaj nalozimo po smrti: zadnji naslov; prazen/about:blank ali ponovitev -> domaca stran; ce se je ze domaca (ali prazna) stran
+     * sesula ponovno, [prazna] (brez zanke sesutij domace strani).
+     */
+    fun cilj(naslov: String, ponovitev: Boolean, domaca: String, prazna: String): String = when {
+        ponovitev && (naslov == domaca || naslov == prazna) -> prazna
+        ponovitev || naslov.isBlank() || naslov == prazna -> domaca
+        else -> naslov
+    }
+
     /** [ponovitev]: ista stran je izrisovalnik podrla ze v [TabManager] nastavljenem casu; nalozi se domaca stran. */
     fun odlocitev(bilAktiven: Boolean, ponovitev: Boolean): Odlocitev =
         if (bilAktiven) Odlocitev(fokus = true, zgodovinaIzStarega = !ponovitev, pocistiShranjeno = false)

@@ -423,6 +423,14 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
     private var earlyScriptNavGen = -1
     private var finishedScriptNavGen = -1
 
+    /** C6: vsaka nova navigacija (loadUrl, nazaj/naprej/osvezi, povezava, onPageStarted) unici zeton; zakasnela stran napake se potem ne nalozi. */
+    private val napakaZeton = StranNapakeOmrezja.Zeton()
+
+    override fun goBack() { napakaZeton.nova(); super.goBack() }
+    override fun goForward() { napakaZeton.nova(); super.goForward() }
+    override fun reload() { napakaZeton.nova(); super.reload() }
+    override fun goBackOrForward(steps: Int) { napakaZeton.nova(); super.goBackOrForward(steps) }
+
     init {
         // H56: izpis merilnika shouldInterceptRequest v logcat (oznaka SafeerPerf); brez naslovov.
         PresuMerilnik.izpis = { android.util.Log.i("SafeerPerf", it) }
@@ -810,6 +818,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
 
 
     override fun loadUrl(url: String) {
+        napakaZeton.nova()
         // Tedenski pregled 4. 11. 2026 (UXSS): javascript:/data: z loadUrl bi tekel v izvoru odprte strani.
         if (SpletVarnostPravila.skriptniNaslov(url)) return
         if (PdfPregledovalnik.jeLokalni(url)) {
@@ -826,6 +835,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
     }
 
     override fun loadUrl(url: String, additionalHttpHeaders: Map<String, String>) {
+        napakaZeton.nova()
         if (SpletVarnostPravila.skriptniNaslov(url)) return
         if (PdfPregledovalnik.jeLokalni(url)) {
             // PDF z naprave: ne nalaga ga WebView (content:// mu ni dovoljen), ampak nas pregledovalnik.
@@ -1313,6 +1323,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 // loadUrl, ki ga sprozi obravnava navigacije strani (ociscen naslov, preusmeritev), ni naslov »od zunaj«.
                 vNavigacijiStrani = true
+                if (request?.isForMainFrame == true && !StranNapakeOmrezja.jeStran(request.url?.toString())) napakaZeton.nova()
                 try { return obravnavajNavigacijo(view, request) } finally { vNavigacijiStrani = false }
             }
 
@@ -1614,7 +1625,7 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 zetonDotika = SpletVarnostPravila.novZeton()
                 nonceIzvozov = SpletVarnostPravila.novNonce()
                 // Nova navigacija (tudi ponovni poskus): ce spet ne uspe, onReceivedError zastavico postavi znova.
-                if (!StranNapakeOmrezja.jeStran(url)) zadnjaNapakaOmrezja = null
+                if (!StranNapakeOmrezja.jeStran(url)) { zadnjaNapakaOmrezja = null; napakaZeton.nova() }
                 // Peti slepi pregled (N5): ta dokument je nastal po zadnji registraciji izvirnikov - njegovo ime; za
                 // naslednji dokument novo ime (po tem klicu, da se nastavitve ne menjajo sredi povratnega klica).
                 if (izvirnikiRegistrirani) {
@@ -1861,7 +1872,9 @@ try{Object.freeze(b);}catch(e){}Object.defineProperty(window,'SafeerBridge',{val
                 UiText.get(razlogId), UiText.get(R.string.ui_napaka_omrezja_ponovi), gostitelj, url, UiText.language, barveStraniNapake()
             )
         } catch (_: Exception) { return }
+        val zeton = napakaZeton.nova()
         wv.post {
+            if (!napakaZeton.veljaven(zeton)) return@post
             try {
                 wv.loadDataWithBaseURL(naslov, html, "text/html", "UTF-8", naslov)
                 wv.requestFocus()

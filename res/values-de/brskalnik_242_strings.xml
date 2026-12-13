@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Erneut versuchen</string>
     <string name="ui_history_clear_podatki">Auch Cookies, Websitedaten und Cache löschen (Abmeldung von Websites)</string>
     <string name="ui_zavihek_zaprt">Tab „%1$s“ wurde geschlossen, weil zu viele Tabs geöffnet sind.</string>
+    <string name="ui_zavihek_zavrnjen">Es wurde kein neuer Tab geöffnet: Alle anderen Tabs spielen ab oder enthalten nicht gesendete Formulardaten.</string>
+    <string name="ui_history_clear_nepopolno">Nicht alles konnte gelöscht werden: %1$s</string>
 </resources>

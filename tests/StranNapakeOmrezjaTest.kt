@@ -1,7 +1,7 @@
 package si.safeer.tv
 
 /** Stran napake omrezja (pregled 2.1.241, C6): slovenska stran z »Poskusi znova«, brez vpisa v zgodovino. */
-fun main() {
+fun main(args: Array<String>) {
     val p = StranNapakeOmrezja
     // Kode WebViewClient.ERROR_*: HOST_LOOKUP -2, CONNECT -6, IO -7, TIMEOUT -8.
     check(p.razlog(-2) == StranNapakeOmrezja.Razlog.DNS)
@@ -40,5 +40,16 @@ fun main() {
     check(Regex("<button").findAll(html).count() == 1)
     val dober = p.html("Strani ni mogoče odpreti", "Povezava s stranjo a.si ni uspela", "Razlog", "Poskusi znova", "a.si", url, "sl", b)
     check(dober.contains("location.href='" + p.ponoviNaslov(url) + "'") && dober.contains("Poskusi znova"))
+    // Generacijski zeton (C6): stran napake, nalozena po novi navigaciji, ne sme povoziti nove strani.
+    val z = StranNapakeOmrezja.Zeton()
+    val t1 = z.nova()
+    check(z.veljaven(t1))
+    val t2 = z.nova()
+    check(!z.veljaven(t1) && z.veljaven(t2))
+    // Staticno: pogled zeton poveca ob vsaki navigaciji in ga preveri pred nalaganjem strani napake.
+    val cev = java.io.File(args.getOrNull(0) ?: error("pot do src/main/kotlin"), "si/safeer/tv/ChromiumEngineView.kt").readText()
+    val k = cev.indexOf("private fun prikaziNapakoOmrezja(")
+    check(k >= 0 && cev.substring(k, cev.indexOf("\n    }\n", k)).contains("veljaven("))
+    check(cev.contains("napakaZeton.nova()"))
     println("StranNapakeOmrezjaTest: OK")
 }

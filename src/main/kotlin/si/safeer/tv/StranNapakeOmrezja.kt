@@ -55,6 +55,13 @@ object StranNapakeOmrezja {
     /** Ali se naslov vpise v zgodovino: ne stran napake in ne naslov, ki je napako povzrocil ([zadnjaNapaka]). */
     fun vZgodovino(url: String, zadnjaNapaka: String?): Boolean = !jeStran(url) && url != zadnjaNapaka
 
+    /** Generacijski zeton navigacije (C6): stran napake, ki bi se nalozila po novi navigaciji, ne sme povoziti nove strani. */
+    class Zeton {
+        private val g = java.util.concurrent.atomic.AtomicInteger()
+        fun nova(): Int = g.incrementAndGet()
+        fun veljaven(z: Int): Boolean = g.get() == z
+    }
+
     fun html(naslov: String, sporocilo: String, razlog: String, gumb: String, gostitelj: String, url: String,
              jezik: String, b: SslNapaka.Barve): String =
         SslNapaka.html(naslov, sporocilo, razlog, gumb, gostitelj, url, jezik, b, ponoviNaslov(url) ?: PONOVI_URL)

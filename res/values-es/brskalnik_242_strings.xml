@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Reintentar</string>
     <string name="ui_history_clear_podatki">Borrar también cookies, datos de sitios y caché (cierra la sesión en los sitios)</string>
     <string name="ui_zavihek_zaprt">La pestaña «%1$s» se cerró porque hay demasiadas pestañas abiertas.</string>
+    <string name="ui_zavihek_zavrnjen">No se abrió una pestaña nueva: todas las demás reproducen o tienen un formulario sin enviar.</string>
+    <string name="ui_history_clear_nepopolno">No se pudo borrar todo: %1$s</string>
 </resources>

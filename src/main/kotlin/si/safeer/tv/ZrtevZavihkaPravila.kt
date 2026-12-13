@@ -5,12 +5,15 @@ package si.safeer.tv
  * predvaja, ali z neoddanim obrazcem. Cista odlocitev za [TabManager.sprostiProstor], preizkus tests/ZrtevZavihkaPravilaTest.kt.
  */
 object ZrtevZavihkaPravila {
-    /** [nedavnost]: mesto v seznamu nedavno uporabljenih (0 = najnovejsi), [Int.MAX_VALUE] = neznano (najstarejsi). */
-    class Kandidat(val id: String, val nedavnost: Int, val predvaja: Boolean, val umazanObrazec: Boolean)
-
-    /** Najdlje neuporabljen med nezascitenimi; ce so vsi zasciteni (omejitev RAM), najdlje neuporabljen med vsemi. */
-    fun izberi(kandidati: List<Kandidat>): Kandidat? {
-        val nezasciteni = kandidati.filter { !it.predvaja && !it.umazanObrazec }
-        return (nezasciteni.ifEmpty { kandidati }).maxByOrNull { it.nedavnost }
+    /** [nedavnost]: mesto v seznamu nedavno uporabljenih (0 = najnovejsi), [Int.MAX_VALUE] = neznano (najstarejsi). [spi]: zavihek je zamrznjen. */
+    class Kandidat(val id: String, val nedavnost: Int, val predvaja: Boolean, val umazanObrazec: Boolean, val spi: Boolean = false) {
+        val zasciten: Boolean get() = predvaja || umazanObrazec
     }
+
+    /** Najprej speci, nato najdlje neuporabljen med nezascitenimi; zasciteni se nikoli ne izberejo (null). */
+    fun izberi(kandidati: List<Kandidat>): Kandidat? =
+        kandidati.filter { !it.zasciten }.sortedWith(compareByDescending<Kandidat> { it.spi }.thenByDescending { it.nedavnost }).firstOrNull()
+
+    /** Vsi kandidati so zasciteni: noben zavihek se ne zapre tiho, odprtje novega se zavrne z obvestilom. */
+    fun zavrni(kandidati: List<Kandidat>): Boolean = kandidati.isNotEmpty() && kandidati.all { it.zasciten }
 }

@@ -13,4 +13,6 @@
     <string name="ui_napaka_omrezja_ponovi">Riprova</string>
     <string name="ui_history_clear_podatki">Cancella anche cookie, dati dei siti e cache (disconnessione dai siti)</string>
     <string name="ui_zavihek_zaprt">La scheda «%1$s» è stata chiusa perché ci sono troppe schede aperte.</string>
+    <string name="ui_zavihek_zavrnjen">Nessuna nuova scheda aperta: tutte le altre sono in riproduzione o hanno un modulo non inviato.</string>
+    <string name="ui_history_clear_nepopolno">Non è stato possibile cancellare tutto: %1$s</string>
 </resources>
