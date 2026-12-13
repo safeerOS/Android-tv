@@ -1904,8 +1904,10 @@ object OsPravila {
      * Vnosi odgovora dodatka {subtitles: [{id, url, lang}]} kot (url, lang, ujemanje): samo naslovi http(s) brez kontrolnih znakov in z
      * jezikom; jezik v ISO 639-1 ([jezikPodnapisa]); isti naslov enkrat. Vrstni red dodatka ostane (najboljsi prvi), s tem da imajo prednost vnosi z ujemanjem.
      */
-    fun podnapisiDodatka(vnosi: List<Triple<String, String, Boolean>>): List<PodnapisDodatka> = vnosi.mapNotNull { (url, lang, ujemanje) ->
+    fun podnapisiDodatka(vnosi: List<Triple<String, String, Boolean>>, javniDodatek: Boolean = false): List<PodnapisDodatka> = vnosi.mapNotNull { (url, lang, ujemanje) ->
         val u = url.trim()
+        // Lastnik 13. 12. 2026: javni dodatek ne sme TV usmeriti na zasebni naslov (LAN, localhost); lokalni dodatek sme na svojega.
+        if (javniDodatek && jeZasebenGostitelj(u.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#'))) return@mapNotNull null
         val j = jezikPodnapisa(lang)
         if ((u.startsWith("https://") || u.startsWith("http://")) && u.length <= 2048 && url.none { it < ' ' } && j.isNotEmpty() && j.length <= 3)
             PodnapisDodatka(u, j, ujemanje) else null
@@ -2223,7 +2225,7 @@ object OsPravila {
     // ------------------------------------------------------------------ naloga 89: posnetki uvozenih seznamov vnaprej
 
     /** Skladba, za katero iskanje posnetka ni uspelo, se isce znova sele cez toliko casa (ne ob vsakem odprtju Music). */
-    const val ISKANJE_ZNOVA_MS = 7L * 24 * 3_600_000
+    const val ISKANJE_ZNOVA_MS = 24L * 3_600_000
 
     /** Ali skladbi znova iscemo posnetek: se nikoli ni odpovedalo, ali je minil [ISKANJE_ZNOVA_MS] (ura nazaj: da). */
     fun poskusiZnovaIskanje(neuspehOb: Long?, zdaj: Long): Boolean =

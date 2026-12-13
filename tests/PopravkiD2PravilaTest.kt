@@ -89,6 +89,11 @@ fun main() {
     preveriEnako("::ffff:10.0.0.1", false, OsPravila.jeJavniNaslovIp(ByteArray(16).also { it[10] = 0xff.toByte(); it[11] = 0xff.toByte(); it[12] = 10; it[15] = 1 }))
     preveriEnako("2001:db8::1 javni", true, OsPravila.jeJavniNaslovIp(ByteArray(16).also { it[0] = 0x20; it[1] = 0x01; it[2] = 0x0d; it[3] = 0xb8.toByte(); it[15] = 1 }))
 
+    println("== odlocitve 13. 12.: podnapis javnega dodatka ne na zasebni naslov ==")
+    val zas = listOf(Triple("http://192.168.1.9/p.vtt", "en", false), Triple("https://subs.example/p.vtt", "en", false))
+    preveriEnako("javni dodatek: samo javni gostitelj", listOf("https://subs.example/p.vtt"), OsPravila.podnapisiDodatka(zas, javniDodatek = true).map { it.url })
+    preveriEnako("lokalni dodatek: oba", 2, OsPravila.podnapisiDodatka(zas, javniDodatek = false).size)
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
