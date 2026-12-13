@@ -120,15 +120,7 @@ object SpletniVir {
     /** Ocena kandidata za isto vsebino. Vec pomeni bolj neposreden, kakovosten in dobro opisan vir. */
     fun ocenaKandidata(s: Jamendo.Skladba): Int {
         val vse = (s.naslov + " " + s.povezava + " " + s.zvok).lowercase()
-        val q = when {
-            s.quality > 0 -> s.quality
-            Regex("(?:2160p?|4k|uhd)").containsMatchIn(vse) -> 2160
-            Regex("(?:1440p?|2k)").containsMatchIn(vse) -> 1440
-            Regex("1080p?|full[- ]?hd|fhd").containsMatchIn(vse) -> 1080
-            Regex("720p?|\bhd\b").containsMatchIn(vse) -> 720
-            Regex("480p?|\bsd\b").containsMatchIn(vse) -> 480
-            else -> 0
-        }
+        val q = if (s.quality > 0) s.quality else SpletniVirPravila.kakovost(vse)
         return q * 10 +
             (if (s.video) 1500 else 0) +
             (if (s.zvok.isNotBlank()) 900 else 0) +
@@ -715,7 +707,7 @@ object SpletniVir {
     private val glaveGostitelja = ConcurrentHashMap<String, Map<String, String>>()
     @Volatile private var ua = ""
 
-    private fun domena(url: String) = try { URL(url).host.split('.').takeLast(2).joinToString(".") } catch (_: Exception) { "" }
+    private fun domena(url: String) = try { SpletniVirPravila.domena(URL(url).host) } catch (_: Exception) { "" }
     private fun gostitelj(url: String) = try { URL(url).let { it.host.lowercase() + (if (it.port > 0) ":" + it.port else "") } } catch (_: Exception) { "" }
 
     internal fun zapomniGlave(tok: String, stran: String) {
@@ -916,7 +908,7 @@ object SpletniVir {
                 }
             }, { it.responseCode }, { it.getHeaderField("Location") }, { it.disconnect() })
         } catch (_: Exception) { return null }
-        return try { if (p.responseCode in 200..299) p.inputStream.bufferedReader().use { it.readText().take(1_000_000) } else null }
+        return try { if (p.responseCode in 200..299) p.inputStream.use { String(SpletniVirPravila.beriDo(it, 1_000_000), Charsets.UTF_8) } else null }
         catch (_: Exception) { null } finally { p.disconnect() }
     }
 

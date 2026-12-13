@@ -82,7 +82,7 @@ class ZnackeObvestil : NotificationListenerService() {
         @Volatile var stevci: Map<String, Int> = emptyMap()
             private set
         /** Zaganjalnik in Programi se prijavijo, da znacke osvezijo, ko se stevilo spremeni. */
-        val poslusalci = mutableSetOf<() -> Unit>()
+        val poslusalci = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
         private val glavna = Handler(Looper.getMainLooper())
 
         private fun objavi(novi: Map<String, Int>) {

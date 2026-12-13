@@ -746,9 +746,10 @@ object UskladitevKljucev {
                 }
                 override fun onServiceDisconnected(ime: android.content.ComponentName?) { zapah.countDown() }
             }
-            val vezan = try { a.bindService(namen, povezava, Context.BIND_AUTO_CREATE) } catch (_: SecurityException) { false }
-            if (vezan) { zapah.await(8, TimeUnit.SECONDS); try { a.unbindService(povezava) } catch (_: Throwable) { } }
-            nit.quitSafely()
+            try {
+                val vezan = try { a.bindService(namen, povezava, Context.BIND_AUTO_CREATE) } catch (_: SecurityException) { false }
+                if (vezan) { zapah.await(8, TimeUnit.SECONDS); try { a.unbindService(povezava) } catch (_: Throwable) { } }
+            } finally { nit.quitSafely() }
         }
     }
 

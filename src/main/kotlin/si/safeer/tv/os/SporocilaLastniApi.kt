@@ -21,7 +21,7 @@ object SporocilaLastniApi {
 
     private fun http(url: String, metoda: String, glave: Map<String, String>, telo: String?): Pair<Int, String> {
         val u = URL(url)
-        require(u.protocol == "https" || u.host == "localhost" || u.host.startsWith("127.")) { "https" }
+        require(u.protocol == "https" || SporocilaVarnostPravila.jeLokalniHttp(u.host)) { "https" }
         val p = u.openConnection() as HttpURLConnection
         p.connectTimeout = 15000; p.readTimeout = 35000; p.requestMethod = metoda
         p.setRequestProperty("Accept", "application/json")

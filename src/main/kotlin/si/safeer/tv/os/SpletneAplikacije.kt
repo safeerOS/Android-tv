@@ -724,7 +724,7 @@ object SpletneAplikacije {
         // Na televizorju je kartica velika, zato ikono hranimo v vecji locljivosti; vecje od
         // zaslona pa je ne potrebujemo.
         val stran = if (slika.width > NAJVECJA_IKONA_PX)
-            Bitmap.createScaledBitmap(slika, NAJVECJA_IKONA_PX, NAJVECJA_IKONA_PX * slika.height / slika.width, true)
+            Bitmap.createScaledBitmap(slika, NAJVECJA_IKONA_PX, SpletniVirPravila.visinaIkone(NAJVECJA_IKONA_PX, slika.width, slika.height), true)
         else slika
         val mapa = File(c.applicationContext.filesDir, "os/ikone").apply { mkdirs() }
         val datoteka = File(mapa, Integer.toHexString(stranUrl.trimEnd('/').hashCode()) + ".png")

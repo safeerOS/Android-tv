@@ -18,7 +18,7 @@ object SporocilaSkrivnosti {
     private const val ALIAS = "safeer_sporocila_v1"
     private const val DATOTEKA = "safeer_sporocila_skrivnosti"
 
-    private fun kljuc(): SecretKey {
+    @Synchronized private fun kljuc(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
         val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
