@@ -157,6 +157,13 @@ object YoutubeVrstaPravila {
     fun ponoviNaMestu(zacelo: Boolean, zeliIgrati: Boolean, koda: Int, mestoMs: Long, zdajMs: Long, zadnjaMs: Long): Boolean =
         zacelo && zeliIgrati && koda in 2000..2999 && mestoMs > 5_000L && zdajMs - zadnjaMs > 15_000L
 
+    /**
+     * Pregled TV 242 (B4): ena zavrnitev (potekel naslov enega posnetka) ne sme poslati VSEH skladb na stran. Za vse
+     * velja sele zavrnitev DRUGEGA posnetka v [ZAVRNJEN_VELJA_MS] po prejsnji; ista skladba gre na stran vedno.
+     */
+    fun zavrnitevZaVse(prejsnjiId: String?, prejsnjiMs: Long, idZdaj: String?, zdajMs: Long): Boolean =
+        prejsnjiId != null && idZdaj != null && prejsnjiId != idZdaj && zdajMs - prejsnjiMs < ZAVRNJEN_VELJA_MS
+
     /** Najvec napak predvajalnika zapored, nato predvajanje obstane z razlogom (ne preleti cele vrste brez zvoka). */
     const val NAJVEC_ZAPOREDNIH_NAPAK = 3
 

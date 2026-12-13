@@ -111,6 +111,10 @@ fun main() {
     preveriEnako("ponovitev: koda dekodiranja, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 4003, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 0))
     preveriEnako("ponovitev: manj kot 5 s, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 2002, mestoMs = 4_000, zdajMs = 100_000, zadnjaMs = 0))
     preveriEnako("ponovitev: pred kratkim ze bila, ne", false, P.ponoviNaMestu(zacelo = true, zeliIgrati = true, koda = 2002, mestoMs = 90_000, zdajMs = 100_000, zadnjaMs = 90_000))
+    preveriEnako("ena zavrnitev: ne velja za druge posnetke", false, P.zavrnitevZaVse("a", 1_000L, "a", 2_000L))
+    preveriEnako("prva zavrnitev sploh: ne velja za vse", false, P.zavrnitevZaVse(null, 0L, "a", 2_000L))
+    preveriEnako("drug posnetek zavrnjen v 30 min: velja za vse", true, P.zavrnitevZaVse("a", 1_000L, "b", 600_000L))
+    preveriEnako("drug posnetek po 30 min: ne velja za vse", false, P.zavrnitevZaVse("a", 1_000L, "b", 1_000L + P.ZAVRNJEN_VELJA_MS))
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
