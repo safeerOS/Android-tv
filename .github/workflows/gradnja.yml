@@ -20,6 +20,11 @@ on:
         description: 'Stevilka bete (prazno = navadna gradnja)'
         required: false
         default: ''
+      mobile_ref:
+        # Veja Mobile-android za preverbo Link Core (prazno = privzeta veja main). Uporabi, ko je uskladitev se na veji in ne v Mobile main.
+        description: 'Veja Mobile-android za preverbo Link Core (prazno = main)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -82,6 +87,7 @@ jobs:
         with:
           persist-credentials: false
           repository: safeerOS/Mobile-android
+          ref: ${{ inputs.mobile_ref }}
           path: _mobile-android
 
       - name: link-core-sync --preveri
