@@ -65,6 +65,18 @@ fun main() {
     preveriEnako("sha256 prekratek -> null", null, KompletPravila.vnosi(manifest("si.safeer.tv" to
         JSONObject().put("url", "https://test.si/app.apk").put("sha256", "prekratek")), paketi))
 
+    // Pregled D1, najdba 14: zaporedna namestitev, polozaj v vrsti, ena namestitev naenkrat.
+    val vrsta = listOf("a.paket", "b.paket", "c.paket")
+    preveri("prvi nenamesceni", KompletPravila.naslednjiZaNamestitev(vrsta, emptySet()) == "a.paket")
+    preveri("preskoci namescene", KompletPravila.naslednjiZaNamestitev(vrsta, setOf("a.paket")) == "b.paket")
+    preveri("vsi namesceni = konec", KompletPravila.naslednjiZaNamestitev(vrsta, vrsta.toSet()) == null)
+    preveri("polozaj", KompletPravila.polozaj(vrsta, "b.paket") == "2/3" && KompletPravila.polozaj(vrsta, "x") == "")
+    val vrata = KompletPravila.Vrata()
+    preveri("prvi vstopi", vrata.vstopi())
+    preveri("drugi klic med prvim ne vstopi", !vrata.vstopi())
+    vrata.izstopi()
+    preveri("po izstopu spet prosto", vrata.vstopi())
+
     if (napak == 0) {
         println("KompletPravilaTest: OK")
     } else {

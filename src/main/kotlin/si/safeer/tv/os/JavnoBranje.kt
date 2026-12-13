@@ -16,7 +16,7 @@ object JavnoBranje {
 
     /** Odgovor ene povezave: [koda], glave po imenu, telo (lahko null) in zapiranje. */
     class Odgovor(val koda: Int, private val glave: Map<String, String> = emptyMap(), val telo: InputStream? = null,
-                  private val zapri: () -> Unit = {}) : AutoCloseable {
+                  private val zapri: () -> Unit = {}) : java.io.Closeable {
         fun glava(ime: String): String? = glave.entries.firstOrNull { it.key.equals(ime, ignoreCase = true) }?.value
         /** Besedilo UTF-8 ali null, ce je telo daljse od [najvec] bajtov (steje sproti, ne zaupa Content-Length). */
         fun beri(najvec: Long = NAJVEC_BAJTOV): String? =

@@ -32,4 +32,16 @@ object KompletPravila {
         }
         return rezultat
     }
+
+    /**
+     * Zaporedna namestitev (pregled D1, najdba 14, odlocitev lastnika): vrsta paketov se namesca po enega; naslednji je prvi,
+     * ki se ni namescen. Brez tega so se seje vseh paketov sprozile naenkrat in dvojni klic je izbrisal datoteke prvega.
+     */
+    fun naslednjiZaNamestitev(vrsta: List<String>, namesceni: Set<String>): String? = vrsta.firstOrNull { it !in namesceni }
+
+    /** Besedilo polozaja v vrsti: »2/3«. Paketa, ki ga v vrsti ni, ne oznacimo. */
+    fun polozaj(vrsta: List<String>, paket: String): String = vrsta.indexOf(paket).let { if (it < 0) "" else "${it + 1}/${vrsta.size}" }
+
+    /** Ena komplet-namestitev naenkrat: drugi klic med prvim se zavrne (ne brise datotek prvega). Vrne true, ce je klicatelj dobil vrsto. */
+    class Vrata { private val v = java.util.concurrent.atomic.AtomicBoolean(false); fun vstopi() = v.compareAndSet(false, true); fun izstopi() = v.set(false) }
 }

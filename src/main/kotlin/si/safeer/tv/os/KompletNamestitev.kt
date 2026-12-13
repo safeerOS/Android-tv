@@ -18,6 +18,8 @@ import java.io.File
 object KompletNamestitev {
     private const val PREFS = "safeer_komplet"
     private const val OPOMNIK_MS = 24 * 3600_000L
+    /** Koliko cakamo, da uporabnik potrdi namestitev enega paketa, preden vrste ne nadaljujemo. */
+    private const val NAMESTITEV_ROK_MS = 3 * 60_000L
 
     fun ponudiPrvic(a: Activity) {
         val p = a.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -49,8 +51,12 @@ object KompletNamestitev {
     /** Ista pot kot Posodobitve (samo 200, brez preusmeritve, meja 256 kB - pregled 5. 11. 2026). */
     private fun preberiManifest(a: Activity): String = Posodobitve.preberiManifest(a)
 
+    private val vrata = KompletPravila.Vrata()
+
     fun namesti(a: Activity, paketi: List<String>, obKoncu: () -> Unit = {}) {
         if (paketi.isEmpty()) { obKoncu(); return }
+        // Ena namestitev naenkrat (D1, najdba 14): drugi klic bi izbrisal datoteke prvega.
+        if (!vrata.vstopi()) { Toast.makeText(a, R.string.os_komplet_prenasam, Toast.LENGTH_SHORT).show(); obKoncu(); return }
         if (Build.VERSION.SDK_INT >= 26 && !a.packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(a).setTitle(R.string.os_komplet_naslov).setMessage(Posodobitve.besedilo(a, R.string.os_posodobitev_dovoljenje))
                 .setPositiveButton(R.string.os_posodobitev_dovoli) { _, _ ->
@@ -59,6 +65,7 @@ object KompletNamestitev {
                 }.setNegativeButton(android.R.string.cancel, null)
                 .setOnDismissListener { obKoncu() }
                 .show()
+            vrata.izstopi()
             return
         }
 
@@ -94,7 +101,7 @@ object KompletNamestitev {
                     if (prekinjeno) break
                     trenutenPaket = paket
                     val vnos = vnosi[paket] ?: throw IllegalStateException("ni vnosa za $paket")
-                    glavna.post { opis.text = a.getString(R.string.os_komplet_prenasam_paket, paket); napredek.progress = 0; napredek.isIndeterminate = true }
+                    glavna.post { opis.text = KompletPravila.polozaj(naVoljo, paket) + " " + a.getString(R.string.os_komplet_prenasam_paket, paket); napredek.progress = 0; napredek.isIndeterminate = true }
                     val cilj = File(mapa, "$paket.apk")
                     Posodobitve.prenesiDatoteko(vnos.url, vnos.sha256, 0L, cilj, glavna, { prekinjeno }) { d -> 
                         if (napredek.isIndeterminate) napredek.isIndeterminate = false
@@ -115,20 +122,38 @@ object KompletNamestitev {
                     if (!a.isFinishing && !a.isDestroyed && okno.isShowing) okno.dismiss()
                     if (prekinjeno || a.isFinishing || a.isDestroyed) {
                         mapa.listFiles()?.forEach { it.delete() }
+                        vrata.izstopi()
                         return@post
                     }
                     
-                    for ((paket, cilj) in prenesene) {
-                        val ime = if (paket == Sosed.TRGOVINA) "Safeer Play Store" else "Safeer TV Browser"
-                        NamestitevSeja.namesti(a, cilj, vnosi[paket]!!.sha256, paket, ime, NamestitevPravila.Izvor.POSODOBITEV) { d ->
-                            if (!NamestitevSeja.sistemskiNamestitelj(d, "namestitve", cilj))
-                                Toast.makeText(d, R.string.os_posodobitev_napaka, Toast.LENGTH_LONG).show()
-                        }
-                    }
+                    // Zaporedno: naslednji paket sele, ko je prejsnji namescen (vrsta in polozaj v oknu); neuspeh ustavi vrsto.
+                    val vrsta = prenesene.map { it.first }
+                    Thread({
+                        try {
+                            val namesceni = HashSet<String>()
+                            while (true) {
+                                val paket = KompletPravila.naslednjiZaNamestitev(vrsta, namesceni) ?: break
+                                val cilj = prenesene.first { it.first == paket }.second
+                                val ime = if (paket == Sosed.TRGOVINA) "Safeer Play Store" else "Safeer TV Browser"
+                                glavna.post {
+                                    Toast.makeText(a, KompletPravila.polozaj(vrsta, paket) + " " + ime, Toast.LENGTH_SHORT).show()
+                                    NamestitevSeja.namesti(a, cilj, vnosi[paket]!!.sha256, paket, ime, NamestitevPravila.Izvor.POSODOBITEV) { d ->
+                                        if (!NamestitevSeja.sistemskiNamestitelj(d, "namestitve", cilj))
+                                            Toast.makeText(d, R.string.os_posodobitev_napaka, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                                val rok = System.currentTimeMillis() + NAMESTITEV_ROK_MS
+                                while (System.currentTimeMillis() < rok && !Sosed.namescen(a, paket)) Thread.sleep(2_000)
+                                if (!Sosed.namescen(a, paket)) break   // zavrnjeno ali ni uspelo: naslednjega ne sprozimo
+                                namesceni += paket
+                            }
+                        } finally { vrata.izstopi() }
+                    }, "safeer-komplet-namestitev").apply { isDaemon = true }.start()
                 }
             } catch (t: Throwable) {
                 Posodobitve.log("komplet prenos napaka: $t")
                 mapa.listFiles()?.forEach { it.delete() }
+                vrata.izstopi()
                 glavna.post {
                     if (a.isFinishing || a.isDestroyed) return@post
                     if (okno.isShowing) okno.dismiss()
