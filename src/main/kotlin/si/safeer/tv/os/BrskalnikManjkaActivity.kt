@@ -35,13 +35,8 @@ class BrskalnikManjkaActivity : Activity() {
 
         Thread {
             try {
-                val c = URL(Posodobitve.MANIFEST).openConnection() as HttpURLConnection
-                c.connectTimeout = 5000; c.readTimeout = 5000
-                c.setRequestProperty("User-Agent", "SafeerOS/${si.safeer.tv.BuildConfig.VERSION_NAME} ($packageName)")
-                c.setRequestProperty("Cache-Control", "no-cache")
-                val besedilo = c.inputStream.bufferedReader().use { it.readText() }
-                c.disconnect()
-                
+                // Skupna pot z mejo velikosti, brez preusmeritev in z disconnect v finally (pregled D1, najdba 15).
+                val besedilo = Posodobitve.preberiManifest(this)
                 val vnosi = KompletPravila.vnosi(JSONObject(besedilo), manjkajo)
                 runOnUiThread {
                     if (vnosi != null) {
