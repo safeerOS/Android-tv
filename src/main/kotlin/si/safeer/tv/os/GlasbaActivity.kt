@@ -12371,7 +12371,7 @@ class GlasbaActivity : OsActivity() {
             R.string.os_usenet_pripravljam else R.string.os_debrid_pripravljam)
         if (vOspredju) pokaziPripravljam(pripravljam)
         besediloDebrida = pripravljam
-        var zadnjiOdstotek = -1
+        var zadnjiOdstotek = -2   // -1 = NAPREDEK_ZASTOJ (prvi zastoj se mora pokazati)
         val delo = try { debridDelavec.submit(Runnable {
             // Ime storitve za napredek: Usenet prenasa TorBox, torrent storitev, ki caka (sprva prednostna).
             // Neodvisni pregled 2: Debrid.tok pove storitev, ki res caka (obCakanju) - ni nujno prednostna.
@@ -12384,7 +12384,7 @@ class GlasbaActivity : OsActivity() {
                     zadnjiOdstotek = odstotek
                     runOnUiThread {
                         if (velja()) {
-                            besediloDebrida = getString(R.string.os_torbox_prenasa_odstotek, ime, odstotek)
+                            besediloDebrida = if (odstotek == TorBoxPravila.NAPREDEK_ZASTOJ) getString(R.string.os_torbox_zastoj, ime) else getString(R.string.os_torbox_prenasa_odstotek, ime, odstotek)
                             val o = debridOkno
                             if (o != null && o.isShowing) o.setMessage(besediloDebrida)
                             else if (obvestilo && vOspredju) Toast.makeText(this, besediloDebrida, Toast.LENGTH_SHORT).show()

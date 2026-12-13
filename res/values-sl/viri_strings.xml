@@ -24,6 +24,7 @@
     <string name="os_torbox_odstranjeno">Ključ TorBox odstranjen</string>
     <string name="os_torbox_pripravlja">TorBox pripravlja tok …</string>
     <string name="os_torbox_prenasa_odstotek">%1$s prenaša: %2$d %%</string>
+    <string name="os_torbox_zastoj">%1$s: prenos stoji (trenutno ni virov). Čakam; kadar koli ga lahko prekličeš.</string>
     <string name="os_torbox_napaka_naslov">%1$s tega ni mogel predvajati</string>
     <string name="os_torbox_napaka_kljuc">%1$s je zavrnil ključ API. Preveri ga v Moji viri → Debrid storitve.</string>
     <string name="os_torbox_napaka_meja">Dosežena meja TorBoxa (60 novih torrentov na uro). Poskusi znova čez %1$d min.</string>

@@ -74,6 +74,10 @@ fun main() {
     preveriEnako("error", true, TorBoxPravila.propadel("Error"))
     preveriEnako("se prenasa ni propadel", false, TorBoxPravila.propadel("downloading"))
     preveriEnako("stalled lahko okreva", false, TorBoxPravila.propadel("stalled"))
+    preveriEnako("stalled je zastoj", true, TorBoxPravila.zastoj("stalled"))
+    preveriEnako("stalled (no seeds) je zastoj", true, TorBoxPravila.zastoj("Stalled (no seeds)"))
+    preveriEnako("prenos ni zastoj", false, TorBoxPravila.zastoj("downloading"))
+    preveriEnako("failed ni zastoj", false, TorBoxPravila.zastoj("failed"))
     preveriEnako("prazno stanje", false, TorBoxPravila.propadel(""))
 
     if (napak == 0) println("TorBoxPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }

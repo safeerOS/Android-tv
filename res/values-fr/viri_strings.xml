@@ -24,6 +24,7 @@
     <string name="os_torbox_odstranjeno">Clé TorBox supprimée</string>
     <string name="os_torbox_pripravlja">TorBox prépare le flux…</string>
     <string name="os_torbox_prenasa_odstotek">%1$s télécharge : %2$d %%</string>
+    <string name="os_torbox_zastoj">%1$s : le téléchargement est bloqué (aucune source pour l’instant). En attente ; tu peux annuler à tout moment.</string>
     <string name="os_torbox_napaka_naslov">%1$s n’a pas pu lire ce contenu</string>
     <string name="os_torbox_napaka_kljuc">%1$s a refusé la clé API. Vérifiez-la dans Mes sources → Services debrid.</string>
     <string name="os_torbox_napaka_meja">Limite TorBox atteinte (60 nouveaux torrents par heure). Réessayez dans %1$d min.</string>

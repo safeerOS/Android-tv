@@ -199,7 +199,8 @@ object TorBox {
                         t.optBoolean("download_finished"), t.optBoolean("download_present")) && seznam.isNotEmpty()
                     if (!pripravljen && TorBoxPravila.propadel(t?.optString("download_state").orEmpty())) return Izid(napaka = TorBoxPravila.NAPAKA_PRENASA)
                     if (!pripravljen) {
-                        napredek((t?.optDouble("progress", 0.0)?.times(100))?.toInt()?.coerceIn(0, 100) ?: 0)
+                        napredek(if (TorBoxPravila.zastoj(t?.optString("download_state").orEmpty())) TorBoxPravila.NAPREDEK_ZASTOJ
+                            else (t?.optDouble("progress", 0.0)?.times(100))?.toInt()?.coerceIn(0, 100) ?: 0)
                         Thread.sleep(TorBoxPravila.CAKAJ_KORAK_MS); cakano += TorBoxPravila.CAKAJ_KORAK_MS
                     }
                 }

@@ -24,6 +24,7 @@
     <string name="os_torbox_odstranjeno">TorBox key removed</string>
     <string name="os_torbox_pripravlja">TorBox is preparing the stream…</string>
     <string name="os_torbox_prenasa_odstotek">%1$s is downloading: %2$d %%</string>
+    <string name="os_torbox_zastoj">%1$s: download is stalled (no sources right now). Waiting; you can cancel at any time.</string>
     <string name="os_torbox_napaka_naslov">%1$s could not play this</string>
     <string name="os_torbox_napaka_kljuc">%1$s rejected the API key. Check it in My sources → Debrid services.</string>
     <string name="os_torbox_napaka_meja">TorBox limit reached (60 new torrents per hour). Try again in %1$d min.</string>
