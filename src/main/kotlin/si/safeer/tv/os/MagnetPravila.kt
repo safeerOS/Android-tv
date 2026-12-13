@@ -8,6 +8,20 @@ import java.net.URLDecoder
  * (127.1, 0x7f.0.0.1, 192.168.1) je zaobsel blokado domacega omrezja.
  */
 object MagnetPravila {
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 5): ime kopije za deljenje je enolicno v mapi Deljeno ("a.mp4", "a (2).mp4", ...). Prej je druga
+     * datoteka z istim imenom prepisala kopijo, ki jo prvi torrent se seja, neuspelo kopiranje pa jo je izbrisalo.
+     */
+    fun imeDeljene(ime: String, obstaja: (String) -> Boolean): String {
+        val osnova = ime.trim().replace('/', '_').trimStart('.').ifBlank { "datoteka" }
+        if (!obstaja(osnova)) return osnova
+        val pika = osnova.lastIndexOf('.')
+        val (b, e) = if (pika > 0) osnova.substring(0, pika) to osnova.substring(pika) else osnova to ""
+        var n = 2
+        while (obstaja("$b ($n)$e")) n++
+        return "$b ($n)$e"
+    }
+
     private val BTIH = Regex("urn:btih:([0-9a-fA-F]{40}|[A-Za-z2-7]{32})$")
 
     /** Najvec sledilnikov v povezavi (S3: dodatek je lahko navedel poljubno stevilo; dolg magnet hash() zavrne nad 8192 znakov). */

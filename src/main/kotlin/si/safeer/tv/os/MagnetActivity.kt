@@ -404,12 +404,14 @@ class MagnetActivity : OsActivity() {
         pokazi(getString(R.string.magnet_pripravljam))
         vOzadju {
             // Kopija v naši mapi: izvirnik ostane nedotaknjen, torrent pa ima stalno pot za oddajanje.
-            val ime = (contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            val ime0 = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst()) it.getString(0) else null
-            } ?: "datoteka").replace('/', '_').replace(Regex("^\\.+"), "")
-            val cilj = File(File(MagnetMotor.mapa(this), "Deljeno").apply { mkdirs() }, ime)
+            } ?: "datoteka"
+            val mapaDeljeno = File(MagnetMotor.mapa(this), "Deljeno").apply { mkdirs() }
+            val ime = MagnetPravila.imeDeljene(ime0) { File(mapaDeljeno, it).exists() }
+            val cilj = File(mapaDeljeno, ime)
             try { contentResolver.openInputStream(uri)!!.use { v -> cilj.outputStream().use { v.copyTo(it) } } }
-            catch (e: Throwable) { cilj.delete(); throw e }   // delna kopija ne ostane (preklican uri, poln disk)
+            catch (e: Throwable) { cilj.delete(); throw e }   // delna kopija ne ostane (preklican uri, poln disk); ime je enolicno, tuje datoteke ne brisemo
             val magnet = MagnetMotor.deli(this, cilj)
             glavna.post {
                 if (isFinishing || isDestroyed) return@post   // dejavnost se je med kopiranjem zaprla: okno bi vrglo BadTokenException

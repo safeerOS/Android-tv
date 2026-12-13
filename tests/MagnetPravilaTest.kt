@@ -55,5 +55,15 @@ fun main(args: Array<String>) {
     val glasba = java.io.File(args.firstOrNull() ?: ".", "si/safeer/tv/os/GlasbaActivity.kt").readText()
     preveriEnako("GlasbaActivity.btih gre skozi MagnetPravila.hash", true, "private fun btih(magnet: String): String? = MagnetPravila.hash(magnet)" in glasba)
 
+    // Neodvisni pregled 13. 12. 2026 (najdba 5): enolicno ime kopije za deljenje.
+    run {
+        val zasedena = setOf("a.mp4", "a (2).mp4", "brez")
+        val ime = { i: String -> MagnetPravila.imeDeljene(i) { it in zasedena } }
+        if (ime("b.mp4") != "b.mp4") { println("NAPAKA: prosto ime ostane"); napak++ }
+        if (ime("a.mp4") != "a (3).mp4") { println("NAPAKA: zasedeno ime dobi (3): ${ime("a.mp4")}"); napak++ }
+        if (ime("brez") != "brez (2)") { println("NAPAKA: brez pripone: ${ime("brez")}"); napak++ }
+        if (ime("..") != "datoteka") { println("NAPAKA: samo pike: ${ime("..")}"); napak++ }
+        if (ime("x/y.mp4") != "x_y.mp4") { println("NAPAKA: poševnica: ${ime("x/y.mp4")}"); napak++ }
+    }
     if (napak == 0) println("MagnetPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }
