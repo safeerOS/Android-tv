@@ -187,7 +187,7 @@ object PeerTube {
         p.setRequestProperty("Accept", "application/json")
         try {
             if (p.responseCode != 200) throw java.io.IOException("HTTP ${p.responseCode}")
-            return p.inputStream.bufferedReader().use { it.readText() }
+            return p.inputStream.use { OsPravila.beriBesedilo(it) }
         } finally { p.disconnect() }
     }
 }

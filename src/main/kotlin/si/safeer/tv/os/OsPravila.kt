@@ -727,6 +727,10 @@ object OsPravila {
         return if (vhod.read() < 0) polje else null
     }
 
+    /** Besedilo odgovora z mejo (PeerTube, Podkasti): vecji odgovor je napaka, ne OutOfMemory na TV z malo pomnilnika. */
+    fun beriBesedilo(vhod: java.io.InputStream, meja: Long = 4L * 1024 * 1024): String =
+        beriOmejeno(vhod, meja)?.toString(Charsets.UTF_8) ?: throw java.io.IOException("odgovor je prevelik")
+
     fun beriOmejeno(vhod: java.io.InputStream, meja: Long): ByteArray? {
         val izhod = java.io.ByteArrayOutputStream()
         val b = ByteArray(16 * 1024)

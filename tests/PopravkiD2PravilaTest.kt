@@ -38,6 +38,11 @@ fun main() {
     preveriEnako("0 od 0 = neznano, ne malo", false, OsPravila.maloPomnilnika(0, 0))
     preveriEnako("0 od 2730 = malo", true, OsPravila.maloPomnilnika(0, 2730))
 
+    println("== D2 3: omejeno branje besedila ==")
+    preveriEnako("majhen odgovor se prebere", "{\"a\":1}", OsPravila.beriBesedilo("{\"a\":1}".byteInputStream(), 1024))
+    val prevelik = try { OsPravila.beriBesedilo(ByteArray(5000) { 'a'.code.toByte() }.inputStream(), 1024); false } catch (_: java.io.IOException) { true }
+    preveriEnako("odgovor nad mejo je IOException", true, prevelik)
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
