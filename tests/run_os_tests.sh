@@ -168,6 +168,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/MiniPredvajalnikPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/PredvajalnikPravila.kt" \
     "$TEST_DIR/PredvajalnikPravilaTest.kt" \
+    "$SRC/si/safeer/tv/os/ZaslonVnosPravila.kt" \
+    "$TEST_DIR/ZaslonVnosPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/Niti.kt" \
     "$SRC/si/safeer/tv/os/DomPasPravila.kt" \
     "$TEST_DIR/DomPasPravilaTest.kt" \
@@ -422,6 +424,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SporocilaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.OddaljenoPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.MiniPredvajalnikPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PredvajalnikPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonVnosPravilaTestKt
 # Revizija RAM/CPU 8. 11. 2026: bazeni niti sprostijo mirujoce niti (#8), iskanje sosedov mesh z umikom (#2).
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.NitiTestKt
 # Pas na vrhu Doma MC (DomPas, Freebuff 8. 11. 2026): napisi, cas, odstotek, mere.
