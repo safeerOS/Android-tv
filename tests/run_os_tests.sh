@@ -331,6 +331,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/SporocilaHitroPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/LupaPravila.kt" \
     "$TEST_DIR/LupaPravilaTest.kt" \
+    "$TEST_DIR/LupaVektorjiTest.kt" \
+    "$TEST_DIR/PopravkiD2PravilaTest.kt" \
     "$SRC/si/safeer/tv/os/ZaganjalnikBetaPravila.kt" \
     "$TEST_DIR/ZaganjalnikBetaPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/TokiPravila.kt" \
@@ -551,6 +553,9 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SporocilaHitroPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.NapraveKrogaPravilaTestKt
 # Naloga 42 E: ena razclemba ukazov lupe in glasu (naprava po imenu v krogu, vreme, splet), zadetki in predlogi.
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LupaPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PopravkiD2PravilaTestKt
+# Skupni primeri lupe s Safeer-linux (prej nikjer zagnani, pregled D2c 3); pot do primerov iz korena projekta.
+(cd "$PROJECT_DIR" && java -Dlupa.vektorji=tests/lupa-vektorji.json -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LupaVektorjiTestKt)
 # Naloga 42 F: beta (pripona -beta.N, stikalo v Nastavitvah, vrnitev brez izgube nastavitev).
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaganjalnikBetaPravilaTestKt
 
