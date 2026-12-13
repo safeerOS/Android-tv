@@ -38,5 +38,10 @@ object SpanjePravila {
      * Izrisovalnik koncamo, ko brskalnika ni na zaslonu (ali je zaprt) in nima nobenega zivega zavihka. Ali ga rabi se
      * kak drug WebView procesa (okno Linka, lahki predvajalnik), preveri LahkiWebViewPool.
      */
+    class SpalnoStanje(val naslov: String, val imaShranjenoStanje: Boolean, val odmik: Int)
+
+    /** Povezava za zavihek, ki spi (webView == null): ob prebuditvi se nalozi ta naslov, staro stanje in odmik se zavrzeta. */
+    fun stanjeZaZaspanega(url: String) = SpalnoStanje(url.trim(), false, 0)
+
     fun koncajIzrisovalnik(naZaslonu: Boolean, zivihZavihkov: Int): Boolean = !naZaslonu && zivihZavihkov == 0
 }

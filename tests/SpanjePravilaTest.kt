@@ -28,5 +28,11 @@ fun main() {
     check(SpanjePravila.koncajIzrisovalnik(naZaslonu = false, zivihZavihkov = 0))
     check(!SpanjePravila.koncajIzrisovalnik(naZaslonu = false, zivihZavihkov = 1))
     check(!SpanjePravila.koncajIzrisovalnik(naZaslonu = true, zivihZavihkov = 0))
+    // Pregled TV 242 (E1): povezava, odprta na zaspanem zavihku, se mora nalozit ob prebuditvi (prej se je ob onStart
+    // obnovila stara stran, povezava je izginila).
+    val spalno = SpanjePravila.stanjeZaZaspanega("  https://a.example/novo ")
+    check(spalno.naslov == "https://a.example/novo") { "naslov nove povezave" }
+    check(!spalno.imaShranjenoStanje) { "staro stanje WebView se zavrze, sicer restoreState povozi povezavo" }
+    check(spalno.odmik == 0) { "nova stran: brez starega odmika" }
     println("SpanjePravilaTest: OK")
 }

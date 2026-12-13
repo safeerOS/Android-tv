@@ -64,6 +64,10 @@ object UrlSanitizer {
         "amount", "currency", "return_url", "cancel_url", "success", "canceled"
     )
 
+    /** Naslov za preusmeritev ali null. Samo glavni okvir: navigacija iframe nikoli ne sme zamenjati strani (pregled TV 242, E2). */
+    fun zaNavigacijo(url: String, glavniOkvir: Boolean): String? =
+        if (!glavniOkvir) null else sanitize(url).takeIf { it != url }
+
     /**
      * Očisti URL vseh sledilnih parametrov.
      * Če URL ne vsebuje sledilnih parametrov, vrne točno originalni niz brez sprememb.

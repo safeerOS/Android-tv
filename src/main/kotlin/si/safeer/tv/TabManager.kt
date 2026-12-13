@@ -446,6 +446,20 @@ class TabManager(
         notifyUpdated()
     }
 
+    /**
+     * Nalozi naslov v zavihek. Zavihek, ki spi (webView == null), naslov dobi ob prebuditvi namesto starega stanja; prej se je
+     * povezava iz druge aplikacije ali Casta tiho izgubila in onStart je obnovil staro stran (pregled TV 242, E1).
+     */
+    fun naloziNaslov(tab: TabModel, url: String) {
+        val w = tab.webView
+        if (w != null) { w.loadUrl(url); return }
+        val st = SpanjePravila.stanjeZaZaspanega(url)
+        tab.spalniNaslov = st.naslov
+        tab.spalniOdmik = st.odmik
+        if (!st.imaShranjenoStanje) tab.shranjenoStanje = null
+        tab.url = st.naslov
+    }
+
     /** Ali kateri zavihek spi (za dnevnik in meritve). */
     fun steviloSpecih(): Int = tabs.count { it.spi }
 

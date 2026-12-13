@@ -1457,7 +1457,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             }
             val activeTab = tabManager.getActiveTab()
             if (activeTab != null) {
-                activeTab.webView?.loadUrl(url)
+                tabManager.naloziNaslov(activeTab, url)
                 oznaciIzvorZavihka(activeTab, intent, novZavihek = false)
             } else {
                 oznaciIzvorZavihka(tabManager.createTab(this, url, true), intent, novZavihek = true)
@@ -1634,7 +1634,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 try { if (playback.isActive()) playback.exit() } catch (_: Exception) { }
                 val activeTab = tabManager.getActiveTab()
                 if (activeTab != null) {
-                    activeTab.webView?.loadUrl(url)
+                    tabManager.naloziNaslov(activeTab, url)
                 } else {
                     tabManager.createTab(this, url, true)
                 }
@@ -1697,7 +1697,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             try {
                 try { if (playback.isActive()) playback.exit() } catch (_: Exception) { }
                 val activeTab = tabManager.getActiveTab()
-                if (activeTab != null) activeTab.webView?.loadUrl(url) else tabManager.createTab(this, url, true)
+                if (activeTab != null) tabManager.naloziNaslov(activeTab, url) else tabManager.createTab(this, url, true)
                 // Tuj zaslon gledamo cez cel televizor: vrstica z naslovom bi le jemala prostor.
                 nastaviVidnostChrome(View.GONE)
                 showTvOsd("📱 " + getString(R.string.ui_share_screen_from), od)
@@ -2785,7 +2785,11 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         return t.contains(".") && !t.endsWith(".")
     }
 
+    /** Zaporedna stevilka poizvedbe predlogov: pozen odgovor starejse poizvedbe ne povozi novejsih predlogov (pregled TV 242, E7). */
+    private val predlogiZahtevek = java.util.concurrent.atomic.AtomicInteger()
+
     private fun fetchGoogleSuggestions(query: String) {
+        val moj = predlogiZahtevek.incrementAndGet()
         val trimmed = query.trim()
         suggestionRunnable?.let { suggestionHandler.removeCallbacks(it) }
         // Naslovov strani ne posiljamo nikomur; predlogi so za iskanje, ne za brskanje.
@@ -2797,6 +2801,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         val runTask = Runnable {
             Thread {
                 val iz = try { predlogiZgodovine(trimmed) } catch (_: Exception) { emptyList() }
+                if (moj != predlogiZahtevek.get()) return@Thread
                 displaySuggestions(iz)
                 val vir = iskalnik.predlogi
                 if (vir == null || jeNaslovStrani(trimmed)) return@Thread
@@ -2804,6 +2809,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                     val encoded = URLEncoder.encode(trimmed, "UTF-8")
                     val url = java.net.URL(vir + encoded)
                     val conn = url.openConnection() as java.net.HttpURLConnection
+                    try {
                     conn.connectTimeout = 1500
                     conn.readTimeout = 1500
                     conn.setRequestProperty("User-Agent", ChromiumEngineView.CHROME_ANDROID_USER_AGENT)
@@ -2818,9 +2824,10 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                             for (i in 0 until minOf(suggestionsArr.length(), 5)) {
                                 list.add(Predlog("🔍", suggestionsArr.getString(i), suggestionsArr.getString(i)))
                             }
-                            displaySuggestions(list)
+                            if (moj == predlogiZahtevek.get()) displaySuggestions(list)
                         }
                     }
+                    } finally { conn.disconnect() }
                 } catch (_: Exception) {}
             }.start()
         }
@@ -2919,7 +2926,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         if (odlocitev.iskanje && SiteProfileResolver.fromUrl(activeUrl()).handleSearch(vnos, this)) return
         val activeTab = tabManager.getActiveTab()
         if (activeTab != null) {
-            activeTab.webView?.loadUrl(odlocitev.url)
+            tabManager.naloziNaslov(activeTab, odlocitev.url)
         } else {
             tabManager.createTab(this, odlocitev.url, true)
         }
@@ -3238,7 +3245,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     private fun odpriVZavihku(naslov: String) {
         val activeTab = tabManager.getActiveTab()
         if (activeTab != null) {
-            activeTab.webView?.loadUrl(naslov)
+            tabManager.naloziNaslov(activeTab, naslov)
         } else {
             tabManager.createTab(this, naslov, true)
         }
