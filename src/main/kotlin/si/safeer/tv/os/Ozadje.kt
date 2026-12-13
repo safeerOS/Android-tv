@@ -100,11 +100,16 @@ object Ozadje {
         val slika = odkodiraj(bajti) ?: return false
         val obrezana = obrezi(slika)
         return try {
-            FileOutputStream(datoteka(c)).use { obrezana.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            // Najprej zacasna datoteka, nato zamenjava: neuspel zapis ne pusti praznega ozadja (prej je bila datoteka skrajsana vnaprej).
+            val cilj = datoteka(c)
+            val zacasna = File(cilj.parentFile, cilj.name + ".tmp")
+            val uspelo = FileOutputStream(zacasna).use { obrezana.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            if (!uspelo || !zacasna.renameTo(cilj)) { zacasna.delete(); return false }
             if (obrezana !== slika) slika.recycle()
             lastnaSlika = null      // nova fotografija: stara predpomnjena ne velja vec
             true
         } catch (_: Throwable) {
+            File(datoteka(c).parentFile, datoteka(c).name + ".tmp").delete()
             false
         }
     }
