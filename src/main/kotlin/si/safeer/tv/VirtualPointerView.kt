@@ -398,68 +398,28 @@ class VirtualPointerView @JvmOverloads constructor(
         val downTime = SystemClock.uptimeMillis()
         val eventTime = SystemClock.uptimeMillis()
 
-        // POSKUS Pointer Events (2.1.242, sklop 5): klik kot miska samo pod stikalom debug.safeer.ab=klik=miska (privzeto izklopljeno).
-        if (KlikNacinPravila.nacin(AbStikala.stikala.klikMiska, targetWebView.url) == KlikNacinPravila.Nacin.MISKA) {
-            klikKotMiska(targetWebView, wvX, wvY, downTime)
-        } else {
-            val downEvent = MotionEvent.obtain(
-                downTime, eventTime,
-                MotionEvent.ACTION_DOWN,
-                wvX, wvY, 0
-            )
+        val downEvent = MotionEvent.obtain(
+            downTime, eventTime,
+            MotionEvent.ACTION_DOWN,
+            wvX, wvY, 0
+        )
 
-            val upEvent = MotionEvent.obtain(
-                downTime, eventTime + 100,
-                MotionEvent.ACTION_UP,
-                wvX, wvY, 0
-            )
+        val upEvent = MotionEvent.obtain(
+            downTime, eventTime + 100,
+            MotionEvent.ACTION_UP,
+            wvX, wvY, 0
+        )
 
-            targetWebView.dispatchTouchEvent(downEvent)
-            targetWebView.dispatchTouchEvent(upEvent)
+        targetWebView.dispatchTouchEvent(downEvent)
+        targetWebView.dispatchTouchEvent(upEvent)
 
-            downEvent.recycle()
-            upEvent.recycle()
-        }
+        downEvent.recycle()
+        upEvent.recycle()
 
         // Kratek povratni signal klika: puscica je ~140 ms manjsa in rumena ([KazalecOblika.KLIK_MS]).
         klikDoMs = SystemClock.uptimeMillis() + KazalecOblika.KLIK_MS
         skrivanje = KazalecPravila.skrivanjeAktivnost(skrivanje, SystemClock.uptimeMillis())
         invalidate()
         postInvalidateDelayed(KazalecOblika.KLIK_MS + 20)
-    }
-    /**
-     * POSKUS: klik kot pri pravi miski (HOVER_MOVE tik pred pritiskom, TOOL_TYPE_MOUSE, gumb PRIMARY), da stran dobi pointerType
-     * "mouse" namesto "touch". Zaporedje po [KlikNacinPravila.zaporedje]; premik, pritisk in spust gredo kot genericni dogodki,
-     * DOWN/UP kot dotik z izvorom miske. Diagnostika pointerType/isTrusted v dnevnik samo ob stikalu.
-     */
-    private fun klikKotMiska(wv: WebView, x: Float, y: Float, downTime: Long) {
-        try { wv.evaluateJavascript(KlikNacinPravila.DIAGNOSTIKA_JS, null) } catch (_: Throwable) { }
-        val zdaj = SystemClock.uptimeMillis()
-        for (d in KlikNacinPravila.zaporedje(KlikNacinPravila.Nacin.MISKA)) {
-            val (akcija, gumbi, akcijskiGumb) = when (d.korak) {
-                KlikNacinPravila.Korak.HOVER_MOVE -> Triple(MotionEvent.ACTION_HOVER_MOVE, 0, 0)
-                KlikNacinPravila.Korak.DOWN -> Triple(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, 0)
-                KlikNacinPravila.Korak.BUTTON_PRESS -> Triple(MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.BUTTON_PRIMARY, MotionEvent.BUTTON_PRIMARY)
-                KlikNacinPravila.Korak.BUTTON_RELEASE -> Triple(MotionEvent.ACTION_BUTTON_RELEASE, 0, MotionEvent.BUTTON_PRIMARY)
-                KlikNacinPravila.Korak.UP -> Triple(MotionEvent.ACTION_UP, 0, 0)
-            }
-            val lastnosti = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
-            val koord = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = if (gumbi != 0) 1f else 0f; size = 1f }
-            val e = MotionEvent.obtain(downTime, zdaj + d.zamikMs, akcija, 1, arrayOf(lastnosti), arrayOf(koord),
-                0, gumbi, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_MOUSE, 0)
-            if (akcijskiGumb != 0) nastaviAkcijskiGumb(e, akcijskiGumb)
-            if (d.korak == KlikNacinPravila.Korak.DOWN || d.korak == KlikNacinPravila.Korak.UP) wv.dispatchTouchEvent(e)
-            else wv.dispatchGenericMotionEvent(e)
-            e.recycle()
-        }
-    }
-
-    /** MotionEvent nima javnega setterja za actionButton (samo getActionButton); poskus prek refleksije, samo pod stikalom. */
-    private fun nastaviAkcijskiGumb(e: MotionEvent, gumb: Int) {
-        try {
-            MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType).invoke(e, gumb)
-        } catch (t: Throwable) {
-            android.util.Log.w("SafeerKlikPE", "actionButton ni nastavljen: ${t.javaClass.simpleName}")
-        }
     }
 }
