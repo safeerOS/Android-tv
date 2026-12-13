@@ -67,6 +67,10 @@ fun main() {
 
     // Pregled D1, najdba 14: zaporedna namestitev, polozaj v vrsti, ena namestitev naenkrat.
     val vrsta = listOf("a.paket", "b.paket", "c.paket")
+    preveri("posodobitev: ista razlicica ni namescena", !KompletPravila.jeNamescen(true, 5L, 5L))
+    preveri("posodobitev: visja razlicica je namescena", KompletPravila.jeNamescen(true, 5L, 6L))
+    preveri("nov paket (prej -1): namescen", KompletPravila.jeNamescen(true, -1L, 1L))
+    preveri("nezaupan paket ni namescen", !KompletPravila.jeNamescen(false, -1L, 9L))
     preveri("prvi nenamesceni", KompletPravila.naslednjiZaNamestitev(vrsta, emptySet()) == "a.paket")
     preveri("preskoci namescene", KompletPravila.naslednjiZaNamestitev(vrsta, setOf("a.paket")) == "b.paket")
     preveri("vsi namesceni = konec", KompletPravila.naslednjiZaNamestitev(vrsta, vrsta.toSet()) == null)

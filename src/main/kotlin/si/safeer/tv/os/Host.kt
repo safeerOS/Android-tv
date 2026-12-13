@@ -36,7 +36,21 @@ object Host {
 
     fun kje(context: Context): String = p(context).getString(KLJUC_KJE, DOMA) ?: DOMA
 
-    fun jeOddaljen(context: Context): Boolean = kje(context) == ODDALJEN && poverilnice(context) != null
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 8): klic je ob vsakem risanju nastavitev, zato Keystore ne odpiramo vsakic. Veljaven zeton
+     * (uspesno desifriran) se zapomni po odtisu zapisa; neuspeh se NE zapomni (ponoven poskus ob naslednjem klicu).
+     */
+    fun jeOddaljen(context: Context): Boolean = kje(context) == ODDALJEN && imaVeljavenZeton(context)
+
+    @Volatile private var veljavenOdtis: Int? = null
+    @Synchronized private fun imaVeljavenZeton(context: Context): Boolean {
+        val s = p(context)
+        val odtis = listOf(s.getString(KLJUC_URL, null), s.getString(KLJUC_ZETON, null), s.getString(KLJUC_ZETON + "_k", null)).hashCode()
+        if (veljavenOdtis == odtis) return true
+        val ok = poverilnice(context) != null
+        veljavenOdtis = if (ok) odtis else null
+        return ok
+    }
 
     /** Naslov oddaljenega sredisca (wss://...), tudi ce seznanitev se ni koncana. */
     fun naslov(context: Context): String? = p(context).getString(KLJUC_URL, null)
@@ -55,16 +69,19 @@ object Host {
     }
 
     fun shrani(context: Context, url: String, zeton: String, odtis: String, hubId: String) {
+        veljavenOdtis = null
         p(context).edit()
             .putString(KLJUC_KJE, ODDALJEN).putString(KLJUC_URL, url)
             .putString(KLJUC_ODTIS, odtis).putString(KLJUC_ID, hubId).apply()
         // Zeton v Keystore (D1, najdba 16); ce ne gre, zetona ni (ponovna seznanitev).
-        ZetonPravila.shrani(ZetonKeystore.shramba(p(context)), ZetonKeystore, KLJUC_ZETON, KLJUC_ZETON + "_k", zeton)
+        if (!ZetonPravila.shrani(ZetonKeystore.shramba(p(context)), ZetonKeystore, KLJUC_ZETON, KLJUC_ZETON + "_k", zeton))
+            Log.w(TAG, "Zetona hosta ni bilo mogoce shraniti (Keystore): potrebna je ponovna seznanitev")
         Log.i(TAG, "Host je oddaljen: ${try { URI(url).host } catch (_: Throwable) { "?" }}")
     }
 
     /** Nazaj na domace omrezje; poverilnice oddaljenega hosta pozabimo. */
     fun domov(context: Context) {
+        veljavenOdtis = null
         p(context).edit().putString(KLJUC_KJE, DOMA)
             .remove(KLJUC_URL).remove(KLJUC_ZETON).remove(KLJUC_ZETON + "_k").remove(KLJUC_ODTIS).remove(KLJUC_ID).apply()
         Log.i(TAG, "Host je spet v domacem omrezju.")

@@ -1014,7 +1014,7 @@ class GlasbaStoritev : Service() {
 
     /** Spletni posnetek spet na tej napravi (po zvocniku): isti predvajalnik, ce ga se imamo, sicer nov - na mestu [odMs]. */
     private fun nadaljujSplet(sk: Jamendo.Skladba, odMs: Long?) {
-        Log.i("SafeerOsMedia", "nadaljujSplet: id=${sk.id} odMs=$odMs")
+        Log.i("SafeerOsMedia", "nadaljujSplet: odMs=$odMs")
         val s = spletni
         if (s != null && predvajalnik === s && spletniId == sk.id) {
             if (odMs != null) s.seekTo(odMs.coerceAtLeast(0L))

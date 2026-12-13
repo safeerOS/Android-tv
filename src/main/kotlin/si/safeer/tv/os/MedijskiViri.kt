@@ -909,7 +909,23 @@ object MedijskiViri {
     private fun kljucSeznama(naslov: String) = "seznam:$naslov"
 
     /** Skladbe dodanega seznama, kot so bile ob zadnjem branju (brez omrezja - za iskanje). */
-    fun skladbeSeznama(ctx: Context, naslov: String): List<Jamendo.Skladba> = beriSkladbe(beri(ctx, kljucSeznama(naslov)))
+    fun skladbeSeznama(ctx: Context, naslov: String): List<Jamendo.Skladba> {
+        val k = kljucSeznama(naslov)
+        val v = beri(ctx, k)
+        if (v.startsWith(SIFRIRANO)) return ZetonKeystore.desifriraj(k, v.removePrefix(SIFRIRANO))?.let { beriSkladbe(it) } ?: emptyList()
+        // Pregled 13. 12. 2026 (najdba 3): navadno besedilo vira z racunom (URL toka vsebuje uporabnika in geslo) se ob branju enkrat prepise sifrirano.
+        if (IptvPravila.virZRacunom(SEZNAM, naslov) && v != "[]") pisiSeznam(ctx, naslov, v)
+        return beriSkladbe(v)
+    }
+
+    private const val SIFRIRANO = "enc:"
+
+    /** Seznam vira z racunom gre v Keystore (ne v navadnih SharedPreferences); ce sifriranje ne uspe, ne ostane nic (seznam se prenese znova). */
+    private fun pisiSeznam(ctx: Context, naslov: String, json: String) {
+        val k = kljucSeznama(naslov)
+        if (!IptvPravila.virZRacunom(SEZNAM, naslov)) { pisi(ctx, k, json); return }
+        pisi(ctx, k, ZetonKeystore.sifriraj(k, json)?.let { SIFRIRANO + it } ?: "[]")
+    }
 
     /** Seznam prebere znova (ob odprtju); ce naslov ne odgovori, ostane zadnji znani. */
     fun osveziSeznam(ctx: Context, naslov: String): List<Jamendo.Skladba> {
@@ -939,7 +955,7 @@ object MedijskiViri {
             if (koda in 200..299) beriSeznam(p.inputStream.bufferedReader().use {
                 IptvPravila.omejenoBesedilo(it, IptvPravila.NAJVEC_ZNAKOV_SEZNAMA, IptvPravila.NAJVEC_BRANJE_MS) }, pravi, naslov) else emptyList()
         } catch (_: Exception) { emptyList() } finally { p.disconnect() }
-        if (nove.isNotEmpty()) pisi(ctx, kljucSeznama(naslov), pisiSkladbe(nove.take(1000)))
+        if (nove.isNotEmpty()) pisiSeznam(ctx, naslov, pisiSkladbe(nove.take(1000)))
         return nove.ifEmpty { skladbeSeznama(ctx, naslov) }
     }
 

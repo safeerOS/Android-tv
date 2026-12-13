@@ -33,7 +33,8 @@ object Identiteta {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putString("hub_url", p.hubUrl).putString("fp", p.odtis).putString("hub_id", p.hubId).apply()
         // Brez Keystore zetona ni: ponovna seznanitev, nikoli zeton v besedilu.
-        ZetonPravila.shrani(ZetonKeystore.shramba(prefs), ZetonKeystore, "token", "token_k", p.zeton)
+        if (!ZetonPravila.shrani(ZetonKeystore.shramba(prefs), ZetonKeystore, "token", "token_k", p.zeton))
+            android.util.Log.w("SafeerOsMedia", "Zetona naprave ni bilo mogoce shraniti (Keystore): potrebna je ponovna seznanitev")
     }
 
     fun pozabi(context: Context) {
