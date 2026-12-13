@@ -885,15 +885,17 @@ class NastavitveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
 
     private fun potrdiKodoHosta(url: String, koda: String) {
         si.safeer.tv.cast.HubPairing.potrdiKodo(this, koda, Identiteta.id(this)) { uspelo, napaka ->
-            if (isFinishing) return@potrdiKodo
             val izid = si.safeer.tv.cast.HubPairing.zadnjaSeznanitev
             if (uspelo && izid != null) {
+                // Seznanitev se shrani tudi, ce se je dejavnost medtem zaprla (Nazaj); link je skupen za aplikacijo (LinkUpravitelj), ne drzi dejavnosti.
                 Host.shrani(this, url, izid.zeton, izid.odtis, izid.hubId)
                 link.ponovnoPoveziSe()
+                if (isFinishing) return@potrdiKodo
                 Toast.makeText(this, getString(R.string.os_host_povezan, Host.gostitelj(this).orEmpty()), Toast.LENGTH_LONG).show()
                 narisi()
                 return@potrdiKodo
             }
+            if (isFinishing) return@potrdiKodo
             val sporocilo = when (napaka) {
                 "napacna_koda" -> getString(R.string.os_host_napacna_koda)
                 "prevec_poskusov" -> getString(R.string.os_host_prevec_poskusov)
