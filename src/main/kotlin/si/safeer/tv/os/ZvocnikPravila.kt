@@ -16,6 +16,14 @@ package si.safeer.tv.os
  * zaslon ze kaze cilj, zvocnik ga dobi po nadaljevanju. Premor, izbran med nalaganjem, zvocnik dobi, ko skladba stece.
  */
 object ZvocnikPravila {
+    /**
+     * Ponovitev ukaza prenosa (Play, Pause), ki ga je zvocnik zavrnil (UPnP 701 med nalaganjem; [zavrnjen]) ali ni dosegljiv
+     * (omrezna napaka): [poskus] = zaporedna napaka te vrste (1 = prva). Vrne odmor v ms do naslednjega poskusa, null = obupaj.
+     * Odmor ne sme drzati niti delavca (Premor, Stop in glasnost ne cakajo).
+     */
+    fun ponovitevUkaza(zavrnjen: Boolean, poskus: Int): Long? =
+        if (zavrnjen) (if (poskus >= 4) null else 600L) else (if (poskus >= 3) null else 400L)
+
     /** Po Play pocakamo toliko, preden posljemo preskok. */
     const val PREMOR_PRED_PRESKOKOM_MS = 400L
     /** Zvok s ciljnega mesta se po ukazu za preskok zaslisi po priblizno toliko. */

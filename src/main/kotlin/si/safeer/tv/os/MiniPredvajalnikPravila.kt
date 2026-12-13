@@ -358,8 +358,8 @@ object MiniPredvajalnikPravila {
         val uT = trajanjeMs / 3600000
         val mT = (trajanjeMs % 3600000) / 60000
         val sT = (trajanjeMs % 60000) / 1000
-        return if (uT > 0) String.format("%d:%02d:%02d / %d:%02d:%02d", uP, mP, sP, uT, mT, sT)
-        else String.format("%d:%02d / %d:%02d", mP, sP, mT, sT)
+        return if (uT > 0) String.format(java.util.Locale.ROOT, "%d:%02d:%02d / %d:%02d:%02d", uP, mP, sP, uT, mT, sT)
+        else String.format(java.util.Locale.ROOT, "%d:%02d / %d:%02d", mP, sP, mT, sT)
     }
 
     fun gumbiKartice(video: Boolean, radio: Boolean): List<String> =
@@ -399,6 +399,12 @@ object PredvajajNaNapraviPravila {
     const val SISTEM = "sistem"
     /** Lastnik 27. 10. 2026: brez najdenega zvocnika uporabnik vidi, da Safeer isce v omrezju (in lahko isce znova). */
     const val ISCI_ZNOVA = "isci_znova"
+
+    /**
+     * Seznam zvocnikov je prazen, ker se tok YouTube se razresuje (ne ker zvocnika ni): napis »pripravljam tok«, ne »ni v
+     * omrezju« (pregled C4). [zaZvocnik] = skladbo zvocnik ze lahko dobi.
+     */
+    fun cakaTok(zaZvocnik: Boolean, jeYoutube: Boolean, znanoNe: Boolean): Boolean = !zaZvocnik && jeYoutube && !znanoNe
 
     /** Postavke izbire: (vrsta, indeks v svojem seznamu). Sistemski izhod je vedno zadnji - tudi, ce v omrezju ni nic. */
     fun izbire(zvocnikov: Int, naprav: Int): List<Pair<String, Int>> =

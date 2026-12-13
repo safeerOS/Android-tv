@@ -225,12 +225,8 @@ object ZaslonVnos {
                 .put("koliko", kotlin.math.abs(koliko).toInt().coerceIn(1, 5))
         }
         if (dogodek.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) {
-            val gumb = when (dogodek.actionButton) {
-                MotionEvent.BUTTON_SECONDARY -> "desni"
-                MotionEvent.BUTTON_TERTIARY -> "srednji"
-                else -> "levi"
-            }
-            return klik(gumb)
+            // Stranska gumba miske (nazaj/naprej) racunalnik ne pozna: ne smeta iti kot levi klik.
+            return klik(ZaslonVnosPravila.gumbMiske(dogodek.actionButton) ?: return null)
         }
         return null
     }

@@ -109,8 +109,8 @@ class ZaslonOdjemalec(
     @Volatile var prekHuba = false
         private set
     private var nit: Thread? = null
-    private var vticnica: Socket? = null
-    private var izhod: OutputStream? = null
+    @Volatile private var vticnica: Socket? = null
+    @Volatile private var izhod: OutputStream? = null
     private var zvocnik: AudioTrack? = null
 
     /** Rocni zamik zvoka (ms, + = zvok kasneje); nastavi ga zaslon iz shranjene izbire za ta zaslon. */

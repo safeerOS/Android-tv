@@ -108,5 +108,9 @@ fun main() {
     preveri(DlnaPravila.najGlasnostAliNic(scpd.toByteArray()) == 40, "znana lestvica")
     preveri(DlnaPravila.najGlasnostAliNic(scpd.replace("<maximum>40</maximum>", "").toByteArray()) == null &&
         DlnaPravila.najGlasnostAliNic("ni xml".toByteArray()) == null, "neznana lestvica je null")
+    // C13: file:// in goli poti samo iz skupne shrambe
+    preveri(DlnaPravila.potVSkupniShrambi("/storage/emulated/0/Music/a.mp3") && DlnaPravila.potVSkupniShrambi("/storage/1234-ABCD/a.mp3"), "skupna shramba")
+    preveri(!DlnaPravila.potVSkupniShrambi("/system/build.prop") && !DlnaPravila.potVSkupniShrambi("/data/data/si.safeer.tv/x") &&
+        !DlnaPravila.potVSkupniShrambi("/proc/self/environ") && !DlnaPravila.potVSkupniShrambi("/storage/") && !DlnaPravila.potVSkupniShrambi("/storagex/a"), "izven skupne shrambe")
     println("DlnaPravilaTest: OK")
 }

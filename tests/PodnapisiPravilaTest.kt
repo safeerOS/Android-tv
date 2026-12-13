@@ -43,5 +43,14 @@ fun main() {
     check(p.samoSlikovne(listOf("application/x-media3-cues" to "application/pgs", "application/x-media3-cues" to "PGS")))
     check(!p.samoSlikovne(listOf("application/x-media3-cues" to "application/pgs", "application/x-media3-cues" to "application/x-subrip")))
     check(!p.samoSlikovne(emptyList())) { "brez sledi: ni obvestila" }
+    // C3: rezervno kodiranje: cirilica (ru, sr, mk) je Windows-1251, slovenscina ostane Windows-1250.
+    val ru = "1\n00:00:01,000 --> 00:00:03,000\nПривет, как дела? Это тест субтитров.\n".toByteArray(java.nio.charset.Charset.forName("windows-1251"))
+    check(p.rezervnoKodiranje(ru) == "windows-1251") { "cirilica: 1251" }
+    check(String(ru, java.nio.charset.Charset.forName(p.rezervnoKodiranje(ru))).contains("Привет")) { "cirilica se prebere" }
+    val sl = "1\n00:00:01,000 --> 00:00:03,000\nŠčepec čez žival, ćevapčići đak.\n".toByteArray(java.nio.charset.Charset.forName("windows-1250"))
+    check(p.rezervnoKodiranje(sl) == "windows-1250") { "slovenscina: 1250" }
+    val cs = "1\n00:00:01,000 --> 00:00:03,000\nPříliš žluťoučký kůň úpěl ďábelské ódy.\n".toByteArray(java.nio.charset.Charset.forName("windows-1250"))
+    check(p.rezervnoKodiranje(cs) == "windows-1250") { "ceska: 1250" }
+    check(p.rezervnoKodiranje(ByteArray(0)) == "windows-1250" && p.rezervnoKodiranje("abc".toByteArray()) == "windows-1250")
     println("PodnapisiPravilaTest OK")
 }

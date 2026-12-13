@@ -23,6 +23,20 @@ object PodnapisiPravila {
     @Suppress("UNUSED_PARAMETER")
     fun gumbViden(jeVideo: Boolean, imaSledi: Boolean, imaDodatek: Boolean): Boolean = jeVideo
 
+    // Bajti Windows-1250, ki jih imajo slovenscina in hrvascina (Š Ž š ž Č č Ć ć Đ đ): v cirilici (1251) so to le redke crke.
+    private val SL_HR = setOf(0x8A, 0x8E, 0x9A, 0x9E, 0xC8, 0xE8, 0xC6, 0xE6, 0xD0, 0xF0)
+
+    /**
+     * Kodiranje podnapisa, ki ni UTF-8/UTF-16: stari slovenski podnapisi so Windows-1250, cirilica (ru, sr, mk ...) pa
+     * Windows-1251. Cirilica ima vsako crko med bajti >= 0x80, ki niso c, s, z ..., slovenscina in druge srednjeevropske
+     * pisave pa taksnih bajtov malo; zato odloca njihov delez (>= 20 % datoteke).
+     */
+    fun rezervnoKodiranje(podatki: ByteArray): String {
+        if (podatki.isEmpty()) return "windows-1250"
+        val tuji = podatki.count { it < 0 && (it.toInt() and 0xFF) !in SL_HR }
+        return if (tuji * 100 >= podatki.size * 20) "windows-1251" else "windows-1250"
+    }
+
     enum class ObPremoru { POCISTI, CAKAJ, DODAJ }
 
     /** Najden podnapis caka na premor: drug posnetek ali uporabnikov izklop ga pocistita, sicer ga dodamo ob premoru. */

@@ -115,6 +115,9 @@ fun main() {
 
     // Lastnik 27. 10.: »Predvajaj na napravi« - zvocniki v omrezju, naprave Linka, nazadnje Bluetooth (sistem)
     val N = PredvajajNaNapraviPravila
+    // C4: prazen seznam, ker se tok YouTube razresuje, ni »ni v omrezju«
+    check(N.cakaTok(zaZvocnik = false, jeYoutube = true, znanoNe = false)) { "YouTube brez toka: pripravljam" }
+    check(!N.cakaTok(false, true, true) && !N.cakaTok(true, true, false) && !N.cakaTok(false, false, false)) { "znano ne / pripravljen / ni YouTube: ni pripravljam" }
     preveriEnako("zvocnika in naprava, sistem zadnji",
         listOf(N.ZVOCNIK to 0, N.ZVOCNIK to 1, N.NAPRAVA to 0, N.SISTEM to 0), N.izbire(2, 1))
     preveriEnako("v omrezju nic: isci znova, nato Bluetooth/sistem", listOf(N.ISCI_ZNOVA to 0, N.SISTEM to 0), N.izbire(0, 0))
@@ -284,6 +287,18 @@ fun main() {
         preveriEnako("nadaljuj s pasu: ni zahteve (0) -> ne", false, P.celZaslonPoNadaljuj(0L, 5000L, true, true, false))
         preveriEnako("nadaljuj s pasu: po roku ne odpre", false, P.celZaslonPoNadaljuj(1000L, 1000L + P.CELOZASLONSKO_ROK_MS + 1, true, true, false))
         preveriEnako("nadaljuj s pasu: tocno ob roku se odpre", true, P.celZaslonPoNadaljuj(1000L, 1000L + P.CELOZASLONSKO_ROK_MS, true, true, false))
+    }
+
+    // C26: zapis casa napredka ne sme odvisiti od jezika naprave (arabske/perzijske stevke).
+    run {
+        val prej = java.util.Locale.getDefault()
+        try {
+            for (jezik in listOf("ar-EG", "fa-IR")) {
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(jezik))
+                preveriEnako("casNapredka brez ur ($jezik)", "1:05 / 3:20", MiniPredvajalnikPravila.casNapredka(65_000, 200_000))
+                preveriEnako("casNapredka z urami ($jezik)", "1:01:05 / 2:03:20", MiniPredvajalnikPravila.casNapredka(3_665_000, 7_400_000))
+            }
+        } finally { java.util.Locale.setDefault(prej) }
     }
 
     if (napak == 0) println("MiniPredvajalnikPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }

@@ -48,6 +48,13 @@ object Zvocniki {
     /** Zvocnik brez Casta ali brez preverjene pristnosti toliko casa ne sprasujemo znova (samo delavec). */
     private const val CAST_NE_MS = 10 * 60_000L
     private val delavec = Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-zvocniki").apply { isDaemon = true } }
+    /**
+     * Iskanje zvocnikov (SSDP, do 3 s) in poizvedba tujega vira: ne dotikata se seje ali prenosa, zato ne smeta zadrzati
+     * Premora, Stopa in glasnosti na [delavec] (pregled C2).
+     */
+    private val iskalec = Executors.newCachedThreadPool { r -> Thread(r, "safeer-zvocniki-iskanje").apply { isDaemon = true } }
+    /** Razresevanje toka YouTube pred zagonom skladbe (omrezje, do ~1 s): zagon na [delavec] nato najde tok v predpomnilniku. Ena nit: vrstni red zagonov ostane. */
+    private val razresevalec = Executors.newSingleThreadExecutor { r -> Thread(r, "safeer-zvocniki-razresi").apply { isDaemon = true } }
     private val glavna = Handler(Looper.getMainLooper())
 
     /** Zvocnik, ki ta trenutek igra nasa skladba (ali null). */
@@ -161,7 +168,7 @@ object Zvocniki {
     // ------------------------------------------------------------------ iskanje
     fun najdi(ctx: Context, rezultat: (List<DlnaPravila.Zvocnik>) -> Unit) {
         val app = ctx.applicationContext
-        delavec.execute {
+        iskalec.execute {
             val najdeni = try { isci(app, 3000) } catch (e: Exception) { Log.w(TAG, "Iskanje: ${e.message}"); emptyList() }
             zadnjiSeznam = najdeni
             glavna.post { rezultat(najdeni) }
@@ -454,28 +461,22 @@ object Zvocniki {
      * kadar ukaz do zvocnika ni prisel (napaka omrezja: Wi-Fi telefona se prebuja, izgubljen paket) - ukazi prenosa se
      * smejo ponoviti (isti ukaz dvakrat da isto stanje).
      */
-    private fun ukazPrenosa(p: Prenos, dejanje: String, moj: Int) {
+    private fun ukazPrenosa(p: Prenos, dejanje: String, moj: Int, oznaka: String, zavrnitev: Int = 0, napakOmrezja: Int = 0, uspeh: () -> Unit = {}) {
         if (moj != zadnjiPrenos || aktivni !== p.z) return          // prehitel novejsi ukaz prenosa (hitro preklapljanje)
-        var zavrnitev = 0
-        var napakOmrezja = 0
-        while (true) {
-            try { p.ukaz(dejanje); return }
-            catch (e: IllegalStateException) {
-                if (++zavrnitev >= 4 || moj != zadnjiPrenos || aktivni !== p.z) throw e
-                Thread.sleep(600)
-            }
-            catch (e: java.io.IOException) {
-                if (++napakOmrezja >= 3 || moj != zadnjiPrenos || aktivni !== p.z) throw e
-                Thread.sleep(400)
-            }
-            if (moj != zadnjiPrenos || aktivni !== p.z) return
-        }
+        var zav = zavrnitev
+        var nap = napakOmrezja
+        val caka = try { p.ukaz(dejanje); uspeh(); return }
+            catch (e: IllegalStateException) { zav++; ZvocnikPravila.ponovitevUkaza(true, zav) ?: run { Log.w(TAG, "$oznaka: ${e.message}"); return } }
+            catch (e: java.io.IOException) { nap++; ZvocnikPravila.ponovitevUkaza(false, nap) ?: run { Log.w(TAG, "$oznaka: ${e.message}"); return } }
+            catch (e: Exception) { Log.w(TAG, "$oznaka: ${e.message}"); return }
+        // Ponovitev: odmor ne drzi delavca (Premor, Stop in glasnost drugih ukazov ne cakajo), ukaz gre znova v vrsto.
+        glavna.postDelayed({ delavec.execute { ukazPrenosa(p, dejanje, moj, oznaka, zav, nap, uspeh) } }, caka)
     }
 
     // ------------------------------------------------------------------ upravljanje
     /** Vir, ki ga zvocnik ta trenutek igra, ce ni nas (npr. "TV") - da uporabnika vprasamo pred preklopom. */
     fun tujVir(z: DlnaPravila.Zvocnik, rezultat: (String?) -> Unit) {
-        delavec.execute {
+        iskalec.execute {
             val vir = try {
                 val st = soap(z.avUrl, DlnaPravila.AV, "GetTransportInfo", emptyList(), "CurrentTransportState")
                 val uri = soap(z.avUrl, DlnaPravila.AV, "GetPositionInfo", emptyList(), "TrackURI")
@@ -491,6 +492,20 @@ object Zvocniki {
      * Med sejo (isti zvocnik) je to menjava skladbe: zasloni jo pokazejo takoj.
      */
     fun predvajaj(ctx: Context, z: DlnaPravila.Zvocnik, sk: Jamendo.Skladba, odMs: Long = 0L, trajanjeMs: Long = 0L, igraj: Boolean = true,
+                  konec: (Exception?) -> Unit) {
+        // Tok YouTube najprej razresimo ob strani (do ~1 s omrezja): delavec medtem sprejema Premor, Stop in glasnost.
+        if (YoutubeZvok.jeYoutube(sk) && YoutubeZvok.znanTok(sk) == null) {
+            val app = ctx.applicationContext
+            razresevalec.execute {
+                try { YoutubeZvok.razresi(app, sk) } catch (_: Exception) { }      // napako javi zagon sam (NiToka)
+                glavna.post { predvajajZdaj(ctx, z, sk, odMs, trajanjeMs, igraj, konec) }
+            }
+            return
+        }
+        predvajajZdaj(ctx, z, sk, odMs, trajanjeMs, igraj, konec)
+    }
+
+    private fun predvajajZdaj(ctx: Context, z: DlnaPravila.Zvocnik, sk: Jamendo.Skladba, odMs: Long, trajanjeMs: Long, igraj: Boolean,
                   konec: (Exception?) -> Unit) {
         val app = ctx.applicationContext
         // Seja na drugem zvocniku se s tem konca (ena glasba naenkrat): stari zvocnik dobi Stop.
@@ -632,7 +647,7 @@ object Zvocniki {
         stanje = s
         uskladiBudnost()
         javi()
-        delavec.execute { try { ukazPrenosa(p, "Pause", moj) } catch (e: Exception) { Log.w(TAG, "Premor: ${e.message}") } }
+        delavec.execute { ukazPrenosa(p, "Pause", moj, "Premor") }
         kmaluOdcitaj()
     }
 
@@ -645,12 +660,7 @@ object Zvocniki {
         val moj = ++zadnjiPrenos
         val o = ZvocnikPravila.nadaljuj(stanje, ura())
         stanje = o.stanje
-        delavec.execute {
-            try {
-                ukazPrenosa(p, "Play", moj)
-                preskokNePred = ura() + ZvocnikPravila.PREMOR_PRED_PRESKOKOM_MS
-            } catch (e: Exception) { Log.w(TAG, "Nadaljevanje: ${e.message}") }
-        }
+        delavec.execute { ukazPrenosa(p, "Play", moj, "Nadaljevanje") { preskokNePred = ura() + ZvocnikPravila.PREMOR_PRED_PRESKOKOM_MS } }
         if (o.dejanje == ZvocnikPravila.Dejanje.PRESKOK) posljiPreskok(o.ciljMs)
         uskladiBudnost()
         javi()
@@ -676,14 +686,18 @@ object Zvocniki {
         val p = prenosSeje ?: return
         val moj = ++zadnjiPreskok
         nacrtovan = ciljMs
-        delavec.execute {
-            val caka = preskokNePred - ura()
-            if (caka > 0L) try { Thread.sleep(caka.coerceAtMost(1_000L)) } catch (_: InterruptedException) {}
-            if (moj != zadnjiPreskok) return@execute            // prehitel ga je novejsi preskok, premor ali nova skladba
-            try { p.preskoci(ciljMs) }
-            catch (e: Exception) { Log.w(TAG, "Preskok: ${e.message}") }
-            glavna.post { if (moj == zadnjiPreskok) nacrtovan = -1L }
+        // Odmor pred preskokom ne drzi delavca: odmor se izracuna na delavcu (po Play), nato gre ukaz po odmoru znova v vrsto.
+        fun poslji(odlozen: Boolean) {
+            delavec.execute {
+                val caka = (preskokNePred - ura()).coerceIn(0L, 1_000L)
+                if (caka > 0L && !odlozen) { glavna.postDelayed({ poslji(true) }, caka); return@execute }
+                if (moj != zadnjiPreskok) return@execute            // prehitel ga je novejsi preskok, premor ali nova skladba
+                try { p.preskoci(ciljMs) }
+                catch (e: Exception) { Log.w(TAG, "Preskok: ${e.message}") }
+                glavna.post { if (moj == zadnjiPreskok) nacrtovan = -1L }
+            }
         }
+        poslji(false)
         // Ko zvok pristane, cas spet tece: seja sistema (zaklenjeni zaslon) naj to izve.
         glavna.postDelayed({ if (aktivni === z && moj == zadnjiPreskok) javi() },
             ZvocnikPravila.PREMOR_PRED_PRESKOKOM_MS + ZvocnikPravila.PRISTANEK_MS + 300L)
@@ -978,7 +992,7 @@ object Zvocniki {
             }
             ZvocnikPravila.Dejanje.PREMOR -> {
                 val moj = zadnjiPrenos
-                delavec.execute { try { ukazPrenosa(p, "Pause", moj) } catch (e: Exception) { Log.w(TAG, "Premor ob zagonu: ${e.message}") } }
+                delavec.execute { ukazPrenosa(p, "Pause", moj, "Premor ob zagonu") }
             }
             ZvocnikPravila.Dejanje.KONEC_SKLADBE -> {
                 // Seja traja: naslednjo skladbo vrste poslje GlasbaStoritev (ali sejo konca, ce je vrsta odigrana).

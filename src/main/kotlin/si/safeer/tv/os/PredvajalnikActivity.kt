@@ -45,6 +45,8 @@ class PredvajalnikActivity : OsActivity() {
     private lateinit var glasbaKartica: View
 
     private var predvajalnik: ExoPlayer? = null
+    private var polozaj = 0L
+    private var trajanje = C.TIME_UNSET
     private val podnapisi by lazy { Podnapisi.Prikaz(this) }
     private var zvok = false
     private val glavna = Handler(Looper.getMainLooper())
@@ -84,6 +86,8 @@ class PredvajalnikActivity : OsActivity() {
 
     override fun onStop() {
         glavna.removeCallbacks(tik); glavna.removeCallbacks(skrij)
+        // Domov/vrnitev: predvajalnik se sprosti, polozaj pa si zapomnimo, da se predvajanje nadaljuje (ne od 0).
+        predvajalnik?.let { polozaj = it.currentPosition; trajanje = it.duration }
         predvajalnik?.release(); predvajalnik = null
         super.onStop()
     }
@@ -121,7 +125,7 @@ class PredvajalnikActivity : OsActivity() {
         })
         val mime = intent.getStringExtra("mime").orEmpty()
         val element = MediaItem.Builder().setUri(url).apply { if (mime.isNotBlank()) setMimeType(mime) }.build()
-        p.setMediaItem(element)
+        p.setMediaItem(element, PredvajalnikPravila.polozajPoVrnitvi(polozaj, if (trajanje == C.TIME_UNSET) 0L else trajanje))
         p.prepare()
         p.playWhenReady = true
         predvajalnik = p
@@ -164,8 +168,7 @@ class PredvajalnikActivity : OsActivity() {
 
     private fun premakni(ms: Long) {
         val p = predvajalnik ?: return
-        val cilj = (p.currentPosition + ms).coerceAtLeast(0)
-        p.seekTo(if (p.duration > 0) minOf(cilj, p.duration - 500) else cilj)
+        p.seekTo(PredvajalnikPravila.ciljPremika(p.currentPosition, ms, p.duration))
         osveziCas(); pokaziPrekritje(true)
     }
 

@@ -240,7 +240,9 @@ class MiniPredvajalnik(
         return cilj.requestFocus()
     }
 
-    fun ustavi() { skrivanjeTece = false; glavna.removeCallbacks(samodejno); glavna.removeCallbacks(casovnik) }
+    private val osveziPoKliku = Runnable { osvezi() }
+
+    fun ustavi() { skrivanjeTece = false; glavna.removeCallbacks(samodejno); glavna.removeCallbacks(casovnik); glavna.removeCallbacks(osveziPoKliku) }
 
     /** Prosojnost docka (rocica in kartica), ki jo doloci domaci zaslon; velja tudi za dock, zgrajen pozneje. */
     private var prosojnost = 1f
@@ -474,7 +476,7 @@ class MiniPredvajalnik(
             setOnClickListener {
                 zadnjiDotik = SystemClock.uptimeMillis()
                 try { dejanje() } catch (_: Throwable) { }
-                glavna.postDelayed({ osvezi() }, 300)
+                glavna.postDelayed(osveziPoKliku, 300)
             }
             dolgo?.let { d -> setOnLongClickListener { try { d() } catch (_: Throwable) { }; true } }
         }

@@ -753,6 +753,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                                     Toast.makeText(this, getString(R.string.os_zaslon_koncano), Toast.LENGTH_LONG).show()
                                     koncaj(); finish(); return@runOnUiThread
                                 }
+                                zaslonSpremenjenCasi.removeAll { !ZaslonKonecPravila.vOknu(it, zdajZ) }
                                 zaslonSpremenjenCasi.add(zdajZ)
                                 ponoviAliKoncaj(getString(R.string.os_zaslon_koncano))
                                 return@runOnUiThread
