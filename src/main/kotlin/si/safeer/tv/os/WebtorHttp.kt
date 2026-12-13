@@ -76,10 +76,14 @@ object WebtorHttp {
     }
 
     /** Odjemalec brez samodejnih preusmeritev in ponovitev, z [dns]; [rokMs] = rok povezave in branja (klic dobi svoj rok). */
-    fun klient(dns: Dns, rokMs: Long): OkHttpClient = OkHttpClient.Builder()
+    // Pregled TV 242 (A5): en skupen bazen povezav in izvajalec niti za vse klice (newBuilder jih deli); prej je vsak klic gradil svoja.
+    private val osnovni = OkHttpClient.Builder()
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
+        .build()
+
+    fun klient(dns: Dns, rokMs: Long): OkHttpClient = osnovni.newBuilder()
         .dns(dns)
         .connectTimeout(rokMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
         .readTimeout(rokMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)

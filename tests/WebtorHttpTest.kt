@@ -101,6 +101,11 @@ fun main() {
             preveriHttp("206 z obsegom", 206, r.code)
             preveriHttp("100 bajtov", 100, r.body?.bytes()?.size)
         }
+        // (6) Pregled TV 242 (A5): klici ne gradijo vsak svojega bazena povezav in izvajalca niti.
+        val k1 = WebtorHttp.klient(WebtorHttp.Preverjeni(zaseben = nicZasebno), 5_000)
+        val k2 = WebtorHttp.klient(WebtorHttp.pripet("cdn.example", listOf(InetAddress.getByName("192.0.2.1"))), 7_000)
+        preveriHttp("skupen bazen povezav", true, k1.connectionPool === k2.connectionPool)
+        preveriHttp("skupen izvajalec", true, k1.dispatcher === k2.dispatcher)
     } finally {
         streznik.stop(0)
     }
