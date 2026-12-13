@@ -37,7 +37,7 @@ object IptvSifrirano {
         }
 
     fun jeSifrirana(f: File): Boolean = try {
-        FileInputStream(f).use { v -> val g = ByteArray(GLAVA.size); v.readNBytes(g, 0, g.size) == g.size && g.contentEquals(GLAVA) }
+        FileInputStream(f).use { v -> BesediloBranje.beriDo(v, GLAVA.size).contentEquals(GLAVA) }
     } catch (_: IOException) { false }
 
     private class Izhod(private val ven: OutputStream, private val kljuc: ByteArray) : OutputStream() {
@@ -66,16 +66,16 @@ object IptvSifrirano {
         private var indeks = 0L
         private var konec = false
         init {
-            val g = v.readNBytes(GLAVA.size)
+            val g = BesediloBranje.beriDo(v, GLAVA.size)
             if (!g.contentEquals(GLAVA)) throw IOException("ni sifrirana datoteka")
         }
         private fun naslednji(): Boolean {
-            val dolzina = v.readNBytes(4)
+            val dolzina = BesediloBranje.beriDo(v, 4)
             if (dolzina.isEmpty()) { konec = true; return false }
             if (dolzina.size < 4) throw EOFException("okrnjena datoteka")
             val d = ByteBuffer.wrap(dolzina).int
             if (d < 16 || d > KOS + 16) throw IOException("neveljaven kos")
-            val iv = v.readNBytes(12); val ct = v.readNBytes(d)
+            val iv = BesediloBranje.beriDo(v, 12); val ct = BesediloBranje.beriDo(v, d)
             if (iv.size < 12 || ct.size < d) throw EOFException("okrnjena datoteka")
             kos = try { sifra(Cipher.DECRYPT_MODE, kljuc, iv, indeks++).doFinal(ct) } catch (e: java.security.GeneralSecurityException) { throw IOException("kos ni pristen", e) }
             poz = 0

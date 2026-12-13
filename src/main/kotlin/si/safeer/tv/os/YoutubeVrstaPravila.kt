@@ -55,6 +55,8 @@ object YoutubeVrstaPravila {
     const val NEPREVERJENO_ENAKOMERNIH = 3
     /** Tik po koncu enakomerne serije (skladba se je koncala, naslednja se zacenja) okvir se ne steje za zastoj: serija se obnovi v nekaj sekundah. */
     const val NEPREVERJENO_MED_SKLADBAMA_MS = 10_000L
+    /** Najvecji rast casa t med dvema porociloma, ki se se steje za predvajanje (vecji skok je preskok v posnetku). */
+    const val NEPREVERJENO_NAJVEC_SKOK_S = 5.0
 
     /**
      * Sledenje nepreverjenemu znaku okvirja drugega izvora (SpletniIgralec): [igra] = znak v zadnjih [NEPREVERJENO_ROK_MS];
@@ -71,6 +73,8 @@ object YoutubeVrstaPravila {
         private var zadnjiD = 0.0
         /** Cas (ms), ko je enakomerna serija ([NEPREVERJENO_ENAKOMERNIH] in vec porocil) nazadnje prenehala (nova skladba v seznamu). */
         private var serijaKonec = 0L
+        /** Zadnji cas (ms), ko je cas t okvirja zares napredoval (rast 0 < dt <= [NEPREVERJENO_NAJVEC_SKOK_S]); skok nazaj/naprej (preskok) se ne steje. */
+        private var zadnjiNapredek = 0L
 
         fun znak(t: Double, d: Double, cas: Double, zdajMs: Long) {
             zadnjiZnak = zdajMs
@@ -78,6 +82,10 @@ object YoutubeVrstaPravila {
             if (enakomernih >= NEPREVERJENO_ENAKOMERNIH && (!t.isFinite() || t <= 0.0 || t < prejT)) serijaKonec = zdajMs
             if (!t.isFinite() || t <= 0.0 || !cas.isFinite() || cas < 0.0) { enakomernih = 0; prejT = -1.0; prejCas = -1.0; return }
             if (cas == prejCas) return  // isto porocilo okvirja kot ob prejsnjem tiku
+            if (prejT >= 0.0) {
+                if (t > prejT && t - prejT <= NEPREVERJENO_NAJVEC_SKOK_S) zadnjiNapredek = zdajMs
+                else if (t < prejT || t - prejT > NEPREVERJENO_NAJVEC_SKOK_S) zadnjiNapredek = 0L  // skok: napredek ni dokazan, dokler ne tece znova
+            }
             if (prejT >= 0.0 && cas > prejCas) {
                 val dt = t - prejT
                 val du = (cas - prejCas) / 1000.0
@@ -98,7 +106,9 @@ object YoutubeVrstaPravila {
         // Lastnik 11. 12. 2026: trajanja ne zahtevamo vec (okvir ga pogosto ne javi ali je kratko) - skladba, ki igra, se ni
         // smela po 45 s znova nalagati. Zamrznjen oglas ali prazen predvajalnik ima t, ki stoji, in ga stevec ne sprejme.
         fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) &&
-            (enakomernih >= NEPREVERJENO_ENAKOMERNIH || (serijaKonec > 0L && zdajMs - serijaKonec < NEPREVERJENO_MED_SKLADBAMA_MS))
+            (enakomernih >= NEPREVERJENO_ENAKOMERNIH || (serijaKonec > 0L && zdajMs - serijaKonec < NEPREVERJENO_MED_SKLADBAMA_MS) ||
+                // 13. 12. 2026: cas t zares napreduje (tudi ce porocila niso enakomerna): skladba igra - zastoj ob 45 s ne sme ponovno nalozit strani
+                (zadnjiNapredek > 0L && zdajMs - zadnjiNapredek < NEPREVERJENO_ROK_MS))
     }
 
     /**

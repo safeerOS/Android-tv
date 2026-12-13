@@ -604,6 +604,7 @@ class GlasbaStoritev : Service() {
 
     /** Posnetek je pri koncu: v vrsti posnetkov s strani (seznam predvajanja) zacne naslednji, sicer je konec. */
     private fun poKoncu() {
+        Log.i("SafeerOsMedia", "poKoncu: indeks=$spletniIndeks vrsta=${spletnaVrsta.size}")
         // Lastnik 27. 10. 2026: stikali »Samodejno naslednja skladba« in »… naprej po koncu albuma« (privzeto vklopljeni).
         when (MiniPredvajalnikPravila.poKoncuSkladbe(samodejnoNaslednja(this), samodejnoAlbum(this), spletnaVrsta.size > spletniIndeks + 1)) {
             MiniPredvajalnikPravila.PO_KONCU_NASLEDNJA -> android.os.Handler(mainLooper).post { zacniElement(spletniIndeks + 1) }
@@ -648,6 +649,7 @@ class GlasbaStoritev : Service() {
      * [preskoceni]: koliko zaporednih ni uspelo - po treh odnehamo, da ne preletimo vsega seznama brez zvoka.
      */
     private fun zacniElement(i: Int, preskoceni: Int = 0) {
+        Log.i("SafeerOsMedia", "zacniElement: i=$i preskoceni=$preskoceni vrsta=${spletnaVrsta.size}")
         val sk = spletnaVrsta.getOrNull(i) ?: run { ustaviPredvajanje(); return }
         // Naloga 109: skladba, ki trajno ne gre (zaseben, odstranjen, ni v tej drzavi ...), se tiho preskoci - ne ustavi vrste.
         val znanRazlog = NedelujoceSkladbe.razlog(this, sk.id)
@@ -1012,6 +1014,7 @@ class GlasbaStoritev : Service() {
 
     /** Spletni posnetek spet na tej napravi (po zvocniku): isti predvajalnik, ce ga se imamo, sicer nov - na mestu [odMs]. */
     private fun nadaljujSplet(sk: Jamendo.Skladba, odMs: Long?) {
+        Log.i("SafeerOsMedia", "nadaljujSplet: id=${sk.id} odMs=$odMs")
         val s = spletni
         if (s != null && predvajalnik === s && spletniId == sk.id) {
             if (odMs != null) s.seekTo(odMs.coerceAtLeast(0L))
@@ -1901,6 +1904,7 @@ class GlasbaStoritev : Service() {
         }
 
         fun prejsnjaTu() {
+            Log.i("SafeerOsMedia", "prejsnjaTu")
             val s = primerek
             val p = predvajalnik
             if (naZvocniku()) {
