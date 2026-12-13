@@ -13,7 +13,7 @@ object MagnetPravila {
      * nato se naslednji racunalnik, sele nato je TV predvajal sam (2-3 minute tisine). Zdaj: en pomocnik, rok [ROK_POMOCNIKA_MS];
      * ce ne potrdi, torrent takoj predvaja TV sam.
      */
-    const val ROK_POMOCNIKA_MS = 40_000
+    const val ROK_POMOCNIKA_MS = 40_000L
     const val NAJVEC_POMOCNIKOV = 1
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 

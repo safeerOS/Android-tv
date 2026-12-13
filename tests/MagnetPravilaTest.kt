@@ -69,7 +69,7 @@ fun main(args: Array<String>) {
     run {
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(0)) { println("NAPAKA: prvi pomocnik se poskusi"); napak++ }
         if (MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se ne poskusa"); napak++ }
-        if (MagnetPravila.ROK_POMOCNIKA_MS !in 15_000..60_000) { println("NAPAKA: rok pomocnika"); napak++ }
+        if (MagnetPravila.ROK_POMOCNIKA_MS !in 15_000L..60_000L) { println("NAPAKA: rok pomocnika"); napak++ }
     }
     // 13. 12. 2026: sledilniki magneta + privzeti; dolg rok branja samo za lokalni tok torrenta.
     run {
