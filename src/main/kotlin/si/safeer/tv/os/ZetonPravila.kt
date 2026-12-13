@@ -8,15 +8,29 @@ package si.safeer.tv.os
  */
 object ZetonPravila {
     interface Shramba { fun beri(kljuc: String): String?; fun pisi(kljuc: String, vrednost: String): Boolean; fun odstrani(kljuc: String) }
+    enum class Napaka { TRAJNA, ZACASNA }
+
     /**
      * [ime] gre kot pridruzeni podatek (zapis ene vrednosti ni mogoce prestaviti pod drugo ime). Null = ne uspe.
-     * [zacasna]: ali je ZADNJA napaka dokazano zacasna (npr. Keystore se ni pripravljen). Privzeto false = trajna: kjer
-     * razvrstitev ni zanesljiva, napako stejemo za trajno (varnost pred udobjem, odlocitev lastnika 13. 12. 2026).
+     * [napaka]: razvrstitev ZADNJE napake (glej [razvrsti]); izrecno, brez privzete vrednosti.
      */
     interface Sifra {
         fun sifriraj(ime: String, besedilo: String): String?
         fun desifriraj(ime: String, sifrat: String): String?
-        fun zacasna(): Boolean = false
+        fun napaka(): Napaka
+    }
+
+    /**
+     * Razvrstitev napake (odlocitev lastnika 13. 12. 2026), brez razclenjevanja besedila izjem: ZNANA trajna napaka
+     * ([trajnaZnak], npr. KeyPermanentlyInvalidatedException, UnrecoverableKeyException) v verigi vzrokov -> TRAJNA; ocena
+     * sistema ([sistem]: true = zacasna, false = trajna, null = brez ocene; samo kjer jo Android daje, API 33+) false -> TRAJNA;
+     * vse ostalo (neznano) -> ZACASNA, a OMEJENO na [NAJVEC_ODLOZITEV] zagonov, zato napacna razvrstitev ne more skoditi.
+     */
+    fun razvrsti(e: Throwable?, trajnaZnak: (Throwable) -> Boolean, sistem: (Throwable) -> Boolean?): Napaka {
+        val veriga = generateSequence(e) { it.cause }.take(6).toList()
+        if (veriga.any(trajnaZnak)) return Napaka.TRAJNA
+        if (veriga.firstNotNullOfOrNull { sistem(it) } == false) return Napaka.TRAJNA
+        return Napaka.ZACASNA
     }
 
     /** Najvec toliko zagonov (procesov) se migracija odlozi; potem ponovna seznanitev, zeton ne ostane v besedilu za vedno. */
@@ -34,9 +48,10 @@ object ZetonPravila {
         if (sifrat != null) return sifra.desifriraj(novo, sifrat)   // neberljiv (razveljavljen kljuc): ponovna seznanitev
         val golo = sh.beri(staro) ?: return null
         if (synchronized(vZagonu) { novo in vZagonu }) return golo   // v tem zagonu ze odlozeno: brez ponavljanja v zanki
-        if (poskusi(sh, sifra, novo, golo)) { sh.odstrani(staro); sh.odstrani(stevec(novo)); return golo }
+        val napaka = poskusi(sh, sifra, novo, golo)
+        if (napaka == null) { sh.odstrani(staro); sh.odstrani(stevec(novo)); return golo }
         sh.odstrani(novo)
-        if (sifra.zacasna()) {
+        if (napaka == Napaka.ZACASNA) {
             val n = (sh.beri(stevec(novo))?.toIntOrNull() ?: 0) + 1
             if (n < NAJVEC_ODLOZITEV && sh.pisi(stevec(novo), n.toString())) {
                 synchronized(vZagonu) { vZagonu.add(novo) }
@@ -51,14 +66,16 @@ object ZetonPravila {
 
     /** Shrani sifrirano; stari zapis v besedilu odstrani VEDNO (tudi ob neuspehu). Vrne, ali je zeton shranjen. */
     fun shrani(sh: Shramba, sifra: Sifra, staro: String, novo: String, zeton: String): Boolean {
-        val shranjeno = poskusi(sh, sifra, novo, zeton)
+        val shranjeno = poskusi(sh, sifra, novo, zeton) == null
         if (!shranjeno) sh.odstrani(novo)
         sh.odstrani(staro); sh.odstrani(stevec(novo))
         return shranjeno
     }
 
-    private fun poskusi(sh: Shramba, sifra: Sifra, novo: String, zeton: String): Boolean {
-        val s = try { sifra.sifriraj(novo, zeton) } catch (_: Exception) { null }
-        return s != null && sh.pisi(novo, s) && sh.beri(novo)?.let { sifra.desifriraj(novo, it) } == zeton
+    /** Null = uspeh; sicer razvrstitev napake (napaka same sifre po [Sifra.napaka]; pisanje/branje nazaj, ki odpove, je neznano = zacasna). */
+    private fun poskusi(sh: Shramba, sifra: Sifra, novo: String, zeton: String): Napaka? {
+        val s = try { sifra.sifriraj(novo, zeton) } catch (_: Exception) { null } ?: return sifra.napaka()
+        if (!sh.pisi(novo, s)) return Napaka.ZACASNA
+        return if (sh.beri(novo)?.let { sifra.desifriraj(novo, it) } == zeton) null else sifra.napaka()
     }
 }

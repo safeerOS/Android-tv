@@ -8,8 +8,8 @@ private class Pomnilnik : ZetonPravila.Shramba {
     override fun pisi(kljuc: String, vrednost: String): Boolean { if (pisanjeUspe) m[kljuc] = vrednost; return pisanjeUspe }
     override fun odstrani(kljuc: String) { m.remove(kljuc) }
 }
-private class Obrnjena(var deluje: Boolean = true, var zacasno: Boolean = false) : ZetonPravila.Sifra {
-    override fun zacasna() = !deluje && zacasno
+private class Obrnjena(var deluje: Boolean = true, var kaj: ZetonPravila.Napaka = ZetonPravila.Napaka.TRAJNA) : ZetonPravila.Sifra {
+    override fun napaka() = kaj
     override fun sifriraj(ime: String, besedilo: String) = if (deluje) "k1:$ime:" + besedilo.reversed() else null
     override fun desifriraj(ime: String, sifrat: String) = if (deluje && sifrat.startsWith("k1:$ime:")) sifrat.removePrefix("k1:$ime:").reversed() else null
 }
@@ -36,31 +36,43 @@ fun main() {
     val f = object : ZetonPravila.Sifra {
         override fun sifriraj(ime: String, besedilo: String) = "smeti"
         override fun desifriraj(ime: String, sifrat: String): String? = null
+        override fun napaka() = ZetonPravila.Napaka.TRAJNA
     }
     val g = Pomnilnik(); g.m["token"] = "tajni-zeton"
     check(ZetonPravila.preberi(g, f, "token", "token_k") == null && g.m.isEmpty()) { "preverba po zapisu: ${g.m}" }
     // 13. 12. 2026 (odlocitev lastnika): ZACASNA napaka ohrani seznanitev; trajna jo izbrise; uspeh pocisti staro mesto.
     val z = Pomnilnik(); z.m["token"] = "tajni-zeton"; val dn = ArrayList<String>(); ZetonPravila.dnevnik = { dn.add(it) }
     ZetonPravila.novZagon()
-    check(ZetonPravila.preberi(z, Obrnjena(deluje = false, zacasno = true), "token", "token_k") == "tajni-zeton") { "zacasna napaka: zeton se uporablja" }
+    check(ZetonPravila.preberi(z, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA), "token", "token_k") == "tajni-zeton") { "zacasna napaka: zeton se uporablja" }
     check(z.m["token"] == "tajni-zeton" && !z.m.containsKey("token_k")) { "zacasna napaka: ostane na starem mestu: ${z.m}" }
     check(dn.size == 1 && dn[0].contains("odlozena") && dn.none { it.contains("tajni-zeton") }) { "dnevnik brez zetona: $dn" }
     // Isti zagon: brez ponavljanja v zanki (stevec se ne poveca).
-    check(ZetonPravila.preberi(z, Obrnjena(deluje = false, zacasno = true), "token", "token_k") == "tajni-zeton" && z.m["token_odlozeno_k"] == null && z.m["token_k_odlozeno"] == "1")
+    check(ZetonPravila.preberi(z, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA), "token", "token_k") == "tajni-zeton" && z.m["token_odlozeno_k"] == null && z.m["token_k_odlozeno"] == "1")
     // Naslednji zagon: uspesen ponovni poskus pocisti staro mesto in stevec.
     ZetonPravila.novZagon()
     check(ZetonPravila.preberi(z, Obrnjena(), "token", "token_k") == "tajni-zeton")
     check(z.m["token"] == null && z.m["token_k_odlozeno"] == null && z.m["token_k"]?.contains("tajni-zeton") == false) { "uspeh pocisti: ${z.m}" }
     // Trije zagoni zapored odpovejo: ponovna seznanitev, zeton ne ostane v besedilu.
     val t = Pomnilnik(); t.m["token"] = "tajni-zeton"
-    for (zagon in 1..2) { ZetonPravila.novZagon(); check(ZetonPravila.preberi(t, Obrnjena(deluje = false, zacasno = true), "token", "token_k") == "tajni-zeton") { "zagon $zagon" } }
+    for (zagon in 1..2) { ZetonPravila.novZagon(); check(ZetonPravila.preberi(t, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA), "token", "token_k") == "tajni-zeton") { "zagon $zagon" } }
     ZetonPravila.novZagon()
-    check(ZetonPravila.preberi(t, Obrnjena(deluje = false, zacasno = true), "token", "token_k") == null && t.m.isEmpty()) { "po 3 zagonih: ${t.m}" }
+    check(ZetonPravila.preberi(t, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA), "token", "token_k") == null && t.m.isEmpty()) { "po 3 zagonih: ${t.m}" }
     // Trajna napaka (privzeto): takoj izbrisano, brez odlaganja.
     val tr = Pomnilnik(); tr.m["token"] = "tajni-zeton"; ZetonPravila.novZagon()
-    check(ZetonPravila.preberi(tr, Obrnjena(deluje = false, zacasno = false), "token", "token_k") == null && tr.m.isEmpty())
+    check(ZetonPravila.preberi(tr, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.TRAJNA), "token", "token_k") == null && tr.m.isEmpty())
     // Stevca ni mogoce zapisati: ni omejitve, zato trajna pot.
     val sz = Pomnilnik(); sz.m["token"] = "tajni-zeton"; sz.pisanjeUspe = false; ZetonPravila.novZagon()
-    check(ZetonPravila.preberi(sz, Obrnjena(deluje = false, zacasno = true), "token", "token_k") == null && !sz.m.containsKey("token"))
+    check(ZetonPravila.preberi(sz, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA), "token", "token_k") == null && !sz.m.containsKey("token"))
+    // Razvrstitev napak (odlocitev lastnika 13. 12. 2026): brez besedila izjem; znana trajna -> trajna; neznana -> zacasna (omejeno).
+    class RazveljavljenKljuc : Exception("x"); class Neznana(m: String, c: Throwable? = null) : Exception(m, c)
+    val znak = { e: Throwable -> e is RazveljavljenKljuc }
+    val brez: (Throwable) -> Boolean? = { null }
+    check(ZetonPravila.razvrsti(RazveljavljenKljuc(), znak, brez) == ZetonPravila.Napaka.TRAJNA) { "razveljavljen kljuc" }
+    check(ZetonPravila.razvrsti(Neznana("a", Neznana("b", RazveljavljenKljuc())), znak, brez) == ZetonPravila.Napaka.TRAJNA) { "znak v verigi vzrokov" }
+    check(ZetonPravila.razvrsti(Neznana("Keystore je trajno razveljavljen"), znak, brez) == ZetonPravila.Napaka.ZACASNA) { "besedila izjem se ne razclenjuje" }
+    check(ZetonPravila.razvrsti(null, znak, brez) == ZetonPravila.Napaka.ZACASNA) { "brez izjeme = neznano = zacasna" }
+    check(ZetonPravila.razvrsti(Neznana("s"), znak) { false } == ZetonPravila.Napaka.TRAJNA) { "sistem (API 33+): ni zacasna" }
+    check(ZetonPravila.razvrsti(Neznana("s"), znak) { true } == ZetonPravila.Napaka.ZACASNA) { "sistem (API 33+): zacasna" }
+    // Neznana napaka: zagon 1 in 2 odlozi, zagon 3 brise; uspeh po odlozitvi pocisti staro mesto in stevec (preizkus zgoraj, zagon 1 do 3).
     println("ZetonPravilaTest: OK")
 }
