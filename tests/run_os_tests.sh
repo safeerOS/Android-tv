@@ -341,6 +341,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/BesediloBranjeTest.kt" \
     "$SRC/si/safeer/tv/os/DvdPravila.kt" \
     "$TEST_DIR/DvdPravilaTest.kt" \
+    "$TEST_DIR/LinaKljucObnovaTest.kt" \
     -include-runtime -d "$OUT/os.jar"
 
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.OsPravilaTestKt
@@ -643,3 +644,4 @@ python3 "$TEST_DIR/preveri_zaganjalnik_beta.py"
 KOTLINC="$KOTLINC" bash "$TEST_DIR/run_pregled_zaslonov_tests.sh"
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.BesediloBranjeTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.DvdPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.LinaKljucObnovaTestKt

@@ -330,4 +330,14 @@ object LinaVmesnikPravila {
             return zdruzeno
         }
     }
+
+    /**
+     * Kljuc Keystore za kljuce asistenta (pregled D1, najdba 4): [preberi] vrze, ce je kljuc razveljavljen (nov zaklep
+     * zaslona, obnova). Takrat se alias [izbrisi] in [ustvari] nov kljuc; stari sifrati so tako ali tako neberljivi,
+     * Lina pa kljuce vpise znova. Brez tega bi shramba ostala brez kljuca za vedno.
+     */
+    fun <K : Any> kljucAliObnovi(preberi: () -> K?, izbrisi: () -> Unit, ustvari: () -> K?): K? {
+        val obstojec = try { preberi() } catch (_: Exception) { izbrisi(); null }
+        return obstojec ?: ustvari()
+    }
 }
