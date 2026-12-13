@@ -87,6 +87,10 @@ class PokrajinaActivity : OsActivity(), DomacaLupa.IzbiraLupe {
     override fun onDestroy() {
         // Neodvisni pregled 3. 11. 2026: niti lupe ne ostanejo po dejavnosti.
         for (d in listOf(youtubeDelavecL, slikeLupeDelavecL, videoDelavecL)) if (d.isInitialized()) try { d.value.shutdownNow() } catch (_: Throwable) { }
+        // Pregled D2b 11: zakasnjeni klici (iskanje, objava, fokus menija) in odprto okno ne prezivijo dejavnosti.
+        glavna.removeCallbacksAndMessages(null)
+        try { odprtiMeni?.dismiss() } catch (_: Throwable) { }
+        odprtiMeni = null
         super.onDestroy()
     }
 
