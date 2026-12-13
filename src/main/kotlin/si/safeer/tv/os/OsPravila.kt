@@ -1526,7 +1526,7 @@ object OsPravila {
         if (t.isEmpty()) return null
         val ure = Regex("(\\d+)\\s*h").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val minute = Regex("(\\d+)\\s*m").find(t)?.groupValues?.get(1)?.toIntOrNull()
-            ?: if (ure == 0) t.toIntOrNull() else 0
+            ?: if (ure == 0) t.toIntOrNull() else Regex("h\\s*(\\d{1,2})\\s*$").find(t)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         val skupaj = ure * 60 + (minute ?: 0)
         return skupaj.takeIf { it in 1..600 }
     }

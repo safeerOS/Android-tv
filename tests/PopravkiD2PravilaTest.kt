@@ -24,6 +24,11 @@ fun main() {
     println("== D2c 13: podvojeni razdelki doka ==")
     preveriEnako("mediji,mediji,splet brez podvojenih", 1, PokrajinaPravila.dokVrstniRed("mediji,mediji,splet").count { it == "mediji" })
 
+    println("== D2c 18: »1h30« ==")
+    preveriEnako("1h30 = 90", 90, OsPravila.minutIzOpisa("1h30"))
+    preveriEnako("1h 56min ostane 116", 116, OsPravila.minutIzOpisa("1h 56min"))
+    preveriEnako("2 h ostane 120", 120, OsPravila.minutIzOpisa("2 h"))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
