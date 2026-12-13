@@ -116,3 +116,10 @@ Izven repozitorija, v mapi `outputs` na lastnikovem racunalniku (pot ti da nalog
 - Brez dostopa do teh datotek (agent v oblaku ali kopija): na koncu porocila razdelek »Za zapis« z natancnimi vrsticami, ki jih vodja vpise. Nikoli ne spusti dela samo zato, ker ga ni kam zapisati.
 - V repozitorij nikoli: osebni podatki, poti z uporabniskim imenom, kljuci in skrivnosti (te datoteke jih ne vsebujejo).
 - **Sporočeno lastniku (lastnik 19. 11. 2026):** vse, kar poročaš lastniku, zapiši tudi v dnevnik (vrstica »SPOROČENO LASTNIKU«); pred poročilom preberi, kaj je že sporočeno, in ne ponavljaj istega ali istega dela dvakrat.
+
+## Odlocitve lastnika: preimenovanje naprav (13. 12. 2026, pregled TV 242)
+- Clan kroga NE preimenuje tujih naprav; preimenovanje je dovoljeno samo za lastno napravo ali lastnika kroga.
+- Stanje kode (TV 2.1.242): `/cast/devices/rename` (cast/HubHttp.kt) preveri samo veljavnost zetona, ne pravice do podanega `device_id`;
+  zato se odlocitev NI uveljavljena. Popravek je za naslednjo izdajo: pojem »lastnik kroga« v hubu ni dolocen (potreben je zapis, kdo je
+  lastnik), brez njega bi preverba »samo lastna naprava« pokvarila obstojece preimenovanje televizorja s telefona (LinkOdjemalec.preimenuj).
+  Preizkus ob popravku: clan z zetonom A preimenuje B -> 403; A preimenuje A -> 200; lastnik preimenuje B -> 200.

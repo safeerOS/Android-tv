@@ -12,9 +12,10 @@ fun main(args: Array<String>) {
     check(OmejenoBranje.beri(neskoncen, 1000) == null)
     check(prebrano <= 1000 + 4096) { "prebrano $prebrano" }
 
-    if (args.size < 2) { println("Uporaba: CastPopravkiTestKt <HubPairing.kt> <CastReceiverService.kt>"); kotlin.system.exitProcess(2) }
+    if (args.size < 3) { println("Uporaba: CastPopravkiTestKt <HubPairing.kt> <CastReceiverService.kt> <LinkMost.kt>"); kotlin.system.exitProcess(2) }
     val pairing = java.io.File(args[0]).readText()
     val sprejemnik = java.io.File(args[1]).readText()
+    val linkMost = java.io.File(args[2]).readText()
     fun telo(koda: String, glava: String): String {
         val z = koda.indexOf(glava); check(z >= 0) { "ni najdeno: $glava" }
         val odprt = koda.indexOf('{', z)
@@ -35,6 +36,10 @@ fun main(args: Array<String>) {
     // 4: prazna vstopnica ne sme pustiti sprejemnika brez ponovnega poskusa.
     val prazna = sprejemnik.substringAfter("if (vstopnica.isBlank()) {").substringBefore("val locilo")
     preveri("scheduleReconnect()" in prazna, "najdba 4: prazna vstopnica: brez ponovnega poskusa")
+    // 6: seznani() pred pair() prekine opuscen poskus (sicer pair() tiho zavrne naslednji klic).
+    val seznani = telo(linkMost, "fun seznani()")
+    val iPrekini = seznani.indexOf("HubPairing.prekini()")
+    preveri(iPrekini >= 0 && iPrekini < seznani.indexOf("HubPairing.pair("), "najdba 6: LinkMost.seznani ne prekine opuscenega poskusa")
     if (napake.isNotEmpty()) { napake.forEach { println("NAPAKA: $it") }; error("CastPopravkiTest: ${napake.size} napak") }
     println("CastPopravkiTest: OK")
 }

@@ -373,7 +373,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.IzvirniJezikTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.JavnaLastPoizvedbaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.cast.ObvestiloZaslonaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.cast.PoDeljenjuTestKt
-java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.cast.CastPopravkiTestKt "$SRC/si/safeer/tv/cast/HubPairing.kt" "$SRC/si/safeer/tv/cast/CastReceiverService.kt"
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.cast.CastPopravkiTestKt "$SRC/si/safeer/tv/cast/HubPairing.kt" "$SRC/si/safeer/tv/cast/CastReceiverService.kt" "$SRC/si/safeer/tv/link/LinkMost.kt"
 # Brskalnik po Domov ali izhodu vrne pomnilnik (TV 3. 11. 2026: 270 MB + 65 MB izrisovalnika je ostalo).
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.SpanjePravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.PretokKonecTestKt

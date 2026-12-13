@@ -499,6 +499,29 @@ private fun preizkusVstopnic() {
         u.preveriVstopnico(zahteva("GET", "/cast/ws", poizvedba = mapOf("ticket" to nova))) == null)
 }
 
+// ------------------------------------------------------------ seznanitev prek releja (pregled TV 242, F1)
+
+private fun preizkusSeznanitveBrezReleja() {
+    println("\n== seznanitev prek releja ==")
+    val u = usmerjevalnik()
+    val rele = "127.0.0.2"   // HubUsmerjevalnik.VIR_RELE: izvorni naslov kanalov releja
+    for (pot in listOf("/cast/pair/start", "/cast/pair/spake", "/cast/pair/finish", "/cast/pair/qr/start", "/cast/pair/qr/join", "/cast/pair/qr/odprto")) {
+        val o = u.odgovori(zahteva("POST", pot, """{"device_id":"fon9","name":"Rele"}""", rele))
+        preveriEnako("$pot prek releja je zavrnjena", 403, o?.koda)
+        preveriEnako("$pot prek releja: koda napake", "samo_ob_napravi", polje(o?.telo ?: "", "code"))
+    }
+    // Lastna naprava (127.0.0.1) in omrezje doma: seznanitev dela kot prej.
+    preveriEnako("lastna zanka: seznanitev dela", 200,
+        u.odgovori(zahteva("POST", "/cast/pair/start", """{"device_id":"fon8","name":"Lokalno"}""", "127.0.0.1"))?.koda)
+    preveriEnako("domace omrezje: seznanitev dela", 200,
+        u.odgovori(zahteva("POST", "/cast/pair/start", """{"device_id":"fon7","name":"Doma"}"""))?.koda)
+    // Poti, ki jih clan kroga morda klice od drugod, relej NE zavrne z oznako (odlocitev lastnika).
+    val info = u.odgovori(zahteva("POST", "/cast/pair/qr/info", "{}", rele))
+    preveri("qr/info prek releja ni zavrnjena zaradi oznake", polje(info?.telo ?: "", "code") != "samo_ob_napravi")
+    // Oznaka releja ne spremeni ostalih odlocitev po izvoru: se vedno krajevni naslov.
+    preveri("oznaka releja je se vedno krajevni naslov", HubUsmerjevalnik.jeKrajevni(rele))
+}
+
 // ------------------------------------------------------------ HTTP
 
 private fun preizkusHttp() {
@@ -2109,6 +2132,7 @@ fun main() {
     preizkusDnevnika()
     preizkusImenVKrogu()
     preizkusPredajeInGatewaya()
+    preizkusSeznanitveBrezReleja()
     println()
     if (napak == 0) {
         println("Vse v redu.")
