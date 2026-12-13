@@ -98,6 +98,10 @@ fun main() {
     preveriEnako("?station=a != ?station=b", true, OsPravila.kljucTokaPostaje("https://r.example/play?station=a") != OsPravila.kljucTokaPostaje("https://r.example/play?station=b"))
     preveriEnako("brez poizvedbe enako", "r.example/play", OsPravila.kljucTokaPostaje("https://www.r.example/play/"))
 
+    println("== odlocitve 13. 12.: neuspeh iskanja posnetka najvec 1 dan ==")
+    preveriEnako("po 2 dneh znova", true, OsPravila.poskusiZnovaIskanje(0L, 2 * 86_400_000L))
+    preveriEnako("po 12 urah ne", false, OsPravila.poskusiZnovaIskanje(0L, 43_200_000L))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }
