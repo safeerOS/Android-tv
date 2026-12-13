@@ -286,5 +286,17 @@ fun main() {
         preveriEnako("nadaljuj s pasu: tocno ob roku se odpre", true, P.celZaslonPoNadaljuj(1000L, 1000L + P.CELOZASLONSKO_ROK_MS, true, true, false))
     }
 
+    // C26: zapis casa napredka ne sme odvisiti od jezika naprave (arabske/perzijske stevke).
+    run {
+        val prej = java.util.Locale.getDefault()
+        try {
+            for (jezik in listOf("ar-EG", "fa-IR")) {
+                java.util.Locale.setDefault(java.util.Locale.forLanguageTag(jezik))
+                preveriEnako("casNapredka brez ur ($jezik)", "1:05 / 3:20", MiniPredvajalnikPravila.casNapredka(65_000, 200_000))
+                preveriEnako("casNapredka z urami ($jezik)", "1:01:05 / 2:03:20", MiniPredvajalnikPravila.casNapredka(3_665_000, 7_400_000))
+            }
+        } finally { java.util.Locale.setDefault(prej) }
+    }
+
     if (napak == 0) println("MiniPredvajalnikPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

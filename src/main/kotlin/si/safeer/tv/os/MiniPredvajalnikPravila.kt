@@ -358,8 +358,8 @@ object MiniPredvajalnikPravila {
         val uT = trajanjeMs / 3600000
         val mT = (trajanjeMs % 3600000) / 60000
         val sT = (trajanjeMs % 60000) / 1000
-        return if (uT > 0) String.format("%d:%02d:%02d / %d:%02d:%02d", uP, mP, sP, uT, mT, sT)
-        else String.format("%d:%02d / %d:%02d", mP, sP, mT, sT)
+        return if (uT > 0) String.format(java.util.Locale.ROOT, "%d:%02d:%02d / %d:%02d:%02d", uP, mP, sP, uT, mT, sT)
+        else String.format(java.util.Locale.ROOT, "%d:%02d / %d:%02d", mP, sP, mT, sT)
     }
 
     fun gumbiKartice(video: Boolean, radio: Boolean): List<String> =
