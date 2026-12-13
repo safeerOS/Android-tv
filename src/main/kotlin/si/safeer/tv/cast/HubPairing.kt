@@ -100,7 +100,7 @@ object HubPairing {
         val zahteva = Request.Builder().url(url)
             .post(telo.toString().toRequestBody("application/json".toMediaTypeOrNull())).build()
         odjemalec.newCall(zahteva).execute().use { odgovor ->
-            // Meja: zlonameren (se nepripet) hub ne sme napolniti pomnilnika televizorja; prevelik odgovor je neveljaven.
+            // Meja (1 MiB: odgovor finish nosi krog): zlonameren (se nepripet) hub ne sme napolniti pomnilnika televizorja; prevelik odgovor je neveljaven.
             val besedilo = odgovor.body?.byteStream()?.let { OmejenoBranje.beri(it) }.orEmpty()
             val json = try { JSONObject(besedilo) } catch (e: Exception) { null }
             return odgovor.code to json
