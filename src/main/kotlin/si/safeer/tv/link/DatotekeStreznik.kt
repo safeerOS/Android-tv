@@ -126,9 +126,9 @@ object DatotekeStreznik {
     private const val KLJUC_VSE = "link_datoteke_vse"
     private const val VSE_DATOTEKE = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
-    /** Uporabnikovo stikalo (stran Safeer Linka): privzeto vklopljeno, deli pa se sele z dovoljenjem. */
+    /** Uporabnikovo stikalo (stran Safeer Linka): privzeto IZKLOPLJENO (lastnik 13. 12. 2026), vklop s potrditvenim zaslonom. */
     fun vklopljeno(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KLJUC_VKLOP, true)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KLJUC_VKLOP, false)
 
     fun nastavi(context: Context, vklop: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KLJUC_VKLOP, vklop).apply()

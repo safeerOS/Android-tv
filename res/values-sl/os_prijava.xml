@@ -43,4 +43,7 @@
     <string name="os_sporocila_kopirano">Kopirano</string>
     <string name="os_naprave_koda_dovoljena">Dovoljeno: %1$s se zdaj poveže.</string>
     <string name="os_naprave_koda_ista">To je koda te naprave – vpiši jo na drugi napravi.</string>
+    <string name="os_naprave_deljenje_potrdi_naslov">Deliti datoteke?</string>
+    <string name="os_naprave_deljenje_potrdi_opis">Videoposnetke, glasbo in slike na tej napravi bodo lahko brale druge naprave v tvojem Safeer Linku, ki si jih potrdil. Deljenje ostane izklopljeno, dokler ne potrdiš.</string>
+    <string name="os_naprave_deljenje_potrdi_vklopi">Vklopi deljenje</string>
 </resources>

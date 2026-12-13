@@ -43,4 +43,7 @@
     <string name="os_sporocila_kopirano">Kopiert</string>
     <string name="os_naprave_koda_dovoljena">Zugelassen: %1$s verbindet sich jetzt.</string>
     <string name="os_naprave_koda_ista">Das ist der Code dieses Geräts – gib ihn auf einem anderen Gerät ein.</string>
+    <string name="os_naprave_deljenje_potrdi_naslov">Dateien teilen?</string>
+    <string name="os_naprave_deljenje_potrdi_opis">Videos, Musik und Bilder auf diesem Gerät können von den anderen Geräten in deinem Safeer Link gelesen werden, die du bestätigt hast. Das Teilen bleibt aus, bis du bestätigst.</string>
+    <string name="os_naprave_deljenje_potrdi_vklopi">Teilen einschalten</string>
 </resources>
