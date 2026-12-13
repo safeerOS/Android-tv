@@ -65,5 +65,11 @@ fun main(args: Array<String>) {
         if (ime("..") != "datoteka") { println("NAPAKA: samo pike: ${ime("..")}"); napak++ }
         if (ime("x/y.mp4") != "x_y.mp4") { println("NAPAKA: poševnica: ${ime("x/y.mp4")}"); napak++ }
     }
+    // 13. 12. 2026: en pomocnik z rokom 40 s, nato predvaja TV sam (prej do 150 s na racunalnik, vsi po vrsti).
+    run {
+        if (!MagnetPravila.poskusiNaslednjegaPomocnika(0)) { println("NAPAKA: prvi pomocnik se poskusi"); napak++ }
+        if (MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se ne poskusa"); napak++ }
+        if (MagnetPravila.ROK_POMOCNIKA_MS !in 15_000..60_000) { println("NAPAKA: rok pomocnika"); napak++ }
+    }
     if (napak == 0) println("MagnetPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

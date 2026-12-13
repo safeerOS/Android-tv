@@ -9,6 +9,15 @@ import java.net.URLDecoder
  */
 object MagnetPravila {
     /**
+     * 13. 12. 2026 (TV, lastnik: film se po izbiri »kar nic« ne zgodi): pomocnik racunalnik je pri torrentu brez virov cakal do 150 s,
+     * nato se naslednji racunalnik, sele nato je TV predvajal sam (2-3 minute tisine). Zdaj: en pomocnik, rok [ROK_POMOCNIKA_MS];
+     * ce ne potrdi, torrent takoj predvaja TV sam.
+     */
+    const val ROK_POMOCNIKA_MS = 40_000
+    const val NAJVEC_POMOCNIKOV = 1
+    fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
+
+    /**
      * Neodvisni pregled 13. 12. 2026 (najdba 5): ime kopije za deljenje je enolicno v mapi Deljeno ("a.mp4", "a (2).mp4", ...). Prej je druga
      * datoteka z istim imenom prepisala kopijo, ki jo prvi torrent se seja, neuspelo kopiranje pa jo je izbrisalo.
      */

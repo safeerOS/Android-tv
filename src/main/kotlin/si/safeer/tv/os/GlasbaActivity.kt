@@ -13118,12 +13118,12 @@ class GlasbaActivity : OsActivity() {
         if (racunalniki.isEmpty()) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, ""); return }
         var zadnjaNapaka = ""
         fun poskusi(k: Int) {
-            if (k >= racunalniki.size) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka); return }
+            if (k >= racunalniki.size || !MagnetPravila.poskusiNaslednjegaPomocnika(k)) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka); return }
             val r = racunalniki[k]
             val ime = DatotekeActivity.lepoIme(r.ime).ifBlank { r.id }
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
             // »p2p«: uporabnik je opozorilo o roju na tej napravi potrdil ([opozoriPredRojem]) ali film naprava ze hrani.
-            link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, 150_000, LinkOdjemalec.Odgovor { izid, napaka ->
+            link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.ROK_POMOCNIKA_MS, LinkOdjemalec.Odgovor { izid, napaka ->
                 if (isFinishing) return@Odgovor
                 val podatki = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
                 val srv = podatki?.optJSONObject("server")
