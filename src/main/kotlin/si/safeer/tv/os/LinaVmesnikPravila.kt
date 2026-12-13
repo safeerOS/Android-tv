@@ -340,4 +340,13 @@ object LinaVmesnikPravila {
         val obstojec = try { preberi() } catch (_: Exception) { izbrisi(); null }
         return obstojec ?: ustvari()
     }
+
+    /**
+     * Neodvisni pregled 13. 12. 2026 (najdba 1): kot [kljucAliObnovi], a kljuc se izbrise in ustvari NOV samo, ce je napaka ZNANO trajna
+     * ([trajna]). Druga napaka (tudi zacasna) se vrze naprej: obstojec kljuc ostane, sifrati ostanejo berljivi.
+     */
+    fun <K : Any> kljucObnoviSamoTrajno(preberi: () -> K?, izbrisi: () -> Unit, ustvari: () -> K?, trajna: (Throwable) -> Boolean): K? {
+        val obstojec = try { preberi() } catch (e: Exception) { if (!trajna(e)) throw e; izbrisi(); null }
+        return obstojec ?: ustvari()
+    }
 }

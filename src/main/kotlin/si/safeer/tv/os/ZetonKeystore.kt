@@ -34,16 +34,16 @@ object ZetonKeystore : ZetonPravila.Sifra {
     @android.annotation.TargetApi(33)
     private fun ocena33(e: Throwable): Boolean? = (e as? android.security.KeyStoreException)?.isTransientFailure
 
-    private fun kljuc(): SecretKey? = try {
+    @Synchronized private fun kljuc(): SecretKey? = try {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        LinaVmesnikPravila.kljucAliObnovi({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }) {
+        LinaVmesnikPravila.kljucObnoviSamoTrajno({ ks.getKey(ALIAS, null) as? SecretKey }, { ks.deleteEntry(ALIAS) }, {
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
                 init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setRandomizedEncryptionRequired(true).setKeySize(256).build())
                 generateKey()
             }
-        }
+        }, { e -> ZetonPravila.razvrsti(e, ::trajnaZnak, ::ocenaSistema) == ZetonPravila.Napaka.TRAJNA })
     } catch (e: Exception) { zadnja = e; null }
 
     override fun sifriraj(ime: String, besedilo: String): String? = try {
@@ -60,9 +60,9 @@ object ZetonKeystore : ZetonPravila.Sifra {
             val c = Cipher.getInstance(SIFRA)
             c.init(Cipher.DECRYPT_MODE, kljuc() ?: return null, GCMParameterSpec(128, Base64.decode(d[0], Base64.NO_WRAP)))
             c.updateAAD(ime.toByteArray(Charsets.UTF_8))
-            String(c.doFinal(Base64.decode(d[1], Base64.NO_WRAP)), Charsets.UTF_8)
+            String(c.doFinal(Base64.decode(d[1], Base64.NO_WRAP)), Charsets.UTF_8).also { zadnja = null }
         }
-    } catch (_: Exception) { null }
+    } catch (e: Exception) { zadnja = e; null }
 
     fun shramba(p: SharedPreferences): ZetonPravila.Shramba = object : ZetonPravila.Shramba {
         override fun beri(kljuc: String) = p.getString(kljuc, null)

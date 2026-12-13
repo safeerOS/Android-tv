@@ -15,5 +15,13 @@ fun main() {
     val k = P.kljucAliObnovi<String>({ throw java.security.UnrecoverableKeyException("razveljavljen") }, { izbrisan++ }, { ustvarjen++; "nov" })
     check(k == "nov") { "razveljavljen kljuc: dobljeno $k" }
     check(izbrisan == 1 && ustvarjen == 1) { "izbrisan=$izbrisan ustvarjen=$ustvarjen" }
+    // Pregled 13. 12. 2026 (najdba 1): ZETONSKI kljuc se izbrise samo ob ZNANO trajni napaki; zacasna napaka kljuca ne unici.
+    izbrisan = 0; ustvarjen = 0
+    val trajna = { e: Throwable -> e is java.security.UnrecoverableKeyException }
+    val z = try { P.kljucObnoviSamoTrajno<String>({ throw IllegalStateException("zacasno") }, { izbrisan++ }, { ustvarjen++; "nov" }, trajna); "vrnjen" } catch (_: IllegalStateException) { "vrzen" }
+    check(z == "vrzen" && izbrisan == 0 && ustvarjen == 0) { "zacasna napaka: kljuc ostane: $z izbrisan=$izbrisan ustvarjen=$ustvarjen" }
+    val t = P.kljucObnoviSamoTrajno<String>({ throw java.security.UnrecoverableKeyException("x") }, { izbrisan++ }, { ustvarjen++; "nov" }, trajna)
+    check(t == "nov" && izbrisan == 1 && ustvarjen == 1) { "trajna napaka: obnova" }
+    check(P.kljucObnoviSamoTrajno({ "stari" }, { izbrisan++ }, { ustvarjen++; "nov" }, trajna) == "stari")
     println("LinaKljucObnovaTest: OK")
 }

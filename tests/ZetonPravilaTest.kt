@@ -74,5 +74,14 @@ fun main() {
     check(ZetonPravila.razvrsti(Neznana("s"), znak) { false } == ZetonPravila.Napaka.TRAJNA) { "sistem (API 33+): ni zacasna" }
     check(ZetonPravila.razvrsti(Neznana("s"), znak) { true } == ZetonPravila.Napaka.ZACASNA) { "sistem (API 33+): zacasna" }
     // Neznana napaka: zagon 1 in 2 odlozi, zagon 3 brise; uspeh po odlozitvi pocisti staro mesto in stevec (preizkus zgoraj, zagon 1 do 3).
+    // Pregled 13. 12. 2026 (najdba 2): neberljiv obstojec zapis - nov kljuc samo ob trajni napaki ali 3. zagonu.
+    val nb = Pomnilnik(); nb.m["iptv_k"] = "k1:iptv_k:x"; ZetonPravila.novZagon()
+    val neznana = Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.ZACASNA)
+    check(!ZetonPravila.smemObnoviti(nb, neznana, "iptv_k") && nb.m.containsKey("iptv_k")) { "1. zagon: zapis ostane" }
+    check(!ZetonPravila.smemObnoviti(nb, neznana, "iptv_k") && nb.m["iptv_k_neberljivo"] == "1") { "isti zagon: brez stetja" }
+    ZetonPravila.novZagon(); check(!ZetonPravila.smemObnoviti(nb, neznana, "iptv_k") && nb.m["iptv_k_neberljivo"] == "2") { "2. zagon" }
+    ZetonPravila.novZagon(); check(ZetonPravila.smemObnoviti(nb, neznana, "iptv_k") && nb.m.isEmpty()) { "3. zagon: obnova, zapis in stevec izbrisana: ${nb.m}" }
+    val tj = Pomnilnik(); tj.m["iptv_k"] = "k1:iptv_k:x"; ZetonPravila.novZagon()
+    check(ZetonPravila.smemObnoviti(tj, Obrnjena(deluje = false, kaj = ZetonPravila.Napaka.TRAJNA), "iptv_k") && tj.m.isEmpty()) { "trajna: takoj" }
     println("ZetonPravilaTest: OK")
 }
