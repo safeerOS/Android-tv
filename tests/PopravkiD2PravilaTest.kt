@@ -29,6 +29,11 @@ fun main() {
     preveriEnako("1h 56min ostane 116", 116, OsPravila.minutIzOpisa("1h 56min"))
     preveriEnako("2 h ostane 120", 120, OsPravila.minutIzOpisa("2 h"))
 
+    println("== D2c 29: id z nelatinskimi stevkami ni IMDb ==")
+    preveriEnako("tt + arabsko-indijske stevke", false, OsPravila.jeImdb("tt١٢٣"))
+    preveriEnako("tt1234567 velja", true, OsPravila.jeImdb("tt1234567"))
+    preveriEnako("idPodnapisov z nelatinskimi stevkami", null, OsPravila.idPodnapisov("tt١٢٣", 0, 0))
+
     println(if (napak == 0) "\nVSE OK" else "\nNAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

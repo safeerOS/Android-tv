@@ -357,7 +357,7 @@ object OsPravila {
     // ------------------------------------------------------------------ naloga 77: glasba z id-ji IMDb (koncerti)
 
     /** Id IMDb: »tt« in samo stevke. */
-    fun jeImdb(id: String): Boolean = id.length > 2 && id.startsWith("tt") && id.drop(2).all { it.isDigit() }
+    fun jeImdb(id: String): Boolean = id.length > 2 && id.startsWith("tt") && id.drop(2).all { it in '0'..'9' }
 
     /**
      * Naloga 77: vnos glasbenega tipa ([glasbenTip], npr. »music« kataloga Music Concerts) z id-jem IMDb je posnetek
@@ -1798,7 +1798,7 @@ object OsPravila {
      */
     fun idPodnapisov(imdb: String, sezona: Int, epizoda: Int): Pair<String, String>? {
         val i = imdb.trim()
-        if (!(i.startsWith("tt") && i.length > 2 && i.drop(2).all { it.isDigit() })) return null
+        if (!(i.startsWith("tt") && i.length > 2 && i.drop(2).all { it in '0'..'9' })) return null
         return if (sezona > 0 && epizoda > 0) "series" to "$i:$sezona:$epizoda" else "movie" to i
     }
 
