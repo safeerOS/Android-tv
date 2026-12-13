@@ -1015,7 +1015,7 @@ class NastavitveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         android.widget.Toast.makeText(this, R.string.os_adb_potrdi_na_tv, android.widget.Toast.LENGTH_LONG).show()
         val app = applicationContext
         Thread {
-            val izid = try { AdbLokalno.povezi(app) } catch (e: Throwable) { povezujemAdb = false; throw e }
+            val izid = try { AdbLokalno.povezi(app) } catch (e: Throwable) { povezujemAdb = false; AdbLokalno.IZID_NAPAKA }
             android.util.Log.i("SafeerAdbLokalno", "povezava s potrditvijo: $izid")
             runOnUiThread {
                 // CodeRabbit 9. 11.: zapora velja, dokler izid ni prikazan (tudi ce dejavnost medtem konca).
