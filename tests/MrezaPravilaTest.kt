@@ -57,7 +57,6 @@ fun main(args: Array<String>) {
     val torbox = glasba.substringAfter("private fun preveriTorBox(").substringBefore("private fun poTorBoxu(")
     preveri("GlasbaActivity: preveriTorBox ponovi poskus cez 30 s (kot Usenet)", "torboxNarocen" in torbox && "30_000L" in torbox)
     preveri("GlasbaActivity: prazna mreza TorBox pove »iscem« / »ne odgovarja«", "praznoTorBox(" in glasba && "praznoTorBox(o)" in glasba.substringAfter("private fun praznaMreza("))
-    preveri("GlasbaActivity: samodejna izbira ne zacne priprave brez potrditve", "FilterTorBoxPravila.smemSamodejnoPripravo(" in glasba)
     preveri("TorBoxFilter: torrent brez hasha ni »nic pripravljenih«", "FilterTorBoxPravila.pripravljenih(" in koda("TorBoxFilter.kt"))
     preveri("GlasbaActivity: izbira toka loci dodatke (4+ mesta)", Regex("dodatek = \\{ it\\.dodatek \\}").findAll(glasba).count() >= 4)
     // Komentarji z 28. 10. 2026 ne smejo zavajati: odlocitev »pokazi vse takoj« je razveljavljena z 10. 11. 2026.

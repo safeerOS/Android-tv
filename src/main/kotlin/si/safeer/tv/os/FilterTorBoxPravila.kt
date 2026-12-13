@@ -75,9 +75,6 @@ object FilterTorBoxPravila {
      */
     fun pripravljenih(torrentov: Int, hashev: Int, odgovorTorBox: Int?): Int? = when { torrentov == 0 -> 0; hashev == 0 -> null; else -> odgovorTorBox }
 
-    /** Samodejna izbira toka sme zaceti pripravo pri TorBoxu: ne, dokler je filter TorBox aktiven (oznake in potrditve se ni). */
-    fun smemSamodejnoPripravo(filterAktiven: Boolean): Boolean = !filterAktiven
-
     /** Oznaka »Priprava« samo tam, kjer je priprava edina pot. */
     fun oznakaPriprave(s: Stanje): Boolean = s == Stanje.PRIPRAVA
 

@@ -64,8 +64,6 @@ fun main() {
     preveriEnako("hashi, TorBox odgovori 0: 0", 0, pr(3, 3, 0))
     preveriEnako("hashi, TorBox ne odgovori: null", null, pr(3, 3, null))
     preveriEnako("hashi, TorBox odgovori 2: 2", 2, pr(3, 3, 2))
-    preveriEnako("filter TorBox: samodejna izbira ne zacne priprave", false, FilterTorBoxPravila.smemSamodejnoPripravo(true))
-    preveriEnako("brez filtra TorBox: samodejna izbira kot doslej", true, FilterTorBoxPravila.smemSamodejnoPripravo(false))
 
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("FilterTorBoxPravilaTest OK")

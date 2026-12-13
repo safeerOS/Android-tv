@@ -12059,8 +12059,6 @@ class GlasbaActivity : OsActivity() {
             if (!zacel) naprej()
         }
         // Samodejna izbira brez Useneta (kot pred nalogo 141); true = nekaj se predvaja.
-        // Filter TorBox (pregled 12. 12. 2026): filter je preveril prvo epizodo, klik nadaljuje drugo - priprava brez potrditve se ne zacne.
-        var pripravaZaustavljena = false
         fun samodejnoBrezUseneta(): Boolean {
             // Naloga 130: z aktivno debrid storitvijo gre najboljsi pripravljen torrent pred neposrednimi povezavami.
             val k = DebridPravila.samodejniTorrent(aktivniDebrid(), hashiTorrentov, predpomnjeni)
@@ -12076,8 +12074,7 @@ class GlasbaActivity : OsActivity() {
                 "izbran=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.opisi(opis(it)) }}, " +
                 "zvok=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.jezikZvoka(opis(it)) }}/$zelen, rok=${zivi.firstOrNull()?.let { TokIzbira.veljaSe(it.url, zdajS) }}")
             if (zivi.isNotEmpty()) { odpri(zivi.first(), zivi.drop(1).take(REZERVNIH_TOKOV)); return true }
-            if (torrenti.isNotEmpty() && FilterTorBoxPravila.smemSamodejnoPripravo(filterTorBox())) { odpri(torrenti.first()); return true }
-            if (torrenti.isNotEmpty()) pripravaZaustavljena = true
+            if (torrenti.isNotEmpty()) { odpri(torrenti.first()); return true }
             if (posnetek != null) { odpri(posnetek); return true }
             return false
         }
@@ -12183,8 +12180,7 @@ class GlasbaActivity : OsActivity() {
 
                 if (!samodejnoBrezUseneta()) {
                     DiagnostikaPredvajanja.neuspeh(this@GlasbaActivity, naslov, DiagnostikaPredvajanja.vrsta(sk), "noben vir ni predvajal")
-                    Toast.makeText(this, if (pripravaZaustavljena) getString(R.string.os_torbox_napaka_prenasa, getString(R.string.os_torbox))
-                        else getString(R.string.os_media_ni_na_voljo, naslov), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.os_media_ni_na_voljo, naslov), Toast.LENGTH_SHORT).show()
                     PredvajanjeActivity.zapriZNapako()
                 }
             }
