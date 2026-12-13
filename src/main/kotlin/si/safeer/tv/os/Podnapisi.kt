@@ -524,7 +524,7 @@ object Podnapisi {
         }
     }
 
-    /** Besedilo podnapisa: UTF-8 (z BOM ali brez), UTF-16 z BOM, sicer Windows-1250 (stari slovenski podnapisi). */
+    /** Besedilo podnapisa: UTF-8 (z BOM ali brez), UTF-16 z BOM, sicer Windows-1250 (stari slovenski podnapisi) ali Windows-1251 (cirilica). */
     fun besedilo(podatki: ByteArray): String {
         if (podatki.size >= 2 && podatki[0] == 0xFF.toByte() && podatki[1] == 0xFE.toByte()) return String(podatki, 2, podatki.size - 2, Charsets.UTF_16LE)
         if (podatki.size >= 2 && podatki[0] == 0xFE.toByte() && podatki[1] == 0xFF.toByte()) return String(podatki, 2, podatki.size - 2, Charsets.UTF_16BE)
@@ -533,7 +533,7 @@ object Podnapisi {
             Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                 .decode(java.nio.ByteBuffer.wrap(podatki, zacetek, podatki.size - zacetek)).toString()
         } catch (_: java.nio.charset.CharacterCodingException) {
-            String(podatki, java.nio.charset.Charset.forName("windows-1250"))
+            String(podatki, java.nio.charset.Charset.forName(PodnapisiPravila.rezervnoKodiranje(podatki)))
         }
     }
 
