@@ -54,16 +54,11 @@ class DatotekeActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                         val hub: Int = 0) {
         fun url(id: String): String = osnova + "/d/" + android.net.Uri.encode(id)
         fun slicicaUrl(id: String): String = osnova + "/thumb/" + android.net.Uri.encode(id)
-        fun vBundle(b: Bundle) {
-            b.putString("s_osnova", osnova); b.putString("s_odtis", odtis); b.putString("s_zeton", zeton); b.putString("s_naprava", naprava)
-            b.putInt("s_hub", hub)
-        }
+        /** V namero gre samo koda seje, nikoli zeton (pregled D1, najdba 17): zeton bi bil viden v dumpsys in dnevnikih opravil. */
+        fun vBundle(b: Bundle) { b.putString("s_koda", seje.shrani(this)) }
         companion object {
-            fun iz(b: Bundle?): Streznik? {
-                val o = b?.getString("s_osnova") ?: return null
-                return Streznik(o, b.getString("s_odtis").orEmpty(), b.getString("s_zeton").orEmpty(), b.getString("s_naprava").orEmpty(),
-                    b.getInt("s_hub", 0))
-            }
+            private val seje = KodaSeje<Streznik>()
+            fun iz(b: Bundle?): Streznik? = seje.poisci(b?.getString("s_koda"))
         }
     }
 
