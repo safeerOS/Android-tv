@@ -124,8 +124,7 @@ object SporocilaKanali {
         return "" to false
     }
 
-    fun brezHtml(h: String): String = h
-        .replace(Regex("(?is)<(script|style)\\b.*?</\\1>"), " ")
+    fun brezHtml(h: String): String = SporocilaVarnostPravila.brezSkript(h)
         .replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n").replace(Regex("<[^>]+>"), " ")
         .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
         .replace(Regex("[ \\t]+"), " ").replace(Regex("\\n\\s*\\n+"), "\n\n").trim()
