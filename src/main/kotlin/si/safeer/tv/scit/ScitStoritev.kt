@@ -225,8 +225,7 @@ class ScitStoritev : VpnService() {
             val n = try { vhod.read(buf) } catch (e: Throwable) { if (tece) Log.w(TAG, "Branje tunela: ${e.message}"); break }
             // GGG4: napaka pri enem paketu (napacen odgovor, izjema v pravilih) ne sme ustaviti Scita za vso napravo.
             try {
-                if (n < 0) break   // konec toka (zaprt TUN): sicer zanka vrti procesor
-                if (n == 0) continue
+                if (n <= 0) continue
                 val q = DnsPaket.razcleni(buf, n)
                 if (q == null) { tcp.naPaket(buf, n); continue }   // ni UDP: morda DNS prek TCP
                 poizvedb.incrementAndGet()
