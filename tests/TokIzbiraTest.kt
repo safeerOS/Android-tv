@@ -161,5 +161,14 @@ fun main() {
     check(poDodatkih == listOf("A Legendado 1080p x264 2 GB", "B 1080p x264 2 GB", "A 1080p x264 2 GB")) { "dodatek B ni kaznovan zaradi A: $poDodatkih" }
     val brezLoceVanja = TokIzbira.uredi(mesano, { it }, telefon, zelenJezik = "en", izvirni = "en")
     check(brezLoceVanja.last() == "B 1080p x264 2 GB") { "brez dodatka (kot doslej) so vsi v isti skupini: $brezLoceVanja" }
+        // Pregled TV 242 (A1): locljivost in HDR morata imeti meje - »1720 seeders«, »1.7208 GB« in »HDRip« niso 720p/HDR.
+    check(TokIzbira.opisi("Film 1720 seeders x264").visina == 0) { "1720 ni 720p" }
+    check(TokIzbira.opisi("Film 1.7208 GB").visina == 0) { "1.7208 GB ni 720p" }
+    check(TokIzbira.opisi("Film 1080p 14805 seeders").visina == 1080) { "480 znotraj 14805 ne znizuje" }
+    check(TokIzbira.opisi("Film.720p.BluRay").visina == 720 && TokIzbira.opisi("Film_1080p_WEB").visina == 1080) { "prave oznake delujejo" }
+    check(TokIzbira.opisi("Film.2024.2160p.WEB-DL").visina == 2160 && TokIzbira.opisi("Film.2024.720p.BluRay").visina == 720) { "letnica pred oznako" }
+    check(TokIzbira.opisi("Film 1.720 GB").visina == 0) { "1.720 GB ni 720" }
+    check(!TokIzbira.opisi("Film 1080p HDRip x265").hdr) { "HDRip ni HDR" }
+    check(TokIzbira.opisi("Film 2160p HDR10 x265").hdr && TokIzbira.opisi("Film 2160p HDR x265").hdr) { "HDR in HDR10 sta HDR" }
     println("TokIzbiraTest: OK")
 }
