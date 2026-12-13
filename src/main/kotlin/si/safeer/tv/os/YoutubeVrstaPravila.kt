@@ -33,14 +33,14 @@ object YoutubeVrstaPravila {
      * pa zeli, da igra (pavza ni zastoj). Prej je tak posnetek ostal v BUFFERING za vedno, brez sporocila.
      */
     fun zastoj(odNalaganjaMs: Long, polozajMs: Long, pripravljeno: Boolean, zelja: Boolean, nepreverjenoIgra: Boolean = false,
-               nepreverjenoDolgo: Boolean = false, trajanjeDolgo: Boolean = false): Boolean =
+               nepreverjenoDolgo: Boolean = false, trajanjeDolgo: Boolean = false, tekMs: Long = odNalaganjaMs): Boolean =
         zelja && !pripravljeno && polozajMs <= 0L && odNalaganjaMs >= ROK_ZASTOJA_MS &&
             !(nepreverjenoIgra && (
                 odNalaganjaMs < ROK_ZASTOJA_MS + NEPREVERJENO_PODALJSEK_MS ||
                     // dolg posnetek (okvir javi vsaj 90 s) z enakomernim casom: brez meje (skladba, ki igra, se ne preskoci)
                     (nepreverjenoDolgo && trajanjeDolgo) ||
                     // enakomeren cas brez dolgega trajanja (11. 12.: skladba ob kratkem ali neznanem d): odlog le do zgornje meje
-                    (nepreverjenoDolgo && odNalaganjaMs < NEPREVERJENO_ZGORNJA_MS)))
+                    (nepreverjenoDolgo && tekMs < NEPREVERJENO_ZGORNJA_MS)))
 
     /**
      * Pregled 2.1.241 (S1): okvir drugega izvora z enakomerno tekocim casom, a brez javljenega dolgega trajanja (skladba brez d,
@@ -53,6 +53,8 @@ object YoutubeVrstaPravila {
     const val NEPREVERJENO_DOLGO_S = 90.0
     /** Toliko zaporednih novih porocil okvirja z enakomerno narascajocim casom (porocilo vsako sekundo). */
     const val NEPREVERJENO_ENAKOMERNIH = 3
+    /** Tik po koncu enakomerne serije (skladba se je koncala, naslednja se zacenja) okvir se ne steje za zastoj: serija se obnovi v nekaj sekundah. */
+    const val NEPREVERJENO_MED_SKLADBAMA_MS = 10_000L
 
     /**
      * Sledenje nepreverjenemu znaku okvirja drugega izvora (SpletniIgralec): [igra] = znak v zadnjih [NEPREVERJENO_ROK_MS];
@@ -67,10 +69,13 @@ object YoutubeVrstaPravila {
         private var prejCas = -1.0
         private var enakomernih = 0
         private var zadnjiD = 0.0
+        /** Cas (ms), ko je enakomerna serija ([NEPREVERJENO_ENAKOMERNIH] in vec porocil) nazadnje prenehala (nova skladba v seznamu). */
+        private var serijaKonec = 0L
 
         fun znak(t: Double, d: Double, cas: Double, zdajMs: Long) {
             zadnjiZnak = zdajMs
             zadnjiD = if (d.isFinite()) d else 0.0
+            if (enakomernih >= NEPREVERJENO_ENAKOMERNIH && (!t.isFinite() || t <= 0.0 || t < prejT)) serijaKonec = zdajMs
             if (!t.isFinite() || t <= 0.0 || !cas.isFinite() || cas < 0.0) { enakomernih = 0; prejT = -1.0; prejCas = -1.0; return }
             if (cas == prejCas) return  // isto porocilo okvirja kot ob prejsnjem tiku
             if (prejT >= 0.0 && cas > prejCas) {
@@ -87,9 +92,13 @@ object YoutubeVrstaPravila {
         /** Okvir je javil trajanje vsaj [NEPREVERJENO_DOLGO_S] (odlocitev vodje 5. 11. 2026): verjetno skladba, ne oglas. */
         fun trajanjeDolgo(): Boolean = zadnjiD >= NEPREVERJENO_DOLGO_S
 
+        /** Dolzina tekoce enakomerne serije v ms (cas t okvirja od zadnjega skoka nazaj): skladba, ki igra, ni vec nalozena odkar je stran. */
+        fun tekMs(): Long = if (prejT >= 0.0) (prejT * 1000.0).toLong() else 0L
+
         // Lastnik 11. 12. 2026: trajanja ne zahtevamo vec (okvir ga pogosto ne javi ali je kratko) - skladba, ki igra, se ni
         // smela po 45 s znova nalagati. Zamrznjen oglas ali prazen predvajalnik ima t, ki stoji, in ga stevec ne sprejme.
-        fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) && enakomernih >= NEPREVERJENO_ENAKOMERNIH
+        fun dolgIgra(zdajMs: Long): Boolean = igra(zdajMs) &&
+            (enakomernih >= NEPREVERJENO_ENAKOMERNIH || (serijaKonec > 0L && zdajMs - serijaKonec < NEPREVERJENO_MED_SKLADBAMA_MS))
     }
 
     /**
