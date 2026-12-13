@@ -17,7 +17,7 @@ OKHTTP_LIBS="$PROJECT_DIR/libs/okhttp-4.12.0.jar:$PROJECT_DIR/libs/okio-jvm-3.6.
     "$SRC/si/safeer/tv/os/WebtorPravila.kt" \
     "$SRC/si/safeer/tv/os/SondaHlsPravila.kt" \
     "$TEST_DIR/stubs/SpletniVir.kt" \
-    "$SRC/si/safeer/tv/os/OsPravila.kt" \
+    "$SRC/si/safeer/tv/os/OsPravila.kt" "$SRC/si/safeer/tv/os/ZasebniNaslovi.kt" \
     "$SRC/si/safeer/tv/os/NedelujocePravila.kt" \
     "$SRC/si/safeer/tv/os/JezikiVsebine.kt" \
     "$SRC/si/safeer/tv/os/SkrivnostiPravila.kt" \

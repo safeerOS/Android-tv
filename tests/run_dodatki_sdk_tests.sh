@@ -15,7 +15,7 @@ trap 'rm -rf "$OUT"' EXIT
 "$KOTLINC" -J-Xmx1g \
     "$SRC/si/safeer/tv/cast/JsonLahki.kt" \
     "$SRC/si/safeer/tv/os/DodatkiProtokol.kt" \
-    "$SRC/si/safeer/tv/os/OsPravila.kt" \
+    "$SRC/si/safeer/tv/os/OsPravila.kt" "$SRC/si/safeer/tv/os/ZasebniNaslovi.kt" \
     "$SRC/si/safeer/tv/os/NedelujocePravila.kt" \
     "$SRC/si/safeer/tv/os/JezikiVsebine.kt" \
     "$SRC/si/safeer/tv/os/SkrivnostiPravila.kt" \
