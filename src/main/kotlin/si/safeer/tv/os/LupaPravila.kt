@@ -374,12 +374,18 @@ object LupaPravila {
         listOf("cerca", "sul", "web"), listOf("cerca", "in", "rete"),
     )
 
-    fun kljuc(beseda: String): String =
-        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-            .replace("đ", "d").replace("ł", "l").replace("ø", "o").replace("ß", "ss")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), "")
+    // Regex enkrat, ne ob vsakem klicu: kljuc/besede tecejo po vsaki crki za vse aplikacije, datoteke in nastavitve (pregled D2c 4).
+    private val NAGLASI = Regex("\\p{Mn}+")
+    private val NI_CRKA_STEVILKA = Regex("[^\\p{L}\\p{N}]+")
+    private val PRESLEDKI = Regex("\\s+")
+    private val KONTROLNI = Regex("\\p{Cntrl}")
 
-    private fun besede(niz: String): List<String> = niz.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    fun kljuc(beseda: String): String =
+        Normalizer.normalize(beseda.lowercase(), Normalizer.Form.NFD).replace(NAGLASI, "")
+            .replace("đ", "d").replace("ł", "l").replace("ø", "o").replace("ß", "ss")
+            .replace(NI_CRKA_STEVILKA, "")
+
+    private fun besede(niz: String): List<String> = niz.trim().split(PRESLEDKI).filter { it.isNotBlank() }
 
     /** Konec [k] (normalizirane besede) je ime naprave [ime]? Vrne stevilo besed cilja s predlogom in clenom, sicer 0. */
     private fun konecZImenom(k: List<String>, ime: List<String>): Int {
@@ -532,7 +538,7 @@ object LupaPravila {
      * besede, ista crka stirikrat zapored. Isto pravilo ocisti staro zgodovino ob branju ([ocistiZgodovino]).
      */
     fun zaZgodovino(niz: String): String? {
-        val q = niz.trim().replace(Regex("\\s+"), " ")
+        val q = niz.trim().replace(PRESLEDKI, " ")
         val znaki = q.filter { !it.isWhitespace() }
         val crke = znaki.count { it.isLetterOrDigit() }
         if (crke < 2 || crke * 10 < znaki.length * 6) return null
@@ -657,7 +663,7 @@ object LupaPravila {
         val q = poizvedba.trim().lowercase()
         return (JsonLahki.elementi(drugi) ?: return emptyList())
             .mapNotNull { JsonLahki.niz(it) }
-            .map { it.replace(Regex("\\p{Cntrl}"), " ").trim().take(120) }
+            .map { it.replace(KONTROLNI, " ").trim().take(120) }
             .filter { it.isNotEmpty() && it.lowercase() != q }
             .distinct().take(NAJVEC_PREDLOGOV)
     }
