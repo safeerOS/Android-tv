@@ -13184,7 +13184,9 @@ class GlasbaActivity : OsActivity() {
             if (isFinishing) return@postDelayed
             if (MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.steklo(pr.id))) {
                 merim("tok racunalnika ne tece ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - predvaja TV sam")
-                torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA)
+                // CodeRabbit 14. 12. 2026: TV se pridruzi roju s svojim IP - brez potrditve za ta torrent (npr. iz police
+                // »Preneseno«) ga prej vprasamo; ze potrjen torrent opozorila ne ponovi.
+                opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA) }
             }
         }, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS)
     }
@@ -13194,7 +13196,7 @@ class GlasbaActivity : OsActivity() {
      * debrida, opozorilo kot pri magnet povezavi ([MagnetActivity]): privzeto Preklici, »Dodaj TorBox« samo brez storitve.
      * Potrditev velja za ta torrent do konca procesa (isti seznam kot MagnetActivity).
      */
-    private fun opozoriPredRojem(magnet: String, naprej: () -> Unit) {
+    private fun opozoriPredRojem(magnet: String, zapriPredvajalnik: Boolean = false, naprej: () -> Unit) {
         val hash = MagnetMotor.hash(magnet) ?: btih(magnet)
         if (hash != null && hash in MagnetActivity.potrjenP2p) { naprej(); return }
         val b = AlertDialog.Builder(this).setTitle(R.string.magnet_p2p_naslov).setMessage(R.string.magnet_p2p_opis)
@@ -13207,6 +13209,8 @@ class GlasbaActivity : OsActivity() {
         // Lastnik 14. 12. 2026: pri samodejni izbiri je zaslon »Pripravljam« nad tem oknom - opozorilo je bilo skrito, uporabnik je
         // 47 s cakal, po Nazaj pa videl »ni na voljo«. Zaslon se zapre (priprave tecejo naprej), okno je vidno takoj.
         PredvajanjeActivity.zapriCePripravlja(prekliciPriprave = false)
+        // Preklop z zataknjenega toka racunalnika: predvajalnik (crn zaslon) je nad tem oknom - zapre se skupaj z zataknjenim tokom.
+        if (zapriPredvajalnik) { GlasbaStoritev.ustavi(this); PredvajanjeActivity.instanca?.get()?.finish() }
         okno.show()
     }
 
