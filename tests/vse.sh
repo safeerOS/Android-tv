@@ -88,7 +88,7 @@ fi
 
 # ------------------------------------------------------------------ staticne preverbe (Python)
 echo "== staticne preverbe"
-for p in check_public_package.py check_public_package_test.py preveri_dostop_v_ozadju.py preveri_naslovno_vrstico.py preveri_tv_ikone.py preveri_dnevnik.py preveri_dependabot.py preveri_kljuc_obnova.py preveri_pregled_svetovalca.py preveri_mostove.py preveri_vhode_brskalnika.py preveri_izbiro_datotek.py preveri_ponudnik.py preveri_meni_vsebine.py preveri_pdfjs.py preveri_zunanji_pregled_tv.py preveri_en_okvir_domov.py preveri_police_kartic.py preveri_kazalec_nastavitve.py preveri_tv_popravki3.py preveri_tipka_viri.py preveri_pregled_tv_0912.py preveri_popravki_tv_1012.py preveri_preklop_huba.py preveri_rok_torrenta.py preveri_rob_kartic_spodaj.py preveri_preklop_toka_pomocnika.py; do
+for p in check_public_package.py check_public_package_test.py preveri_dostop_v_ozadju.py preveri_naslovno_vrstico.py preveri_tv_ikone.py preveri_dnevnik.py preveri_dependabot.py preveri_kljuc_obnova.py preveri_pregled_svetovalca.py preveri_mostove.py preveri_vhode_brskalnika.py preveri_izbiro_datotek.py preveri_ponudnik.py preveri_meni_vsebine.py preveri_pdfjs.py preveri_zunanji_pregled_tv.py preveri_en_okvir_domov.py preveri_police_kartic.py preveri_kazalec_nastavitve.py preveri_tv_popravki3.py preveri_tipka_viri.py preveri_pregled_tv_0912.py preveri_popravki_tv_1012.py preveri_preklop_huba.py preveri_rok_torrenta.py preveri_rob_kartic_spodaj.py preveri_preklop_toka_pomocnika.py preveri_rok_iskanja_tokov.py; do
     [ -f "$TEST_DIR/$p" ] || continue
     if ! command -v python3 >/dev/null 2>&1; then preskoci "$p" "manjka python3"; continue; fi
     pozeni "$p" python3 "$TEST_DIR/$p"

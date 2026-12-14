@@ -186,6 +186,7 @@
     <string name="os_usenet_meja_poskusam">The indexer is rate-limiting, trying again …</string>
     <string name="os_usenet_indeksator_ne_odgovarja">The indexer is not responding right now, try again in a minute.</string>
     <string name="os_debrid_izbira_vse">All sources</string>
+    <string name="os_debrid_izbira_dodatki">Stremio add-ons</string>
     <string name="os_usenet_predvaja_lastni">Playing via Usenet (your own provider)</string>
     <string name="os_usenet_lastni_kratko" translatable="false">Usenet</string>
     <string name="os_usenet_pripravljam">Preparing via Usenet…</string>

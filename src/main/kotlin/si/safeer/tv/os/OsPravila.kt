@@ -1560,6 +1560,12 @@ object OsPravila {
     fun samoUsenetIzbran(usenetIzbran: Boolean, debridAktiven: Boolean, rocno: Boolean): Boolean =
         usenetIzbran && !debridAktiven && !rocno
 
+    /**
+     * Lastnik 14. 12. 2026: »Stremio dodatki« (iskanje samo po dodatkih) velja samo, dokler ni vklopljen Usenet ali debrid:
+     * oba izbora ga izklopita, zato stara oznaka ne more ostati in tiho izklopiti drugega izbora.
+     */
+    fun samoDodatkiIzbran(oznaka: Boolean, usenetIzbran: Boolean, debridAktiven: Boolean): Boolean = oznaka && !usenetIzbran && !debridAktiven
+
     /** Lastnik 27. 11. 2026: »Vsi viri« je vedno na voljo, ko ni drugega izbora (brez debrida) ali je Usenet; brezplacni dodatki Stremio ne zahtevajo placila. */
     fun vsiViriNaVoljo(usenet: Boolean, stKljucev: Int): Boolean = usenet || stKljucev == 0
 
@@ -2191,9 +2197,10 @@ object OsPravila {
 
     /**
      * Naloga 88: rok za tokove vseh dodatkov ob kliku. Kanal v zivo 7 s (uporabnik v 8 s izve, da ni dosegljiv - prej 12 s
-     * in nato tiho); film, serija in drugo 12 s kot doslej (pocasni dodatki z vec viri).
+     * in nato tiho); film, serija in drugo 6 s (lastnik 14. 12. 2026: kdor ne odgovori v 6 s, ga ne
+     * cakamo - tudi Usenet ne; prej 12 s in z Usenetom do 50 s).
      */
-    fun rokTokovMs(vZivo: Boolean): Long = if (vZivo) 7_000L else 12_000L
+    fun rokTokovMs(vZivo: Boolean): Long = if (vZivo) 7_000L else 6_000L
 
     /**
      * Naloga 88: izid prve strani kataloga za dnevnik: [vnosov] (null = izpad), [koda] HTTP zadnjega zahtevka (0 = brez),

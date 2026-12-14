@@ -57,6 +57,15 @@ object UsenetLastni {
         c.getSharedPreferences("safeer_os", Context.MODE_PRIVATE).edit().putBoolean(KLJUC_VSI, da).apply()
     }
 
+    private const val KLJUC_DODATKI = "viri_samo_dodatki"
+
+    /** Lastnik 14. 12. 2026: izbira »Stremio dodatki« - iscemo samo po dodatkih (brez Useneta in debrida). */
+    fun samoDodatki(c: Context): Boolean = c.getSharedPreferences("safeer_os", Context.MODE_PRIVATE).getBoolean(KLJUC_DODATKI, false)
+
+    fun nastaviSamoDodatki(c: Context, da: Boolean) {
+        c.getSharedPreferences("safeer_os", Context.MODE_PRIVATE).edit().putBoolean(KLJUC_DODATKI, da).apply()
+    }
+
     /** Izrecno izbran samo Usenet (ne »Vsi viri«). */
     fun samo(c: Context): Boolean = izbran(c) && !vsiViri(c)
 

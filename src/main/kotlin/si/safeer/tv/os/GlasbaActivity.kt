@@ -3609,15 +3609,19 @@ class GlasbaActivity : OsActivity() {
             val usenet = UsenetLastni.naVoljo(this)
             val iUsenet = if (usenet) sKljucem.size else -1
             // Lastnik 27. 11. 2026: »Vsi viri« je vedno na voljo (tudi brez debrida in Useneta: brezplacni dodatki Stremio, povezave, Webtor).
-            val iVse = if (OsPravila.vsiViriNaVoljo(usenet, sKljucem.size)) sKljucem.size + (if (usenet) 1 else 0) else -1
-            val iBrez = sKljucem.size + (if (usenet) 1 else 0) + (if (iVse >= 0) 1 else 0)
+            // Lastnik 14. 12. 2026: »Stremio dodatki« pod Usenetom - iskanje samo po dodatkih (brez Useneta in debrida).
+            val iDodatki = sKljucem.size + (if (usenet) 1 else 0)
+            val iVse = if (OsPravila.vsiViriNaVoljo(usenet, sKljucem.size)) iDodatki + 1 else -1
+            val iBrez = iDodatki + 1 + (if (iVse >= 0) 1 else 0)
             // Brez kljuca in ponudnika: napis »Debrid: vpisi kljuc«, izbira odpre okno »Debrid storitve«.
             val moznosti = sKljucem.map { DebridPravila.OZNAKA_PREDPOMNJEN + " " + DebridPravila.ime(it) } +
                 (if (usenet) listOf(DebridPravila.OZNAKA_PREDPOMNJEN + " Usenet") else emptyList()) +
+                getString(R.string.os_debrid_izbira_dodatki) +
                 (if (iVse >= 0) listOf(DebridPravila.OZNAKA_PREDPOMNJEN + " " + getString(R.string.os_debrid_izbira_vse)) else emptyList()) +
                 (if (sKljucem.isEmpty()) emptyList() else listOf(getString(R.string.os_debrid_izbira_brez))) +
                 getString(R.string.os_debrid_izbira_nastavitve)
             izbira("debrid", moznosti, when {
+                    OsPravila.samoDodatkiIzbran(UsenetLastni.samoDodatki(this), UsenetLastni.izbran(this), aktivna != null) -> iDodatki
                     usenet && UsenetLastni.izbran(this) -> if ((aktivna != null || UsenetLastni.vsiViri(this)) && iVse >= 0) iVse else iUsenet
                     sKljucem.isEmpty() -> iVse
                     aktivna != null -> sKljucem.indexOf(aktivna)
@@ -3625,13 +3629,14 @@ class GlasbaActivity : OsActivity() {
                 getString(R.string.os_debrid_izbira_naslov), druga ?: niz,
                 if (sKljucem.isEmpty() && !usenet) getString(R.string.os_debrid_izbira_dodaj) else null) { i ->
                 when {
-                    i < sKljucem.size -> { Debrid.nastaviAktivno(this, sKljucem[i]); UsenetLastni.nastaviIzbran(this, false) }
-                    i == iUsenet -> { UsenetLastni.nastaviIzbran(this, true); UsenetLastni.nastaviVsiViri(this, false); if (sKljucem.isNotEmpty()) Debrid.nastaviAktivno(this, null) }
+                    i < sKljucem.size -> { Debrid.nastaviAktivno(this, sKljucem[i]); UsenetLastni.nastaviIzbran(this, false); UsenetLastni.nastaviSamoDodatki(this, false) }
+                    i == iDodatki -> { UsenetLastni.nastaviSamoDodatki(this, true); UsenetLastni.nastaviIzbran(this, false); UsenetLastni.nastaviVsiViri(this, false); if (sKljucem.isNotEmpty()) Debrid.nastaviAktivno(this, null) }
+                    i == iUsenet -> { UsenetLastni.nastaviSamoDodatki(this, false); UsenetLastni.nastaviIzbran(this, true); UsenetLastni.nastaviVsiViri(this, false); if (sKljucem.isNotEmpty()) Debrid.nastaviAktivno(this, null) }
                     i == iVse -> {
-                        UsenetLastni.nastaviVsiViri(this, true); UsenetLastni.nastaviIzbran(this, usenet)
+                        UsenetLastni.nastaviSamoDodatki(this, false); UsenetLastni.nastaviVsiViri(this, true); UsenetLastni.nastaviIzbran(this, usenet)
                         if (usenet && sKljucem.isNotEmpty()) Debrid.nastaviAktivno(this, aktivna ?: sKljucem.first())
                     }
-                    i == iBrez && sKljucem.isNotEmpty() -> { Debrid.nastaviAktivno(this, null); UsenetLastni.nastaviIzbran(this, false) }
+                    i == iBrez && sKljucem.isNotEmpty() -> { Debrid.nastaviAktivno(this, null); UsenetLastni.nastaviIzbran(this, false); UsenetLastni.nastaviSamoDodatki(this, false) }
                     else -> { nastavitveDebrida(); return@izbira }
                 }
                 // CodeRabbit 6. 11. 2026: nov vir - stari odgovor filtra (3 s) ne velja za nov katalog.
@@ -9274,7 +9279,8 @@ class GlasbaActivity : OsActivity() {
         // pogosto izpustil in »Usenet prvi« ni bil zanesljiv.
         // Pregled US-5: ob meji indeksatorja Usenet.isci poskusi do 3-krat (5 s premora) - cakamo do konca ponovitev
         // (zanka konca takoj, ko je iskanje koncano), sicer bi klik po ~12 s pokazal »ne odgovarja«, ceprav drugi poskus uspe.
-        val rok = if (usenet != null) maxOf(rokMs, UsenetIskanjePravila.cakajSPonovitvami(UsenetPravila.ISKANJE_CAKAJ_MS)) else rokMs
+        // Lastnik 14. 12. 2026: Usenet, ki v roku dodatkov ne odgovori, ne zadrzi izbire (prej do 50 s s ponovitvami ob meji).
+        val rok = rokMs
         while (true) {
             val zdaj = android.os.SystemClock.uptimeMillis()
             val usenetKoncan = usenet == null || usenet.isDone
