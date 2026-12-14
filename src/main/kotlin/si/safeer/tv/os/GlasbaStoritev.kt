@@ -237,7 +237,7 @@ class GlasbaStoritev : Service() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 igraZadnje = predvajalnik?.let { teceLokalno(it) } ?: isPlaying
-                if (isPlaying) { zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
+                if (isPlaying) { stekloZa = trenutna()?.id; zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
                 // Naloga 75: pregled kanalov dodatkov v ozadju ne tece med predvajanjem.
                 if (isPlaying) PregledKanalov.ustavi("predvajanje")
                 // Naloga 64: nas predvajalnik igra - WebView-ji, ki so iskali tok, in njihov izrisovalnik (~178 MB) niso vec
@@ -1679,7 +1679,10 @@ class GlasbaStoritev : Service() {
          * nalaganjem), ne isPlaying - prej je bil med nalaganjem prikazan »Predvajaj« in preklop ni mogel ustaviti.
          */
         /** Slika ali zvok res tece (ne samo nalaga): glavna nit. */
-        fun deluje(): Boolean = predvajalnik?.isPlaying == true
+        /** Id skladbe, ki je od [ponastaviSteklo] vsaj enkrat res stekla (slika/zvok): premor ali nalaganje po zacetku to ne spremenita. */
+        @Volatile private var stekloZa: String? = null
+        fun steklo(id: String): Boolean = stekloZa == id
+        fun ponastaviSteklo() { stekloZa = null }
 
         fun igra(): Boolean = when {
             naZvocniku() -> Zvocniki.stanje.zeliIgrati

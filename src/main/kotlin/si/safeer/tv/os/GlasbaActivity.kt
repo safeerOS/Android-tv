@@ -13175,13 +13175,14 @@ class GlasbaActivity : OsActivity() {
         // ce pomocnik opisa ne zna hraniti (starejsa razlicica); zasebnega na polici ni.
         zapomniPrenos(magnet, opisZa(sk, naslov))
         zapomniZasebnega(magnet, sk, naslov)
+        GlasbaStoritev.ponastaviSteklo()
         GlasbaStoritev.predvajaj(this, listOf(pr), 0, s)
         nadaljujKoPripravljen(pr)
         startActivity(Intent(this, PredvajanjeActivity::class.java))
         // Racunalnik je »pripravljen«, tok pa ne tece (brez virov / sam caka): po roku film predvaja TV sam, ne napaka.
         if (racunalnik) android.os.Handler(mainLooper).postDelayed({
             if (isFinishing) return@postDelayed
-            if (MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.deluje())) {
+            if (MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.steklo(pr.id))) {
                 merim("tok racunalnika ne tece ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - predvaja TV sam")
                 torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA)
             }
