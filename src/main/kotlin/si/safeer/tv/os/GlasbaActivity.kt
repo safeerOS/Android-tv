@@ -1500,6 +1500,9 @@ class GlasbaActivity : OsActivity() {
         // Slepi pregled 8. 11. 2026: clipChildren=false (povecava kartic Doma cez rob) se ni nikoli vrnil - velja samo za Dom.
         vsebina.clipChildren = McVidezPravila.obreziVsebino(vrste.map { it.domov })
         if (razdelek == DOMOV) vsebina.clipChildren = false   // pas Doma sega v odmik drsnika (robPasu)
+        // Lastnik 14. 12. 2026 (posnetek TV): vrstica pod spodnjim prelivom se je risala NAD mejo drsnika (clipChildren=false) brez
+        // prelivanja - ostra vodoravna crta. Zunaj Doma drsnik obreze otroke na svoje meje, da preliv res zakrije rob.
+        drsnik.clipChildren = razdelek != DOMOV
         // Izmerjeno 18. 11. 2026 na TV: pas je bil se vedno obrezan na 60..1860 px, ker ViewGroup z odmikom (vsebina ima
         // zgoraj/spodaj odmik) obreze otroke na polnilo ne glede na clipChildren; clipToPadding mora biti izklopljen.
         vsebina.clipToPadding = razdelek != DOMOV
