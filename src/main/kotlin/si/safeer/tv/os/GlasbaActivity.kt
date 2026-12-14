@@ -9280,7 +9280,8 @@ class GlasbaActivity : OsActivity() {
         // Pregled US-5: ob meji indeksatorja Usenet.isci poskusi do 3-krat (5 s premora) - cakamo do konca ponovitev
         // (zanka konca takoj, ko je iskanje koncano), sicer bi klik po ~12 s pokazal »ne odgovarja«, ceprav drugi poskus uspe.
         // Lastnik 14. 12. 2026: Usenet, ki v roku dodatkov ne odgovori, ne zadrzi izbire (prej do 50 s s ponovitvami ob meji).
-        val rok = rokMs
+        // Pregled 14. 12. 2026: kdor je izrecno izbral SAMO Usenet, nima dodatkov, ki bi zapolnili cakanje - ta ohrani rok s ponovitvami.
+        val rok = if (usenet != null && UsenetLastni.samo(this)) maxOf(rokMs, UsenetIskanjePravila.cakajSPonovitvami(UsenetPravila.ISKANJE_CAKAJ_MS)) else rokMs
         while (true) {
             val zdaj = android.os.SystemClock.uptimeMillis()
             val usenetKoncan = usenet == null || usenet.isDone
