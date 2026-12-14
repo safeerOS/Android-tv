@@ -81,5 +81,7 @@ fun main(args: Array<String>) {
         if (!MagnetPravila.jeLokalniTorrentTok("http://127.0.0.1:41234/t/abc")) { println("NAPAKA: lokalni tok torrenta"); napak++ }
         if (MagnetPravila.jeLokalniTorrentTok("http://127.0.0.1:8080/video.mp4") || MagnetPravila.jeLokalniTorrentTok("https://x.example/t/a")) { println("NAPAKA: tuj tok ni torrent"); napak++ }
     }
+    if (!MagnetPravila.preklopiNaTv(true, false)) { println("NAPAKA: tok ne tece, TV mora predvajati sam"); napak++ }
+    if (MagnetPravila.preklopiNaTv(true, true) || MagnetPravila.preklopiNaTv(false, false)) { println("NAPAKA: brez preklopa, ce tece ali ce je uporabnik zamenjal vsebino"); napak++ }
     if (napak == 0) println("MagnetPravilaTest: OK") else { println("Napak: $napak"); System.exit(1) }
 }

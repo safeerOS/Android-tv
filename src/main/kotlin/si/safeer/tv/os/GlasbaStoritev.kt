@@ -1678,6 +1678,9 @@ class GlasbaStoritev : Service() {
          * Ali predvajanje tece po uporabnikovi zelji. Pregled C1 (25. 10. 2026): na glavni niti po playWhenReady (tudi med
          * nalaganjem), ne isPlaying - prej je bil med nalaganjem prikazan »Predvajaj« in preklop ni mogel ustaviti.
          */
+        /** Slika ali zvok res tece (ne samo nalaga): glavna nit. */
+        fun deluje(): Boolean = predvajalnik?.isPlaying == true
+
         fun igra(): Boolean = when {
             naZvocniku() -> Zvocniki.stanje.zeliIgrati
             android.os.Looper.myLooper() != android.os.Looper.getMainLooper() -> igraZadnje

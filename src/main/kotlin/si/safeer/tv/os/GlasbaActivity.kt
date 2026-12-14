@@ -987,6 +987,15 @@ class GlasbaActivity : OsActivity() {
             }
             // Lastnik 8. 11. 2026 (Glasba, Videospoti): vrstica na spodnjem robu je bila ostro odrezana (»lomljenje«) -
             // spodaj se izgubi v prelivu; zgoraj ne (glava strani in zavihki ostanejo ostri).
+            // Lastnik 14. 12. 2026 (posnetek TV, Dom in Video): vrstica pod spodnjim prelivom se je zaradi clipChildren=false risala
+            // CEZ mejo drsnika, brez prelivanja - ostra vodoravna crta. Spodaj obrezemo na mejo drsnika (preliv jo zakrije),
+            // zgoraj in ob strani ostane prosto (povecava kartice s fokusom, pas Doma do roba zaslona).
+            override fun dispatchDraw(canvas: android.graphics.Canvas) {
+                val n = canvas.save()
+                canvas.clipRect(scrollX - 10_000f, scrollY - 10_000f, scrollX + width + 10_000f, (scrollY + height).toFloat())
+                super.dispatchDraw(canvas)
+                canvas.restoreToCount(n)
+            }
             override fun getTopFadingEdgeStrength(): Float = 0f
             override fun getBottomFadingEdgeStrength(): Float {
                 val rob = scrollY + height - paddingBottom
@@ -1500,9 +1509,6 @@ class GlasbaActivity : OsActivity() {
         // Slepi pregled 8. 11. 2026: clipChildren=false (povecava kartic Doma cez rob) se ni nikoli vrnil - velja samo za Dom.
         vsebina.clipChildren = McVidezPravila.obreziVsebino(vrste.map { it.domov })
         if (razdelek == DOMOV) vsebina.clipChildren = false   // pas Doma sega v odmik drsnika (robPasu)
-        // Lastnik 14. 12. 2026 (posnetek TV): vrstica pod spodnjim prelivom se je risala NAD mejo drsnika (clipChildren=false) brez
-        // prelivanja - ostra vodoravna crta. Zunaj Doma drsnik obreze otroke na svoje meje, da preliv res zakrije rob.
-        drsnik.clipChildren = razdelek != DOMOV
         // Izmerjeno 18. 11. 2026 na TV: pas je bil se vedno obrezan na 60..1860 px, ker ViewGroup z odmikom (vsebina ima
         // zgoraj/spodaj odmik) obreze otroke na polnilo ne glede na clipChildren; clipToPadding mora biti izklopljen.
         vsebina.clipToPadding = razdelek != DOMOV
@@ -13138,7 +13144,7 @@ class GlasbaActivity : OsActivity() {
                     return@Odgovor
                 }
                 merim("racunalnik $ime pripravljen")
-                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"))
+                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka)
             })
         }
         poskusi(0)
@@ -13149,7 +13155,7 @@ class GlasbaActivity : OsActivity() {
                                       /** Pomocnik je racunalnik (Safeer Control); sicer naprava s Safeer OS - oznaka "#tn" za napis vira. */
                                       racunalnik: Boolean = true,
                                       /** Podnapisi iz istega torrenta (`subs` v odgovoru `magnet.stream`): tokovi z istega streznika. */
-                                      podnapisi: org.json.JSONArray? = null, imeVidea: String = "") {
+                                      podnapisi: org.json.JSONArray? = null, imeVidea: String = "", datoteka: Int = -1) {
         val s = DatotekeActivity.Streznik(srv.optString("base_url").trimEnd('/'), srv.optString("fp"), srv.optString("token"), r.id)
         val url = s.osnova + pot
         val pod = KnjiznicaKroga.podnapisiToka((0 until (podnapisi?.length() ?: 0)).mapNotNull { i ->
@@ -13166,6 +13172,14 @@ class GlasbaActivity : OsActivity() {
         GlasbaStoritev.predvajaj(this, listOf(pr), 0, s)
         nadaljujKoPripravljen(pr)
         startActivity(Intent(this, PredvajanjeActivity::class.java))
+        // Racunalnik je »pripravljen«, tok pa ne tece (brez virov / sam caka): po roku film predvaja TV sam, ne napaka.
+        if (racunalnik) android.os.Handler(mainLooper).postDelayed({
+            if (isFinishing) return@postDelayed
+            if (MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.deluje())) {
+                merim("tok racunalnika ne tece ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - predvaja TV sam")
+                torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA)
+            }
+        }, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS)
     }
 
     /**

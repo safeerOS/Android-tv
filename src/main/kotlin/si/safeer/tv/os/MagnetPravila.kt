@@ -17,6 +17,11 @@ object MagnetPravila {
     const val NAJVEC_POMOCNIKOV = 1
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 
+    /** Lastnik 14. 12. 2026: racunalnik je javil »pripravljen«, a TV 80 s ni dobil podatkov (SocketTimeout) - ni prehoda na TV. */
+    const val ROK_PRVEGA_PREDVAJANJA_MS = 30_000L
+    /** Po [ROK_PRVEGA_PREDVAJANJA_MS] tok racunalnika se vedno ni zacel (isti film je se na sporedu, ne tece): TV predvaja sam. */
+    fun preklopiNaTv(trenutnaJeTa: Boolean, deluje: Boolean): Boolean = trenutnaJeTa && !deluje
+
     /**
      * Lokalni tok torrenta na tej napravi (`http://127.0.0.1:<vrata>/t/<skrivnost>`): prvi kos pri torrentu z malo viri pride pozno,
      * zato predvajalnik ne sme potekati po privzetih 8 s (dnevnik 13. 12. 2026: SocketTimeoutException, torrent ustavljen).
