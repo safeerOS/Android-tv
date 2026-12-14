@@ -13203,6 +13203,9 @@ class GlasbaActivity : OsActivity() {
         val okno = b.create()
         // Zadrzan OK na daljincu ne sme sam odpreti roja.
         okno.setOnShowListener { okno.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus() }
+        // Lastnik 14. 12. 2026: pri samodejni izbiri je zaslon »Pripravljam« nad tem oknom - opozorilo je bilo skrito, uporabnik je
+        // 47 s cakal, po Nazaj pa videl »ni na voljo«. Zaslon se zapre (priprave tecejo naprej), okno je vidno takoj.
+        PredvajanjeActivity.zapriCePripravlja(prekliciPriprave = false)
         okno.show()
     }
 
