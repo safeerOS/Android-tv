@@ -71,6 +71,7 @@ fun main(args: Array<String>) {
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(0)) { println("NAPAKA: prvi pomocnik se poskusi"); napak++ }
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se poskusi, ce prvi odpove"); napak++ }
         if (MagnetPravila.poskusiNaslednjegaPomocnika(2)) { println("NAPAKA: tretji pomocnik se ne poskusa"); napak++ }
+        if (MagnetPravila.NAJVEC_REZERVNIH_TORRENTOV < 1) { println("NAPAKA: ce prvi torrent nikjer ne steče, se poskusi vsaj se en torrent"); napak++ }
         if (MagnetPravila.rokPomocnika(0) != 30_000L || MagnetPravila.rokPomocnika(1) != 15_000L) { println("NAPAKA: roka 30 s in 15 s"); napak++ }
         if (MagnetPravila.rokPomocnika(0) + MagnetPravila.rokPomocnika(1) > 45_000L) { println("NAPAKA: skupni rok pomocnikov"); napak++ }
     }

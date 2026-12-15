@@ -11981,8 +11981,9 @@ class GlasbaActivity : OsActivity() {
                 "torrent" -> {
                     // Grok 9, Z2 (lastnik 23. 10.: brez debrida opozorilo, PREDEN se naprava poveze z rojem): tudi torrent iz
                     // kataloga in povratek po napaki debrida gresta v roj sele po opozorilu ([opozoriPredRojem]).
+                    val naslednji = { rezerve.firstOrNull { it.vrsta == "torrent" }?.let { odpri(it, rezerve.filter { x -> x !== it }); true } ?: false }
                     val brez = { opozoriPredRojem(t.url) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
-                        velikost = (TokIzbira.opisi(t.ime + " " + t.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong()) } }
+                        velikost = (TokIzbira.opisi(t.ime + " " + t.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong(), naslednji = naslednji) } }
                     fun prekTorrenta() {
                         // Naloga 119: s kljucem TorBox gre torrent prek TorBoxa (zasebnost, hitrejsi tok); brez kljuca obstojeca pot.
                         if (aktivniDebrid() != null) prekDebrida(t.url, t.datoteka, { cdn -> odpri(t.copy(vrsta = "url", url = cdn, glave = emptyMap())) }, brez)
@@ -12100,7 +12101,7 @@ class GlasbaActivity : OsActivity() {
                 "izbran=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.opisi(opis(it)) }}, " +
                 "zvok=${(zivi.firstOrNull() ?: torrenti.firstOrNull())?.let { TokIzbira.jezikZvoka(opis(it)) }}/$zelen, rok=${zivi.firstOrNull()?.let { TokIzbira.veljaSe(it.url, zdajS) }}")
             if (zivi.isNotEmpty()) { odpri(zivi.first(), zivi.drop(1).take(REZERVNIH_TOKOV)); return true }
-            if (torrenti.isNotEmpty()) { odpri(torrenti.first()); return true }
+            if (torrenti.isNotEmpty()) { odpri(torrenti.first(), torrenti.drop(1).take(MagnetPravila.NAJVEC_REZERVNIH_TORRENTOV)); return true }
             if (posnetek != null) { odpri(posnetek); return true }
             return false
         }
@@ -13094,7 +13095,9 @@ class GlasbaActivity : OsActivity() {
      */
     private fun torrentPrekRacunalnika(sk: Jamendo.Skladba, naslov: String, magnet: String, datoteka: Int = -1, prednost: String = "",
                                        /** Velikost datoteke po opisu toka (bajti), 0 = neznana. */
-                                       velikost: Long = 0L) {
+                                       velikost: Long = 0L,
+                                       /** Torrent ni stekel nikjer (pomocniki in TV): poskusi naslednji torrent iste izdaje; true = poskusen. */
+                                       naslednji: (() -> Boolean)? = null) {
         if (prednost.isBlank()) { GlasbaStoritev.merimOd = android.os.SystemClock.uptimeMillis(); merim("izbran torrent, racunalnikov v krogu: ${racunalnikiZaPomoc().size}") }
         // Racunalnika, ki je ze odgovoril, da pretakanja torrentov ne pozna (Safeer za Windows), ne sprasujemo znova.
         val vsi = racunalnikiZaPomoc().filter { it.id !in NE_ZNA_TORRENTA }
@@ -13113,7 +13116,7 @@ class GlasbaActivity : OsActivity() {
                 val izbran = MagnetPravila.izberiPomocnika(znajo.map { it.id }, zeIma, SLABI_POMOCNIKI, proste)?.let { id -> znajo.firstOrNull { it.id == id } }
                 merim("racunalnik izbran: ${izbran?.ime ?: "nobeden"}")
                 // Noben racunalnik ne zna: "prednost" je ta naprava sama (ni v seznamu racunalnikov) - gremo naravnost naprej.
-                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost)
+                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost, naslednji)
             }
             for (r in vsi) {
                 link.ukaz(r.id, "host.info", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
@@ -13131,10 +13134,10 @@ class GlasbaActivity : OsActivity() {
         }
         val racunalniki = vsi
         // Brez racunalnika (ali ce noben ne more): naprava predvaja sama ali prosi drugo napravo v krogu - brez okna.
-        if (racunalniki.isEmpty()) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, ""); return }
+        if (racunalniki.isEmpty()) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, "", naslednji = naslednji); return }
         var zadnjaNapaka = ""
         fun poskusi(k: Int) {
-            if (k >= racunalniki.size || !MagnetPravila.poskusiNaslednjegaPomocnika(k)) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka); return }
+            if (k >= racunalniki.size || !MagnetPravila.poskusiNaslednjegaPomocnika(k)) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka, naslednji = naslednji); return }
             val r = racunalniki[k]
             val ime = DatotekeActivity.lepoIme(r.ime).ifBlank { r.id }
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
@@ -13188,7 +13191,7 @@ class GlasbaActivity : OsActivity() {
                 merim("tok racunalnika ne tece ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - predvaja TV sam")
                 // CodeRabbit 14. 12. 2026: TV se pridruzi roju s svojim IP - brez potrditve za ta torrent (npr. iz police
                 // »Preneseno«) ga prej vprasamo; ze potrjen torrent opozorila ne ponovi.
-                opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA) }
+                opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA, naslednji = naslednji) }
             }
         }, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS)
     }
@@ -13224,11 +13227,14 @@ class GlasbaActivity : OsActivity() {
      */
     private fun torrentBrezRacunalnika(sk: Jamendo.Skladba, naslov: String, magnet: String, datoteka: Int, velikost: Long, napakaRacunalnika: String,
                                        /** Polica »Preneseno«: film hrani ta naprava ([TA_NAPRAVA]) ali naprava s tem id - predvajamo od tam. */
-                                       samoNaprava: String = "") {
+                                       samoNaprava: String = "",
+                                       naslednji: (() -> Boolean)? = null) {
         val drugi = if (samoNaprava.isBlank() || samoNaprava == TA_NAPRAVA) napraveZaTorrent() else napraveZaTorrent().filter { it.id == samoNaprava }
         fun konec(koda: String) {
             if (isFinishing) return
             android.util.Log.i("SafeerOsMediji", "torrent ni stekel: $koda")
+            // Lastnik 16. 12. 2026 (Jexi): en mrtev torrent od 107 ne sme ustaviti filma - najprej naslednji torrent iste izdaje.
+            if (koda != "ni_prostora" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
             Toast.makeText(this, when (koda) {
                 "ni_prostora" -> getString(R.string.os_stremio_ni_prostora_nikjer)
                 "preobremenjen", "malo_pomnilnika", "baterija", "varcevanje", "pregreto", "predvaja", "sorodnik" -> getString(R.string.os_stremio_naprave_zasedene)

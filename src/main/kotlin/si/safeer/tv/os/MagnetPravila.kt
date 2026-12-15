@@ -14,6 +14,8 @@ object MagnetPravila {
      * Zdaj: do dva pomocnika, 30 s + 15 s (skupaj 45 s), nato torrent predvaja TV sam.
      */
     const val NAJVEC_POMOCNIKOV = 2
+    /** Koliko drugih torrentov iste izdaje se poskusi, ce prvi nikjer ne steče (en mrtev torrent od 107 ne sme ustaviti filma). */
+    const val NAJVEC_REZERVNIH_TORRENTOV = 2
     fun rokPomocnika(k: Int): Long = if (k == 0) 30_000L else 15_000L
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 
