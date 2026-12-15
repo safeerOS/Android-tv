@@ -9,13 +9,22 @@ import java.net.URLDecoder
  */
 object MagnetPravila {
     /**
-     * 13. 12. 2026 (TV, lastnik: film se po izbiri »kar nic« ne zgodi): pomocnik racunalnik je pri torrentu brez virov cakal do 150 s,
-     * nato se naslednji racunalnik, sele nato je TV predvajal sam (2-3 minute tisine). Zdaj: en pomocnik, rok [ROK_POMOCNIKA_MS];
-     * ce ne potrdi, torrent takoj predvaja TV sam.
+     * 13. 12. 2026 (TV, lastnik: film se po izbiri »kar nic« ne zgodi): pomocnik je pri torrentu brez virov cakal do 150 s na racunalnik.
+     * 15. 12. 2026 (lastnik: Jexi ni stekel): samo en pomocnik je bil premalo - izbran je bil mrtev racunalnik, delujoci se ni poskusil.
+     * Zdaj: do dva pomocnika, 30 s + 15 s (skupaj 45 s), nato torrent predvaja TV sam.
      */
-    const val ROK_POMOCNIKA_MS = 40_000L
-    const val NAJVEC_POMOCNIKOV = 1
+    const val NAJVEC_POMOCNIKOV = 2
+    fun rokPomocnika(k: Int): Long = if (k == 0) 30_000L else 15_000L
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
+
+    /**
+     * Izbira prvega pomocnika: kdor film ze ima > najvec proste moci. Pomocnik, ki je v tej seji ze odpovedal ([slabi]), gre na konec,
+     * a se ne izloci: kot edini se poskusi se naprej.
+     */
+    fun izberiPomocnika(id: List<String>, zeIma: Set<String>, slabi: Set<String>, proste: Map<String, Double>): String? {
+        val dobri = id.filter { it !in slabi }.ifEmpty { id }
+        return dobri.firstOrNull { it in zeIma } ?: dobri.maxByOrNull { proste[it] ?: 0.0 }
+    }
 
     /** Lastnik 14. 12. 2026: racunalnik je javil »pripravljen«, a TV 80 s ni dobil podatkov (SocketTimeout) - ni prehoda na TV. */
     const val ROK_PRVEGA_PREDVAJANJA_MS = 30_000L

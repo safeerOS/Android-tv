@@ -65,11 +65,23 @@ fun main(args: Array<String>) {
         if (ime("..") != "datoteka") { println("NAPAKA: samo pike: ${ime("..")}"); napak++ }
         if (ime("x/y.mp4") != "x_y.mp4") { println("NAPAKA: poševnica: ${ime("x/y.mp4")}"); napak++ }
     }
-    // 13. 12. 2026: en pomocnik z rokom 40 s, nato predvaja TV sam (prej do 150 s na racunalnik, vsi po vrsti).
+    // 15. 12. 2026 (lastnik: Jexi ni stekel): prvi pomocnik je bil mrtev (testni racunalnik), drugi (prenosnik) se ni poskusil.
+    // Dva pomocnika, skupni rok ostane 45 s (30 + 15), nato predvaja TV sam.
     run {
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(0)) { println("NAPAKA: prvi pomocnik se poskusi"); napak++ }
-        if (MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se ne poskusa"); napak++ }
-        if (MagnetPravila.ROK_POMOCNIKA_MS !in 15_000L..60_000L) { println("NAPAKA: rok pomocnika"); napak++ }
+        if (!MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se poskusi, ce prvi odpove"); napak++ }
+        if (MagnetPravila.poskusiNaslednjegaPomocnika(2)) { println("NAPAKA: tretji pomocnik se ne poskusa"); napak++ }
+        if (MagnetPravila.rokPomocnika(0) != 30_000L || MagnetPravila.rokPomocnika(1) != 15_000L) { println("NAPAKA: roka 30 s in 15 s"); napak++ }
+        if (MagnetPravila.rokPomocnika(0) + MagnetPravila.rokPomocnika(1) > 45_000L) { println("NAPAKA: skupni rok pomocnikov"); napak++ }
+    }
+    // Izbira pomocnika: ima ze film > najvec proste moci, a pomocnik, ki je v tej seji ze odpovedal, gre na konec; nikoli prazna izbira, ce je kdo na voljo.
+    run {
+        val proste = mapOf("test" to 0.9, "prenosnik" to 0.4)
+        if (MagnetPravila.izberiPomocnika(listOf("test", "prenosnik"), setOf("prenosnik"), emptySet(), proste) != "prenosnik") { println("NAPAKA: kdor film ze ima, ima prednost"); napak++ }
+        if (MagnetPravila.izberiPomocnika(listOf("test", "prenosnik"), emptySet(), emptySet(), proste) != "test") { println("NAPAKA: brez drugih razlogov najvec proste moci"); napak++ }
+        if (MagnetPravila.izberiPomocnika(listOf("test", "prenosnik"), emptySet(), setOf("test"), proste) != "prenosnik") { println("NAPAKA: pomocnik, ki je odpovedal, ni prvi"); napak++ }
+        if (MagnetPravila.izberiPomocnika(listOf("test"), emptySet(), setOf("test"), proste) != "test") { println("NAPAKA: edini pomocnik se vedno poskusi"); napak++ }
+        if (MagnetPravila.izberiPomocnika(emptyList(), emptySet(), emptySet(), proste) != null) { println("NAPAKA: brez pomocnikov ni izbire"); napak++ }
     }
     // 13. 12. 2026: sledilniki magneta + privzeti; dolg rok branja samo za lokalni tok torrenta.
     run {

@@ -13098,7 +13098,7 @@ class GlasbaActivity : OsActivity() {
         if (prednost.isBlank()) { GlasbaStoritev.merimOd = android.os.SystemClock.uptimeMillis(); merim("izbran torrent, racunalnikov v krogu: ${racunalnikiZaPomoc().size}") }
         // Racunalnika, ki je ze odgovoril, da pretakanja torrentov ne pozna (Safeer za Windows), ne sprasujemo znova.
         val vsi = racunalnikiZaPomoc().filter { it.id !in NE_ZNA_TORRENTA }
-            .sortedWith(compareByDescending<LinkOdjemalec.Naprava> { it.id == prednost }.thenByDescending { it.zmoznosti.contains("desktop") })
+            .sortedWith(compareByDescending<LinkOdjemalec.Naprava> { it.id == prednost }.thenBy { it.id in SLABI_POMOCNIKI }.thenByDescending { it.zmoznosti.contains("desktop") })
         // Nadzornik solidarnosti: (1) ce ima kateri racunalnik ta film ze (magnet.list), ga pretaka on -
         // ista vsebina se ne prenasa dvakrat na razlicne naprave; (2) sicer dobi delo racunalnik z najvec
         // proste moci (host.info), ne vedno isti.
@@ -13110,7 +13110,7 @@ class GlasbaActivity : OsActivity() {
             fun koncano() {
                 if (--cakam != 0 || isFinishing) return
                 val znajo = vsi.filter { it.id !in NE_ZNA_TORRENTA }
-                val izbran = znajo.firstOrNull { it.id in zeIma } ?: znajo.maxByOrNull { proste[it.id] ?: 0.0 }
+                val izbran = MagnetPravila.izberiPomocnika(znajo.map { it.id }, zeIma, SLABI_POMOCNIKI, proste)?.let { id -> znajo.firstOrNull { it.id == id } }
                 merim("racunalnik izbran: ${izbran?.ime ?: "nobeden"}")
                 // Noben racunalnik ne zna: "prednost" je ta naprava sama (ni v seznamu racunalnikov) - gremo naravnost naprej.
                 torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost)
@@ -13139,7 +13139,7 @@ class GlasbaActivity : OsActivity() {
             val ime = DatotekeActivity.lepoIme(r.ime).ifBlank { r.id }
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
             // »p2p«: uporabnik je opozorilo o roju na tej napravi potrdil ([opozoriPredRojem]) ali film naprava ze hrani.
-            link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.ROK_POMOCNIKA_MS, LinkOdjemalec.Odgovor { izid, napaka ->
+            link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
                 if (isFinishing) return@Odgovor
                 val podatki = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
                 val srv = podatki?.optJSONObject("server")
@@ -13147,6 +13147,7 @@ class GlasbaActivity : OsActivity() {
                     if (neznanoDejanje(izid, napaka)) NE_ZNA_TORRENTA += r.id
                     zadnjaNapaka = izid?.optString("code")?.ifBlank { null } ?: izid?.optString("message") ?: napaka
                     merim("racunalnik $ime ne more: $zadnjaNapaka")
+                    SLABI_POMOCNIKI += r.id
                     poskusi(k + 1)
                     return@Odgovor
                 }
@@ -14316,6 +14317,8 @@ class GlasbaActivity : OsActivity() {
         /** Naloga 82: najvec kanalov brez izbire, ki jih pokazemo kot nadomestek prazne izbire. */
         private const val NADOMESTNI_KANALI = 60
         /** Racunalniki v Linku, ki so odgovorili, da pretakanja torrentov ne poznajo (do konca zivljenja procesa). */
+        /** Pomocniki, ki v tej seji niso pretakali torrenta (rok, napaka): naslednjic na koncu vrste, ne izloceni. */
+        private val SLABI_POMOCNIKI: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
         private val NE_ZNA_TORRENTA: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
         /** Vljudno preverjanje mreze: okno ob odprtju, podaljsanje okna ob vsakem "vec", najvec poizvedb na uporabnikovo dejanje. */
         /**
