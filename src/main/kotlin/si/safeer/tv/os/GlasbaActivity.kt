@@ -9286,7 +9286,9 @@ class GlasbaActivity : OsActivity() {
         while (true) {
             val zdaj = android.os.SystemClock.uptimeMillis()
             val usenetKoncan = usenet == null || usenet.isDone
-            val imaPovezavo = tip in setOf("movie", "series") && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { it.vrsta == "url" && Stremio.jePredvajljiv(it) } }
+            val usenetImaTok = usenet != null && usenet.isDone && (try { usenet.get().tokovi.any { Stremio.jePredvajljiv(it) } } catch (_: Exception) { false })
+            val imaPovezavo = tip in setOf("movie", "series") && (usenetImaTok ||
+                dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { it.vrsta == "url" && Stremio.jePredvajljiv(it) } })
             val podaljsanje = tip in setOf("movie", "series")
             // Lastnik 16. 12. 2026: najprej vsebina brez torrenta - brez povezave pocakamo tudi dodatke v premoru (v ozadju),
             // preden gremo na torrent in racunalnike.
@@ -9432,7 +9434,7 @@ class GlasbaActivity : OsActivity() {
                 // Naloga 88: kanal v zivo - najvec [OsPravila.rokTokovMs] (7 s) za vse dodatke, da je odgovor uporabniku v 8 s.
                 val vZivo = razred == Stremio.TV
                 val rokT = OsPravila.rokTokovMs(vZivo)
-                val konecT = android.os.SystemClock.uptimeMillis() + rokT + 500
+                val konecT = android.os.SystemClock.uptimeMillis() + (if (vZivo) rokT else OsPravila.ROK_TOKOV_PODALJSAN_MS) + 500
                 val t = if (enote.size == 1) (try { tokoviVzporedno(tip, id, rokT, najprej = Stremio.razstavi(sk)?.first) } catch (_: Exception) { emptyList() })
                     else enote.map { (t1, i1) -> iskanjeDelavec.submit<List<Stremio.Tok>> { try { tokoviVzporedno(t1, i1, rokT) } catch (_: Exception) { emptyList() } } }
                         .flatMap { f -> try { f.get((konecT - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1), java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Exception) { emptyList() } }.distinctBy { it.url }
@@ -13162,7 +13164,8 @@ class GlasbaActivity : OsActivity() {
                     return@Odgovor
                 }
                 merim("racunalnik $ime pripravljen")
-                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka)
+                SLABI_POMOCNIKI -= r.id
+                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji)
             })
         }
         poskusi(0)
@@ -13173,7 +13176,9 @@ class GlasbaActivity : OsActivity() {
                                       /** Pomocnik je racunalnik (Safeer Control); sicer naprava s Safeer OS - oznaka "#tn" za napis vira. */
                                       racunalnik: Boolean = true,
                                       /** Podnapisi iz istega torrenta (`subs` v odgovoru `magnet.stream`): tokovi z istega streznika. */
-                                      podnapisi: org.json.JSONArray? = null, imeVidea: String = "", datoteka: Int = -1) {
+                                      podnapisi: org.json.JSONArray? = null, imeVidea: String = "", datoteka: Int = -1,
+                                      /** Tok ne tece (racunalnik je pripravljen, a slika ne pride): naslednji torrent iste izdaje. */
+                                      naslednji: (() -> Boolean)? = null) {
         val s = DatotekeActivity.Streznik(srv.optString("base_url").trimEnd('/'), srv.optString("fp"), srv.optString("token"), r.id)
         val url = s.osnova + pot
         val pod = KnjiznicaKroga.podnapisiToka((0 until (podnapisi?.length() ?: 0)).mapNotNull { i ->
@@ -13241,7 +13246,7 @@ class GlasbaActivity : OsActivity() {
             if (isFinishing) return
             android.util.Log.i("SafeerOsMediji", "torrent ni stekel: $koda")
             // Lastnik 16. 12. 2026 (Jexi): en mrtev torrent od 107 ne sme ustaviti filma - najprej naslednji torrent iste izdaje.
-            if (koda != "ni_prostora" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
+            if (koda != "ni_prostora" && koda != "ni_podprto" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
             Toast.makeText(this, when (koda) {
                 "ni_prostora" -> getString(R.string.os_stremio_ni_prostora_nikjer)
                 "preobremenjen", "malo_pomnilnika", "baterija", "varcevanje", "pregreto", "predvaja", "sorodnik" -> getString(R.string.os_stremio_naprave_zasedene)
