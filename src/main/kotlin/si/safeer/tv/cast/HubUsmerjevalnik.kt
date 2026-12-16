@@ -2103,7 +2103,7 @@ class HubUsmerjevalnik(
                 // naprave, ki je prijavljena pri nas: ta je tukaj, ne za sosedom.
                 val njegove = synchronized(kljucnica) {
                     (sosedNaprave[sosedId]?.toSet() ?: emptySet()) +
-                        zadnjiRelay[sosedId].orEmpty().keys.filter { val p = register.povezavaOd(it); p == null || p is Namestnik }
+                        zadnjiRelay[sosedId].orEmpty().keys.filter { it != lastniId && jeClan(it) && register.povezavaOd(it).let { p -> p == null || p is Namestnik } }   // naprava, ki je med tem odsla iz kroga, ni vec za sosedom
                 }
                 // Sosed sme govoriti samo v imenu svojih naprav (ali svojem). Brez posiljatelja samo koda seznanitve,
                 // ki jo sredisce objavi vsem napravam; pair.invite.ok gre samo napravi, ki je prosila, pri njenem srediscu.
