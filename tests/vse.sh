@@ -54,7 +54,7 @@ pozeni() {   # ime ukaz...
         PADLO=$((PADLO + 1))
         zabelezi "PADLO" "$ime" "dnevnik: $DNEVNIKI/$ime.log"
         # Izpis padca mora ostati v dnevniku teka (CI izbrise /tmp): zadnjih 60 vrstic takoj na izhod (30. 11. 2026).
-        echo "----- $ime: zadnjih 60 vrstic -----"; tail -n 60 "$DNEVNIKI/$ime.log" 2>/dev/null; echo "----- konec $ime -----"
+        echo "----- $ime: vrstice NAPAKA (celoten dnevnik) -----"; grep -n "NAPAKA" "$DNEVNIKI/$ime.log" 2>/dev/null | head -40; echo "----- $ime: zadnjih 60 vrstic -----"; tail -n 60 "$DNEVNIKI/$ime.log" 2>/dev/null; echo "----- konec $ime -----"
         tail -5 "$DNEVNIKI/$ime.log" | sed 's/^/    /'
     fi
 }
