@@ -11994,8 +11994,8 @@ class GlasbaActivity : OsActivity() {
                     val naslednji = { rezerve.firstOrNull { it.vrsta == "torrent" }?.let { odpri(it, rezerve.filter { x -> x !== it }); true } ?: false }
                     fun bajti(x: Stremio.Tok) = (TokIzbira.opisi(x.ime + " " + x.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong()
                     // Lastnik 16. 12. 2026 (Jexi): pomocnik hkrati poskusi do 3 torrentov in predvaja prvega, ki dobi podatke; eno soglasje velja za vse tri.
-                    val tekmeci = (listOf(t) + rezerve.filter { it.vrsta == "torrent" }).take(MagnetPravila.NAJVEC_HKRATI).map { Triple(it.url, it.datoteka, bajti(it)) }
-                    val tekma = tekmeci.size > 1 && racunalnikiZaPomoc().isNotEmpty()
+                    val tekmeci = (listOf(t) + rezerve.filter { it.vrsta == "torrent" }).take(MagnetPravila.NAJVEC_HKRATI).filter { (MagnetMotor.hash(it.url) ?: btih(it.url)) != null }.map { Triple(it.url, it.datoteka, bajti(it)) }
+                    val tekma = tekmeci.size > 1 && tekmeci.first().first == t.url && racunalnikiZaPomoc().isNotEmpty()
                     val brez = { opozoriPredRojem(t.url, skupina = if (tekma) tekmeci.map { it.first } else emptyList()) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
                         velikost = bajti(t), naslednji = if (tekma) null else naslednji, tekmeci = if (tekma) tekmeci else emptyList()) } }
                     fun prekTorrenta() {
@@ -13164,7 +13164,9 @@ class GlasbaActivity : OsActivity() {
             val tek = if (k == 0 && tekmeci.size > 1) tekmeci else listOf(Triple(magnet, datoteka, velikost))
             val zmaga = java.util.concurrent.atomic.AtomicBoolean(false)
             val neuspeli = java.util.concurrent.atomic.AtomicInteger(0)
-            for ((magnet, datoteka, _) in tek) link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
+            // Pregled: pospravimo samo torrente, ki jih je dodala tekma sama - kar je pomocnik imel ze prej (lastnikov ali tujega ogleda), se ne dotaknemo.
+            val prejSeznam = java.util.concurrent.atomic.AtomicReference<Set<String>?>(null)
+            fun zazeniTekmo() = tek.forEach { (magnet, datoteka, _) -> link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
                 if (isFinishing) return@Odgovor
                 val podatki = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
                 val srv = podatki?.optJSONObject("server")
@@ -13172,15 +13174,24 @@ class GlasbaActivity : OsActivity() {
                     if (neznanoDejanje(izid, napaka)) NE_ZNA_TORRENTA += r.id
                     zadnjaNapaka = izid?.optString("code")?.ifBlank { null } ?: izid?.optString("message") ?: napaka
                     merim("racunalnik $ime ne more: $zadnjaNapaka")
-                    if (neuspeli.incrementAndGet() == tek.size && !zmaga.get()) { SLABI_POMOCNIKI += r.id; poskusi(k + 1) }
+                    if (neuspeli.incrementAndGet() == tek.size && !zmaga.get()) {
+                        SLABI_POMOCNIKI += r.id
+                        if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, null, prejSeznam.get())
+                        poskusi(k + 1)
+                    }
                     return@Odgovor
                 }
                 if (!zmaga.compareAndSet(false, true)) return@Odgovor   // poznejsi poraznik: pospravi zmagovalec
                 merim("racunalnik $ime pripravljen")
                 SLABI_POMOCNIKI -= r.id
                 predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji)
-                if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, magnet)
-            })
+                if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, magnet, prejSeznam.get())
+            }) }
+            if (tek.size > 1) link.ukaz(r.id, "magnet.list", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
+                prejSeznam.set(izid?.optJSONObject("data")?.optJSONArray("items")?.let { a ->
+                    (0 until a.length()).mapNotNull { btih(a.optJSONObject(it)?.optString("magnet").orEmpty())?.lowercase() }.toSet() })
+                zazeniTekmo()
+            }) else zazeniTekmo()
         }
         poskusi(0)
     }
@@ -13189,20 +13200,27 @@ class GlasbaActivity : OsActivity() {
      * Po tekmi torrentov na pomocniku: poraznike (se ne dokoncane in neobdrzane) odstranimo, da se ne prenasajo v ozadju.
      * Dvakrat: takoj in cez 45 s (poraznik, ki je metapodatke dobil sele pozneje, se v seznamu pojavi kasneje).
      */
-    private fun pospraviPoraznike(r: LinkOdjemalec.Naprava, magneti: List<String>, zmagovalec: String) {
+    private fun pospraviPoraznike(r: LinkOdjemalec.Naprava, magneti: List<String>, zmagovalec: String?, prej: Set<String>?) {
+        // Brez posnetka seznama pred tekmo ne vemo, kaj je pomocnik imel ze prej: ne brisemo nicesar.
+        if (prej == null) return
         val hashi = magneti.mapNotNull { btih(it)?.lowercase() }.toSet()
-        val zm = btih(zmagovalec)?.lowercase() ?: return
+        val zm = zmagovalec?.let { btih(it)?.lowercase() }
+        if (zm != null) ZMAGOVALCI_TEKEM += zm
         fun krog() = link.ukaz(r.id, "magnet.list", org.json.JSONObject(), 8_000, LinkOdjemalec.Odgovor { izid, _ ->
             val a = izid?.optJSONObject("data")?.optJSONArray("items")
             for (i in 0 until (a?.length() ?: 0)) {
                 val t = a!!.optJSONObject(i) ?: continue
-                val h = btih(t.optString("magnet")) ?: continue
-                if (t.has("id") && MagnetPravila.poraznikZaBrisanje(h, hashi, zm, t.optBoolean("finished"), t.optBoolean("keep")))
+                val h = btih(t.optString("magnet"))?.lowercase() ?: continue
+                // Tega, kar je bilo na pomocniku pred tekmo, in zmagovalca te ali poznejse tekme (ponovno odprt film) ne brisemo.
+                if (h in prej || h in ZMAGOVALCI_TEKEM) continue
+                if (t.has("id") && MagnetPravila.poraznikZaBrisanje(h, hashi, zm ?: "", t.optBoolean("finished"), t.optBoolean("keep")))
                     link.ukaz(r.id, "magnet.remove", org.json.JSONObject().put("id", t.optInt("id")), 20_000, LinkOdjemalec.Odgovor { _, _ -> merim("poraznik tekme odstranjen") })
             }
         })
+        // Poraznik dobi metapodatke tudi po 20 s (pomocnik caka do 150 s): takoj, cez 45 s in cez 150 s (brez pogoja isFinishing - pospravljanje ni vezano na zaslon).
         krog()
-        glavna.postDelayed({ if (!isFinishing) krog() }, 45_000)
+        glavna.postDelayed({ krog() }, 45_000)
+        glavna.postDelayed({ krog() }, 150_000)
     }
 
     /** Tok, ki ga pretaka naprava v Linku (racunalnik ali Safeer OS na telefonu, tablici, TV): pripet streznik + pot. */
@@ -14375,6 +14393,8 @@ class GlasbaActivity : OsActivity() {
         /** Pomocniki, ki v tej seji niso pretakali torrenta (rok, napaka): naslednjic na koncu vrste, ne izloceni. */
         private val SLABI_POMOCNIKI: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
         private val NE_ZNA_TORRENTA: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+        /** Hashi zmagovalcev tekme torrentov v tej seji: poznejse pospravljanje poraznikov jih ne brise (film je bil ponovno odprt). */
+        private val ZMAGOVALCI_TEKEM: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
         /** Vljudno preverjanje mreze: okno ob odprtju, podaljsanje okna ob vsakem "vec", najvec poizvedb na uporabnikovo dejanje. */
         /**
          * Stran stroge mreze (lastnik, 22. 10. 2026: »naj se nalozi npr. 100 filmov, nato ... naslednja stran - spet 100«):

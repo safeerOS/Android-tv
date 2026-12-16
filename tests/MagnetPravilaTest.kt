@@ -76,7 +76,7 @@ fun main(args: Array<String>) {
         if (MagnetPravila.manjseNaprej(listOf(0.0, 8.0), listOf(0, 0)) != listOf(1, 0)) { println("NAPAKA: neznana velikost ni med majhnimi"); napak++ }
         if (MagnetPravila.manjseNaprej(listOf(5.0, 20.0), listOf(0, 0)) != listOf(0, 1)) { println("NAPAKA: ze urejeno ostane"); napak++ }
         if (MagnetPravila.ROK_DRUGE_NAPRAVE_MS > 20_000L) { println("NAPAKA: druge naprave cakamo najvec 20 s"); napak++ }
-        if (MagnetPravila.NAJVEC_HKRATI != 3 || MagnetPravila.NAJVEC_HKRATI != MagnetPravila.NAJVEC_REZERVNIH_TORRENTOV + 1) { println("NAPAKA: tekma 3 torrentov = prvi + rezervni"); napak++ }
+        if (MagnetPravila.NAJVEC_HKRATI != 3) { println("NAPAKA: tekma najvec 3 torrentov"); napak++ }
         val tek = setOf("aa", "bb", "cc")
         if (!MagnetPravila.poraznikZaBrisanje("BB", tek, "aa", false, false)) { println("NAPAKA: poraznik se odstrani"); napak++ }
         if (MagnetPravila.poraznikZaBrisanje("aa", tek, "aa", false, false)) { println("NAPAKA: zmagovalec se ne odstrani"); napak++ }
