@@ -9288,8 +9288,11 @@ class GlasbaActivity : OsActivity() {
             val usenetKoncan = usenet == null || usenet.isDone
             val imaPovezavo = tip in setOf("movie", "series") && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { it.vrsta == "url" && Stremio.jePredvajljiv(it) } }
             val podaljsanje = tip in setOf("movie", "series")
-            if ((usenetKoncan && cakamo.all { it.isDone }) ||
-                (if (podaljsanje) OsPravila.rokTokovJeIzteknil(zdaj - zacetek, rok, imaPovezavo, cakamo.any { !it.isDone }) else zdaj - zacetek > rok)) break
+            // Lastnik 16. 12. 2026: najprej vsebina brez torrenta - brez povezave pocakamo tudi dodatke v premoru (v ozadju),
+            // preden gremo na torrent in racunalnike.
+            val vsiKoncani = dodatki.all { (_, f) -> f.isDone }
+            if ((usenetKoncan && cakamo.all { it.isDone } && (!podaljsanje || imaPovezavo || vsiKoncani)) ||
+                (if (podaljsanje) OsPravila.rokTokovJeIzteknil(zdaj - zacetek, rok, imaPovezavo, !vsiKoncani) else zdaj - zacetek > rok)) break
             if (prviTok == 0L && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { DebridPravila.stejeKotPrvi(it.vrsta, zDebridom) } }) prviTok = zdaj
             if (prviTok != 0L && zdaj - prviTok > cakaj && usenetKoncan) break
             try { Thread.sleep(40) } catch (_: InterruptedException) { break }
