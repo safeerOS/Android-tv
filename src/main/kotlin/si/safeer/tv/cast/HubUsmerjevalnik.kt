@@ -1996,6 +1996,13 @@ class HubUsmerjevalnik(
 
     private val videniNonce = LinkedHashMap<String, Double>()
 
+    private fun izvorCasVredu(izvor: JsonLahki.Pogled): Boolean {
+        val ts = izvor.stevilo("ts") ?: return false
+        val razlika = Math.abs(ura() / 1000.0 - ts)
+        if (razlika > MeshIzvor.NAJVEC_RAZLIKA_S) android.util.Log.w("SafeerHubMesh", "mesh: izvor brez veljave, ura se razlikuje za ${Math.round(razlika)} s")
+        return razlika <= MeshIzvor.NAJVEC_RAZLIKA_S
+    }
+
     /** Ali je [izvor] veljaven podpis izvornega sredisca za to sporocilo; prepreci tudi ponovitev (ts +-300 s, nonce 600 s). */
     private fun izvorVeljaven(izvor: JsonLahki.Pogled, cilj: String, msg: String, posiljatelj: String): Boolean {
         val hub = izvor.nizAli("hub"); val nonce = izvor.nizAli("nonce"); val podpis = izvor.nizAli("podpis")
@@ -2136,7 +2143,9 @@ class HubUsmerjevalnik(
                 // Sistemska sporocila posilja samo sredisce svojim napravam: sosed jih ne sme poslati v imenu naprave.
                 if (posiljatelj.isNotEmpty() && vsebina.nizAli("type") in SISTEMSKI_TIPI) return null
                 val izvorSurovo = tovor?.surovo("izvor")
-                val izvor = tovor?.objekt("izvor")
+                // Ura izvora se razlikuje za vec kot 5 min: izvor ne steje (kot da ga ni), neposreden promet od naprave soseda
+                // tece naprej kot doslej; relay in naprava za sosedom brez izvora ostaneta zavrnjena.
+                val izvor = tovor?.objekt("izvor")?.takeIf { izvorCasVredu(it) }
                 // Naloga link-relay-e2e: sporocilo ima podpis izvornega sredisca. Podpis, ki ne velja, je zavrnitev vedno.
                 if (izvor != null && !izvorVeljaven(izvor, cilj, msg, posiljatelj)) return null
                 if (tovor.logicno("relay") == true) {
@@ -2148,7 +2157,6 @@ class HubUsmerjevalnik(
                     val lokalneSoseda = synchronized(kljucnica) { sosedNaprave[sosedId]?.toSet() ?: emptySet() }
                     if (prejemnik !is Namestnik || prejemnik.posredno || prejemnik.sosedId == sosedId) return null
                     if (posiljatelj.isBlank() || posiljatelj !in lokalneSoseda) return null
-                    if (!nonceNov(izvor)) return null          // nonce se porabi sele po vseh drugih preverbah
                     // msg gre naprej bajt za bajtom z izvorom; sender_device na novo izracuna koncno sredisce.
                     try { prejemnik.posljiPreposlano(msg, izvorSurovo.orEmpty()) } catch (_: Exception) {}
                     return null
@@ -2168,7 +2176,10 @@ class HubUsmerjevalnik(
                 val sosedovaLokalna = posiljatelj.isBlank() || posiljatelj == sosedId || synchronized(kljucnica) { posiljatelj in (sosedNaprave[sosedId] ?: emptySet()) }
                 if (izvor != null) {
                     val pricakovan = if (sosedovaLokalna) sosedId else synchronized(kljucnica) { zadnjiRelay[sosedId]?.get(posiljatelj)?.nizAli("hub") }
-                    if (pricakovan.isNullOrBlank() || izvor.nizAli("hub") != pricakovan || !nonceNov(izvor)) return null
+                    if (pricakovan.isNullOrBlank() || izvor.nizAli("hub") != pricakovan) return null
+                    // Nonce samo za sporocilo, ki ga je podpisalo DRUGO sredisce kot sosed (ponovitev prek soseda): sosedovih
+                    // lastnih sporocil ne steje, sicer bi gost promet napolnil kvoto in zavrnil zakonit promet.
+                    if (izvor.nizAli("hub") != sosedId && !nonceNov(izvor)) return null
                 } else if (!sosedovaLokalna) return null     // prehod: nepodpisano samo za napravo, ki je neposredno pri sosedu
                 posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
                 return null
