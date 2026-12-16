@@ -7,7 +7,7 @@ d = (r / "GlasbaStoritev.kt").read_text()
 napake = []
 for s in ("MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.steklo(pr.id))",
           'opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA, naslednji = naslednji) }',
-          "datoteka = datoteka)", "GlasbaStoritev.ponastaviSteklo()"):
+          "datoteka = datoteka, naslednji = naslednji)", "GlasbaStoritev.ponastaviSteklo()"):
     if s not in t: napake.append("manjka: " + s)
 if "fun deluje()" in d: napake.append("deluje() (trenutni isPlaying) spet obstaja: premor bi sprozil preklop")
 if "stekloZa = trenutna()?.id" not in d: napake.append("stekloZa se ne zapise ob prvem predvajanju")
