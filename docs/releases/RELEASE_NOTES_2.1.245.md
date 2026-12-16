@@ -9,3 +9,6 @@
 - Krog zaupanja: ime naprave z oddaljenim časom imenovanja več kot en dan v prihodnosti ne zaklene imena.
 - Sporočila med središči prek mesh imajo podpis izvornega središča. Središče, ki sporočilo posreduje, ga ne more več predstaviti kot sporočilo naprave, ki je pri drugem središču, ne da bi to središče sporočilo podpisalo. Podpis naprave sama (zaščita pred središčem, ki laže o napravi pri sosedu) še ni vključen in je načrtovan pozneje.
 - Neposreden promet med napravami in središčem deluje kot doslej, tudi s starejšimi različicami. Posredovanje prek vmesnega središča (en skok) deluje samo, kadar imajo novo različico vsa središča na poti; do takrat se tak promet zavrne. Če se ura središča razlikuje za več kot 5 minut, njegov podpis ne velja (neposreden promet teče naprej).
+
+### Zaslon računalnika na TV
+- Sprejemnik zaslona pravilno šteje slike v dekoderju. Prej je štel tudi pomožne enote toka, zato je nov ključni okvir zahteval že po vsaki sekundi brez slike, tudi ko računalnik ni nič poslal.
