@@ -335,7 +335,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                 val obstojeci = clani[id]
                 if (obstojeci != null && obstojeci.kljuc == nov.kljuc && potrjen(obstojeci) && !potrjen(nov)) {
                     // Nepotrjen vnos ne zamenja vpisa, ki ga je potrdil drug clan; ime pride po svoji poti.
-                    if (nov.imenovano > obstojeci.imenovano && nov.ime.isNotBlank()) {
+                    if (nov.imenovano > obstojeci.imenovano && nov.imenovano <= zdaj() + 86400.0 && nov.ime.isNotBlank()) {   // brez zaklepa imena z imenovano v daljni prihodnosti
                         clani[id] = obstojeci.copy(ime = nov.ime, imenovano = nov.imenovano)
                         spremenjeno = true
                     }

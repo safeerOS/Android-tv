@@ -1221,6 +1221,7 @@ class HubUsmerjevalnik(
      */
     fun odidi(deviceId: String): List<String> {
         val kljuc = krog.clanZaId(deviceId)?.kljuc
+        val zaostali = HashSet<String>()
         val idji = LinkedHashSet<String>()
         idji.add(deviceId)
         if (kljuc != null) for (c in krog.clani()) if (c.kljuc == kljuc && c.id != lastniId) idji.add(c.id)
@@ -1228,11 +1229,11 @@ class HubUsmerjevalnik(
             prekliciNapravo(id)
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
             val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId) krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))
+            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
-        return idji.toList()
+        return idji.filter { it !in zaostali }
     }
 
     // ------------------------------------------------------------------ vstopnice

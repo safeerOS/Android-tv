@@ -22,6 +22,8 @@ pogoji = [
     ("hub: brez posiljatelja samo pair.code/pair.done", 'setOf("pair.code", "pair.done")' in hub),
     ("hub: sosed ne govori v imenu lokalne naprave", "register.povezavaOd(it).let { p -> p == null || p is Namestnik }" in hub),
     ("hub: relay ob uporabi samo clani", "it != lastniId && jeClan(it) && register.povezavaOd(it)" in hub),
+    ("krog: ime nepotrjenega vnosa ne zaklene (imenovano <= zdaj + 1 dan)", "nov.imenovano <= zdaj() + 86400.0" in krog),
+    ("hub: odidi javi samo res odsle", "zaostali.add(id)" in hub and "it !in zaostali" in hub),
     ("hub: posredna pot samo clani", "|| !jeClan(did)) continue" in hub),
     ("hub: id drugega soseda ni naprava", "it == sosedId || it !in drugiSosedje" in hub),
 ]
