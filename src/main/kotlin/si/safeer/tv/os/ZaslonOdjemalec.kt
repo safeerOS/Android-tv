@@ -977,7 +977,9 @@ class ZaslonOdjemalec(
         kodek.queueInputBuffer(i, 0, dolzina, ptsUs, zastavice)
         // Meritev: prva enota slike (ne nastavitve) v dekoderju.
         if (zastavice == 0 && casPrvaVDekoder.compareAndSet(false, true)) cas("prva_slika_v_dekoder", "bajti=$dolzina nal=$vrsta")
-        if (zastavice == 0) slikNoter++
+        // Samo rezine: AUD/SEI gredo v dekoder kot svoje enote, slike pa ne dajo. Stetje vseh enot je stevec »v dekoderju«
+        // gnalo v neskoncnost (16. 12. 2026: 700000+), zato je pravilo zastoja (>= 3 slike noter) veljalo vedno.
+        if (zastavice == 0 && ZaslonKodek.jeRezina(hevc, vrsta)) slikNoter++
         if (hevc && !imaSliko) poslanihSlik++
     }
 
