@@ -10230,7 +10230,8 @@ class GlasbaActivity : OsActivity() {
     private fun napraveZaTorrent(): List<LinkOdjemalec.Naprava> {
         if (link.jeKrajevni() || !link.povezan) return emptyList()
         val jaz = LinkUpravitelj.fizicnaNaprava(Identiteta.id(this))
-        return link.naprave.filter { n -> si.safeer.tv.link.MagnetPomoc.ZMOZNOST in n.zmoznosti && LinkUpravitelj.fizicnaNaprava(n.id) != jaz }
+        // Lastnik 16. 12. 2026: naprave zunaj ozjega kroga za pomoc pri zahtevah medijskega centra ne vprasamo (niti telefon »Mama«).
+        return OzjiKrog.samoKrog(this, link.naprave.filter { n -> si.safeer.tv.link.MagnetPomoc.ZMOZNOST in n.zmoznosti && LinkUpravitelj.fizicnaNaprava(n.id) != jaz })
     }
 
     private var torrentPrej: String? = null
@@ -13326,8 +13327,8 @@ class GlasbaActivity : OsActivity() {
 
     private fun racunalnikiZaPomoc(): List<LinkOdjemalec.Naprava> =
         if (link.jeKrajevni() || !link.povezan) emptyList()
-        else link.naprave.filter { n -> n.id != Identiteta.id(this) && "files" in n.zmoznosti &&
-            ("desktop" in n.zmoznosti || n.platforma in setOf("linux", "windows", "macos")) }
+        else OzjiKrog.samoKrog(this, link.naprave.filter { n -> n.id != Identiteta.id(this) && "files" in n.zmoznosti &&
+            ("desktop" in n.zmoznosti || n.platforma in setOf("linux", "windows", "macos")) })
 
     /**
      * Knjiznica kroga ([KnjiznicaKroga]): kar naprave v Linku (racunalniki s Safeer Control, telefoni, tablice, televizorji)
