@@ -12038,7 +12038,7 @@ class GlasbaActivity : OsActivity() {
         val torrentiPoKakovosti = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vrsta == "torrent" && gre(it) }, opis, zmoznostiNaprave,
             zelenJezik = zelen, izvirni = sk.language, dodatek = { it.dodatek }))
             // Lastnik 16. 12. 2026 (Jexi): brez debrida roj; 24 GB remux se je zacel po 2 min - manjsi torrenti naprej.
-            .let { l -> if (aktivniDebrid() == null) MagnetPravila.manjseNaprej(l.map { TokIzbira.opisi(opis(it)).gb }).map { l[it] } else l }
+            .let { l -> if (aktivniDebrid() == null) MagnetPravila.manjseNaprej(l.map { TokIzbira.opisi(opis(it)).gb }, l.map { TokIzbira.razredSejalcev(opis(it)) }).map { l[it] } else l }
         if (hitrost > 0) android.util.Log.i("SafeerOsMediji", "kakovost za povezavo ${hitrost / 1_000_000} Mb/s: " +
             "${torrentiPoKakovosti.count { KakovostPravila.ustreza(TokIzbira.opisi(opis(it)).gb, minut, hitrost) }} od ${torrentiPoKakovosti.size} torrentov ustreza")
         // Naloga 130: torrenti, ki jih ima debrid storitev pripravljene (⚡), so prvi - znotraj obeh skupin ostane red kakovosti.

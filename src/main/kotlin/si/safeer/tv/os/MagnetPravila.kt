@@ -22,7 +22,9 @@ object MagnetPravila {
     const val ROK_DRUGE_NAPRAVE_MS = 20_000L
     /** Brez debrida torrent prihaja iz roja: velike datoteke (remux 24 GB) se pocasi zacnejo, zato gredo manjse (do te meje) naprej. */
     const val MEJA_ROJ_GB = 12.0
-    fun manjseNaprej(gb: List<Double>): List<Int> = gb.indices.filter { gb[it] <= MEJA_ROJ_GB } + gb.indices.filter { gb[it] > MEJA_ROJ_GB }
+    /** Najprej razred sejalcev (mrtev torrent ostane na koncu), znotraj razreda znana velikost do [MEJA_ROJ_GB], nato ostalo; red ostane. */
+    fun manjseNaprej(gb: List<Double>, razredSejalcev: List<Int>): List<Int> =
+        gb.indices.sortedWith(compareBy({ razredSejalcev[it] }, { if (gb[it] > 0.0 && gb[it] <= MEJA_ROJ_GB) 0 else 1 }))
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 
     /**
