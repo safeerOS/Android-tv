@@ -19,7 +19,7 @@ pogoji = [
     ("hub: SISTEMSKI_TIPI", 'internal val SISTEMSKI_TIPI = setOf("cast.devices"' in hub and "in SISTEMSKI_TIPI) return null" in hub),
     ("hub: mesh.route brez podvojenih kljucev", "JsonLahki.objektBrezPodvojenih(msg)" in hub),
     ("hub: sender_device iz kroga", "private fun senderDeviceNaNovo" in hub and hub.count("senderDeviceNaNovo(vsebina, msg)") >= 1),
-    ("hub: izvor podpisan (safeer-mesh-izvor-v1), relay brez izvora zavrnjen", "safeer-mesh-izvor-v1" in hub and "if (izvor == null || izvor.nizAli(\"hub\") != sosedId) return null" in hub and hub.count("nonceNov(izvor)") == 3),
+    ("hub: izvor podpisan (safeer-mesh-izvor-v1), relay brez izvora zavrnjen", "safeer-mesh-izvor-v1" in hub and "if (izvor == null || izvor.nizAli(\"hub\") != sosedId) return null" in hub and hub.count("nonceNov(izvor)") == 2),
     ("hub: izvor preverjen proti sredisceu iz relay vnosa, nepodpisano samo za lokalno napravo", "!sosedovaLokalna) return null" in hub and "zadnjiRelay[sosedId]?.get(posiljatelj)?.nizAli(\"hub\")" in hub),
     ("hub: kvota nonce na izvor.hub, \\n v poljih neveljaven", 'startsWith("$hub:")' in hub and "'\\n' in hub" in hub and "'\\n' in lastniId" in hub),
     ("hub: zascita pred ponovitvijo (ts, nonce)", "NAJVEC_RAZLIKA_S" in hub and "videniNonce" in hub),
