@@ -20,7 +20,7 @@ pogoji = [
     ("hub: mesh.route brez podvojenih kljucev", "JsonLahki.objektBrezPodvojenih(msg)" in hub),
     ("hub: sender_device iz kroga", "private fun senderDeviceNaNovo" in hub and hub.count("senderDeviceNaNovo(vsebina, msg)") >= 2),
     ("hub: brez posiljatelja samo pair.code/pair.done", 'setOf("pair.code", "pair.done")' in hub),
-    ("hub: sosed ne govori v imenu lokalne naprave", "val p = register.povezavaOd(it); p == null || p is Namestnik" in hub),
+    ("hub: sosed ne govori v imenu lokalne naprave", "register.povezavaOd(it).let { p -> p == null || p is Namestnik }" in hub),
     ("hub: relay ob uporabi samo clani", "it != lastniId && jeClan(it) && register.povezavaOd(it)" in hub),
     ("hub: posredna pot samo clani", "|| !jeClan(did)) continue" in hub),
     ("hub: id drugega soseda ni naprava", "it == sosedId || it !in drugiSosedje" in hub),
