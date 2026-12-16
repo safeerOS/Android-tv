@@ -11,6 +11,12 @@ fun main() {
     check(!ZaslonKodek.jeNastavitev(false, 5) && !ZaslonKodek.jeNastavitev(false, 1)) { "slika ni nastavitev" }
     for (v in 0..31) check(!ZaslonKodek.cakaNaSliko(false, v)) { "H.264 ostane, kot je bil: $v" }
 
+    // Prva rezina slike (stevec slik v dekoderju): glava rezine se zacne z bitom 1; AUD/SEI in nadaljnje rezine ne stejejo.
+    check(ZaslonKodek.jePrvaRezina(false, 5, 0x88) && ZaslonKodek.jePrvaRezina(false, 1, 0x9A)) { "H.264 prva rezina" }
+    check(!ZaslonKodek.jePrvaRezina(false, 1, 0x40)) { "H.264 druga rezina iste slike" }
+    check(!ZaslonKodek.jePrvaRezina(false, 9, 0xF0) && !ZaslonKodek.jePrvaRezina(false, 6, 0x80)) { "H.264 AUD/SEI nista slika" }
+    check(ZaslonKodek.jePrvaRezina(true, 19, 0x80) && !ZaslonKodek.jePrvaRezina(true, 1, 0x00)) { "HEVC prva/nadaljnja rezina" }
+    check(!ZaslonKodek.jePrvaRezina(true, 39, 0x80)) { "HEVC SEI ni slika" }
     // HEVC: vrsta so biti 1-6 prvega bajta (VPS 0x40, SPS 0x42, PPS 0x44, SEI 0x4E, IDR 0x26, navadna slika 0x02).
     check(ZaslonKodek.vrstaEnote(true, 0x40) == 32) { "VPS" }
     check(ZaslonKodek.vrstaEnote(true, 0x42) == 33) { "SPS" }

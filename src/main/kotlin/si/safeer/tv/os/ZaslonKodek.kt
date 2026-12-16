@@ -27,6 +27,13 @@ object ZaslonKodek {
      */
     fun jeRezina(hevc: Boolean, vrsta: Int): Boolean = if (hevc) vrsta in 0..31 else vrsta == 1 || vrsta == 5
 
+    /**
+     * Prva rezina slike: rezina, katere glava se zacne z bitom 1 (H.264 first_mb_in_slice = 0 kot ue(v), HEVC
+     * first_slice_segment_in_pic_flag). [prviBajtGlave] je prvi bajt za glavo enote NAL. Slika z vec rezinami se steje enkrat.
+     */
+    fun jePrvaRezina(hevc: Boolean, vrsta: Int, prviBajtGlave: Int): Boolean =
+        jeRezina(hevc, vrsta) && (prviBajtGlave and 0x80) != 0
+
     /** Toliko slik HEVC sme dekoder dobiti, ne da bi vrnil eno samo, preden recemo, da tega toka ne zna. */
     const val SLIK_BREZ_IZHODA = 60
 

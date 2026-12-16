@@ -721,6 +721,19 @@ class ZaslonOdjemalec(
         }
     }
 
+    /** Ali enote od [od] do [do_] vsebujejo prvo rezino slike ([ZaslonKodek.jePrvaRezina]); pregleda vse enote, ne samo prve. */
+    private fun vsebujePrvoRezino(b: ByteArray, od: Int, do_: Int): Boolean {
+        var i = od
+        while (i in 0 until do_) {
+            val glava = if (i + 2 < do_ && b[i + 2] == 0.toByte()) i + 4 else i + 3
+            val telo = glava + (if (hevc) 2 else 1)
+            if (glava < do_ && ZaslonKodek.jePrvaRezina(hevc, ZaslonKodek.vrstaEnote(hevc, b[glava].toInt()), if (telo < do_) b[telo].toInt() else 0)) return true
+            val naslednji = zacetekNal(b, i + 3)
+            i = if (naslednji in 0 until do_) naslednji else -1
+        }
+        return false
+    }
+
     /** Ali enote od [od] do [do_] vsebujejo kljucno sliko (pred njo so lahko AUD, SEI). */
     private fun vsebujeKljucno(vir: ByteArray, od: Int, do_: Int): Boolean {
         var i = od
@@ -979,7 +992,8 @@ class ZaslonOdjemalec(
         if (zastavice == 0 && casPrvaVDekoder.compareAndSet(false, true)) cas("prva_slika_v_dekoder", "bajti=$dolzina nal=$vrsta")
         // Samo rezine: AUD/SEI gredo v dekoder kot svoje enote, slike pa ne dajo. Stetje vseh enot je stevec »v dekoderju«
         // gnalo v neskoncnost (16. 12. 2026: 700000+), zato je pravilo zastoja (>= 3 slike noter) veljalo vedno.
-        if (zastavice == 0 && ZaslonKodek.jeRezina(hevc, vrsta)) slikNoter++
+        // Vmesnik lahko nosi celo sliko (AUD, SEI, rezine) ali eno samo enoto: stejemo PRVO rezino slike, ne prve enote in ne vsake rezine.
+        if (zastavice == 0 && vsebujePrvoRezino(vir, od, do_)) slikNoter++
         if (hevc && !imaSliko) poslanihSlik++
     }
 

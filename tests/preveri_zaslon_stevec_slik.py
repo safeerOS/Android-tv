@@ -3,7 +3,7 @@
 import pathlib, sys
 k = (pathlib.Path(__file__).resolve().parent.parent / "src/main/kotlin/si/safeer/tv/os/ZaslonOdjemalec.kt").read_text(encoding="utf-8")
 napake = []
-if "if (zastavice == 0 && ZaslonKodek.jeRezina(hevc, vrsta)) slikNoter++" not in k: napake.append("slikNoter ne steje samo rezin")
+if "if (zastavice == 0 && vsebujePrvoRezino(vir, od, do_)) slikNoter++" not in k: napake.append("slikNoter ne steje prve rezine slike")
 if "if (zastavice == 0) slikNoter++" in k: napake.append("slikNoter se steje vse enote")
 for n in napake: print("NAPAKA", n)
 print("stevec slik: v redu" if not napake else "PADLO")
