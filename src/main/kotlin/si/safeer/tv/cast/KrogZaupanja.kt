@@ -311,6 +311,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                 for (id in u.kljuci()) {
                     val z = u.objekt(id) ?: continue
                     val ob = cas(z.stevilo("umaknjeno")) ?: continue
+                    if (ob < 0.001) continue          // nizje(ob) bi bil negativen in zapis clana bi ob nalaganju izginil
                     if (ob <= 0.0) continue
                     val umaknil = z.nizAli("umaknil")
                     val podpis = z.nizAli("podpis")
@@ -372,7 +373,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     // Nepotrjen vnos tik pod umikom (nextafter) bi se ob zapisu na 3 decimalke zaokrozil na cas umika in po zagonu
                     // vrnil napravo: znizamo ga tako, da ostane pod umikom tudi po zaokrozitvi.
                     val nov = umiki[id]?.takeIf { u -> nov0.dodano < u.umaknjeno && Math.round(nov0.dodano * 1000.0) / 1000.0 >= u.umaknjeno && !potrjen(nov0) }
-                        ?.let { u -> nov0.copy(dodano = nizje(u.umaknjeno)) } ?: nov0
+                        ?.let { u -> nov0.copy(dodano = nizje(u.umaknjeno), podpis = "") } ?: nov0     // podpis za spremenjen cas ne velja vec
                     if ((varujUmike || preveriPodpise) && biObudil(nov)) { vrnitve.add(nov); continue }
                     vpisi(nov)
                 }

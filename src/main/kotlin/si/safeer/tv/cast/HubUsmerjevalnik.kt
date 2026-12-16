@@ -2008,6 +2008,7 @@ class HubUsmerjevalnik(
         val hub = izvor.nizAli("hub"); val nonce = izvor.nizAli("nonce"); val podpis = izvor.nizAli("podpis")
         val ts = izvor.stevilo("ts") ?: return false
         if ('\n' in hub || '\n' in posiljatelj || '\n' in cilj) return false     // locilo podatkov za podpis
+        if (hub == lastniId) return false          // nas lasten podpis nam sosed ne sme vrniti v imenu naprave pod nami
         if (hub.isBlank() || hub.length > NAJVEC_IMENA || !Regex("[0-9a-f]{16}").matches(nonce) || podpis.isBlank()) return false
         val zdaj = ura() / 1000.0
         if (Math.abs(zdaj - ts) > MeshIzvor.NAJVEC_RAZLIKA_S) {
