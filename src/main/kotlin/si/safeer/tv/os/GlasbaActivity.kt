@@ -9250,7 +9250,9 @@ class GlasbaActivity : OsActivity() {
         val vprasani = naslovi.indices.filter { nacini[it] != ZdravjeDodatkov.Nacin.PRESKOCI }.flatMap { k -> idji.map { i -> Triple(i, k, 0) } }
             .mapIndexed { j, (i, k, _) -> Triple(i, k, iskanjeDelavec.submit<Stremio.OdgovorTokov> {
                 val t0 = android.os.SystemClock.uptimeMillis()
-                val o = try { Stremio.tokoviZOdzivom(listOf(naslovi[k]), tip, i) } catch (_: Exception) { Stremio.OdgovorTokov(emptyList(), 0, false) }
+                val o = try { Stremio.tokoviZOdzivom(listOf(naslovi[k]), tip, i) } catch (e: Exception) {
+                    // Pregled 16. 12. 2026: izjema ni »ni vsebine« - zabelezi se kot neuspeh dodatka in v dnevniku.
+                    android.util.Log.w("SafeerOsMediji", "tokovi: dodatek ${k} je vrgel ${e.javaClass.simpleName}"); Stremio.OdgovorTokov(emptyList(), 1, false) }
                 // Prazen odgovor tu se ni neuspeh: primerjavo z drugimi dodatki naredimo po zbiranju (spodaj).
                 val izid = ZdravjeDodatkov.izid(o.vprasanih > 0, o.odgovorili, android.os.SystemClock.uptimeMillis() - t0,
                     if (tip in setOf("movie", "series")) OsPravila.ROK_TOKOV_PODALJSAN_MS else rokMs,
@@ -9292,7 +9294,8 @@ class GlasbaActivity : OsActivity() {
             val podaljsanje = tip in setOf("movie", "series")
             // Lastnik 16. 12. 2026: najprej vsebina brez torrenta - brez povezave pocakamo tudi dodatke v premoru (v ozadju),
             // preden gremo na torrent in racunalnike.
-            val vsiKoncani = dodatki.all { (_, f) -> f.isDone }
+            // Pregled 16. 12. 2026: cakamo samo dodatke v nacinu CAKAJ; dodatek v premoru (v ozadju) je ze trikrat zatajil in ne sme vsakic zadrzati izbire do 25 s.
+            val vsiKoncani = cakamo.all { it.isDone }
             if ((usenetKoncan && cakamo.all { it.isDone } && (!podaljsanje || imaPovezavo || vsiKoncani)) ||
                 (if (podaljsanje) OsPravila.rokTokovJeIzteknil(zdaj - zacetek, rok, imaPovezavo, !vsiKoncani) else zdaj - zacetek > rok)) break
             if (prviTok == 0L && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { DebridPravila.stejeKotPrvi(it.vrsta, zDebridom) } }) prviTok = zdaj
@@ -9435,7 +9438,8 @@ class GlasbaActivity : OsActivity() {
                 val vZivo = razred == Stremio.TV
                 val rokT = OsPravila.rokTokovMs(vZivo)
                 val konecT = android.os.SystemClock.uptimeMillis() + (if (vZivo) rokT else OsPravila.ROK_TOKOV_PODALJSAN_MS) + 500
-                val t = if (enote.size == 1) (try { tokoviVzporedno(tip, id, rokT, najprej = Stremio.razstavi(sk)?.first) } catch (_: Exception) { emptyList() })
+                val t = if (enote.size == 1) (try { tokoviVzporedno(tip, id, rokT, najprej = Stremio.razstavi(sk)?.first) } catch (e: Exception) {
+                        android.util.Log.w("SafeerOsMediji", "tokovi: poizvedba je vrgla ${e.javaClass.simpleName}"); Stremio.zadnjiIzpad.set(System.currentTimeMillis()); emptyList() })
                     else enote.map { (t1, i1) -> iskanjeDelavec.submit<List<Stremio.Tok>> { try { tokoviVzporedno(t1, i1, rokT) } catch (_: Exception) { emptyList() } } }
                         .flatMap { f -> try { f.get((konecT - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1), java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Exception) { emptyList() } }.distinctBy { it.url }
                 // Metapodatki so medtem navadno ze prisli: serija z epizodami se odpre kot serija (ne kot film).
@@ -13161,20 +13165,26 @@ class GlasbaActivity : OsActivity() {
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
             // »p2p«: uporabnik je opozorilo o roju na tej napravi potrdil ([opozoriPredRojem]) ali film naprava ze hrani.
             // Tekma (samo prvi pomocnik): do 3 torrentov hkrati; zmaga prvi z metapodatki, poraznike pospravimo. Sicer en torrent.
-            val tek = if (k == 0 && tekmeci.size > 1) tekmeci else listOf(Triple(magnet, datoteka, velikost))
+            var tek = if (k == 0 && tekmeci.size > 1) tekmeci else listOf(Triple(magnet, datoteka, velikost))
+            val pospravljeno = java.util.concurrent.atomic.AtomicBoolean(false)
             val zmaga = java.util.concurrent.atomic.AtomicBoolean(false)
             val neuspeli = java.util.concurrent.atomic.AtomicInteger(0)
             // Pregled: pospravimo samo torrente, ki jih je dodala tekma sama - kar je pomocnik imel ze prej (lastnikov ali tujega ogleda), se ne dotaknemo.
             val prejSeznam = java.util.concurrent.atomic.AtomicReference<Set<String>?>(null)
             fun zazeniTekmo() = tek.forEach { (magnet, datoteka, _) -> link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
-                if (isFinishing) return@Odgovor
+                if (isFinishing) {
+                    // Zaslon je zaprt med tekmo: poraznikov (in morebitnih drugih) ne pustimo na pomocniku.
+                    if (tek.size > 1 && pospravljeno.compareAndSet(false, true)) pospraviPoraznike(r, tek.map { it.first }, null, prejSeznam.get())
+                    return@Odgovor
+                }
                 val podatki = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
                 val srv = podatki?.optJSONObject("server")
                 if (podatki == null || srv == null) {
                     if (neznanoDejanje(izid, napaka)) NE_ZNA_TORRENTA += r.id
-                    zadnjaNapaka = izid?.optString("code")?.ifBlank { null } ?: izid?.optString("message") ?: napaka
-                    merim("racunalnik $ime ne more: $zadnjaNapaka")
+                    val napakaT = izid?.optString("code")?.ifBlank { null } ?: izid?.optString("message") ?: napaka
+                    merim("racunalnik $ime ne more: $napakaT")
                     if (neuspeli.incrementAndGet() == tek.size && !zmaga.get()) {
+                        zadnjaNapaka = napakaT   // koda velja samo, ce je odpovedal VSAK torrent (ne naklucni poraznik)
                         SLABI_POMOCNIKI += r.id
                         if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, null, prejSeznam.get())
                         poskusi(k + 1)
@@ -13190,6 +13200,8 @@ class GlasbaActivity : OsActivity() {
             if (tek.size > 1) link.ukaz(r.id, "magnet.list", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
                 prejSeznam.set(izid?.optJSONObject("data")?.optJSONArray("items")?.let { a ->
                     (0 until a.length()).mapNotNull { btih(a.optJSONObject(it)?.optString("magnet").orEmpty())?.lowercase() }.toSet() })
+                // Brez posnetka seznama ne bi mogli varno pospraviti poraznikov: raje en torrent kot trije, ki ostanejo na pomocniku.
+                if (prejSeznam.get() == null) { merim("seznam pomocnika ni na voljo - poskusam en torrent"); tek = tek.take(1) }
                 zazeniTekmo()
             }) else zazeniTekmo()
         }
