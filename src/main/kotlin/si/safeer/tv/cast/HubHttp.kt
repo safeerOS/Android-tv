@@ -272,7 +272,7 @@ internal fun HubUsmerjevalnik.odgovoriNaprave(zahteva: HubStreznik.Zahteva, pot:
         val deviceId = napravaZeZetona(zahteva.glave["x-safeer-token"])
             ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
         val odsli = odidi(deviceId)
-        if (deviceId !in odsli) return HubStreznik.Odgovor(409, napakaJson("Naprava je ostala v krogu.", "umik_ni_uspel"))   // odjemalec gleda kodo 200
+        if (deviceId !in odsli) return HubStreznik.Odgovor(409, napakaJson("Naprava je ostala v krogu.", "umik_zavrnjen"))   // odjemalec gleda kodo 200
         val z = JsonLahki.Zapis().logicno("left", true)
         return HubStreznik.Odgovor(200, z.stevilo("count", odsli.size.toDouble()).toString())
     }
