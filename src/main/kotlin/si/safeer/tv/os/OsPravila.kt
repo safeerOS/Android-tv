@@ -2203,6 +2203,15 @@ object OsPravila {
     fun rokTokovMs(vZivo: Boolean): Long = if (vZivo) 7_000L else 6_000L
 
     /**
+     * Lastnik 16. 12. 2026 (Jexi): dodatki s povezavami za predvajanje (streaming) odgovorijo pocasneje od 6 s, zato je izbira
+     * ostala pri torrentih (107) in film ni stekel. Rok 6 s velja, ko je ze kaj predvajljivega po povezavi; sicer pocakamo
+     * na dodatke, ki se odgovarjajo, do [ROK_TOKOV_PODALJSAN_MS] (torrent brez debrida je najpocasnejsa pot).
+     */
+    const val ROK_TOKOV_PODALJSAN_MS = 25_000L
+    fun rokTokovJeIzteknil(preteklo: Long, rok: Long, imaPovezavo: Boolean, kdoSeCaka: Boolean): Boolean =
+        preteklo > rok && (imaPovezavo || !kdoSeCaka || preteklo > ROK_TOKOV_PODALJSAN_MS)
+
+    /**
      * Naloga 88: izid prve strani kataloga za dnevnik: [vnosov] (null = izpad), [koda] HTTP zadnjega zahtevka (0 = brez),
      * [varovalka] = dodatek je izklopljen, ker zapored ne odgovarja.
      */

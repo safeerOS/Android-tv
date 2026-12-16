@@ -1189,6 +1189,11 @@ private fun preizkusTv88() {
     preveriEnako("samo dodatki: debrid aktiven ga izklopi", false, OsPravila.samoDodatkiIzbran(true, false, true))
     preveriEnako("samo dodatki: brez oznake ni", false, OsPravila.samoDodatkiIzbran(false, false, false))
     preveriEnako("88: film 6 s (lastnik 14. 12. 2026)", 6_000L, OsPravila.rokTokovMs(false))
+    // 16. 12. 2026 (Jexi): brez povezave za predvajanje pocakamo pocasne dodatke do 25 s; z povezavo velja 6 s.
+    preveriEnako("rok: v 6 s se ne konca, ce ni povezave in dodatek se odgovarja", false, OsPravila.rokTokovJeIzteknil(7_000L, 6_000L, false, true))
+    preveriEnako("rok: z povezavo se konca po 6 s", true, OsPravila.rokTokovJeIzteknil(7_000L, 6_000L, true, true))
+    preveriEnako("rok: ce nihce vec ne odgovarja, se konca po 6 s", true, OsPravila.rokTokovJeIzteknil(7_000L, 6_000L, false, false))
+    preveriEnako("rok: najvec 25 s", true, OsPravila.rokTokovJeIzteknil(25_001L, 6_000L, false, true))
     preveriEnako("88: katalog z vnosi", "30 vnosov", OsPravila.izidKataloga(30, 200, false))
     preveriEnako("88: katalog prazen", "prazno (dodatek je odgovoril brez vnosov)", OsPravila.izidKataloga(0, 200, false))
     preveriEnako("88: katalog 404", "prazno (dodatek je odgovoril brez vnosov, 404)", OsPravila.izidKataloga(0, 404, false))

@@ -9252,7 +9252,8 @@ class GlasbaActivity : OsActivity() {
                 val t0 = android.os.SystemClock.uptimeMillis()
                 val o = try { Stremio.tokoviZOdzivom(listOf(naslovi[k]), tip, i) } catch (_: Exception) { Stremio.OdgovorTokov(emptyList(), 0, false) }
                 // Prazen odgovor tu se ni neuspeh: primerjavo z drugimi dodatki naredimo po zbiranju (spodaj).
-                val izid = ZdravjeDodatkov.izid(o.vprasanih > 0, o.odgovorili, android.os.SystemClock.uptimeMillis() - t0, rokMs,
+                val izid = ZdravjeDodatkov.izid(o.vprasanih > 0, o.odgovorili, android.os.SystemClock.uptimeMillis() - t0,
+                    if (tip in setOf("movie", "series")) OsPravila.ROK_TOKOV_PODALJSAN_MS else rokMs,
                     o.tokovi.count { Stremio.jePredvajljiv(it) }, 0)
                 izidi[j] = izid
                 Stremio.zabeleziZdravje(naslovi[k], izid)
@@ -9285,7 +9286,10 @@ class GlasbaActivity : OsActivity() {
         while (true) {
             val zdaj = android.os.SystemClock.uptimeMillis()
             val usenetKoncan = usenet == null || usenet.isDone
-            if ((usenetKoncan && cakamo.all { it.isDone }) || zdaj - zacetek > rok) break
+            val imaPovezavo = tip in setOf("movie", "series") && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { it.vrsta == "url" && Stremio.jePredvajljiv(it) } }
+            val podaljsanje = tip in setOf("movie", "series")
+            if ((usenetKoncan && cakamo.all { it.isDone }) ||
+                (if (podaljsanje) OsPravila.rokTokovJeIzteknil(zdaj - zacetek, rok, imaPovezavo, cakamo.any { !it.isDone }) else zdaj - zacetek > rok)) break
             if (prviTok == 0L && dodatki.any { (_, f) -> f.isDone && tokoviDodatka(f).any { DebridPravila.stejeKotPrvi(it.vrsta, zDebridom) } }) prviTok = zdaj
             if (prviTok != 0L && zdaj - prviTok > cakaj && usenetKoncan) break
             try { Thread.sleep(40) } catch (_: InterruptedException) { break }
