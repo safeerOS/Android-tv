@@ -2001,14 +2001,24 @@ class HubUsmerjevalnik(
         val ts = izvor.stevilo("ts") ?: return false
         if (hub.isBlank() || hub.length > NAJVEC_IMENA || !Regex("[0-9a-f]{16}").matches(nonce) || podpis.isBlank()) return false
         val zdaj = ura() / 1000.0
-        if (Math.abs(zdaj - ts) > MeshIzvor.NAJVEC_RAZLIKA_S) return false
-        if (!krog.preveriPodpis(hub, MeshIzvor.podatki(hub, posiljatelj, cilj, ts, nonce, msg), podpis)) return false
+        if (Math.abs(zdaj - ts) > MeshIzvor.NAJVEC_RAZLIKA_S) {
+            android.util.Log.w("SafeerHubMesh", "mesh: izvor zavrnjen, ura se razlikuje za ${Math.round(zdaj - ts)} s")
+            return false
+        }
+        return krog.preveriPodpis(hub, MeshIzvor.podatki(hub, posiljatelj, cilj, ts, nonce, msg), podpis)
+    }
+
+    /**
+     * Nonce zabelezimo SELE, ko je sporocilo sprejeto (sosed s podpisanimi, a zavrnjenimi sporocili ne more izprazniti
+     * predpomnilnika). Poln predpomnilnik zavrne novo, starih vnosov ne izrine: ponovitve ostanejo zavrnjene.
+     */
+    private fun nonceNov(izvor: JsonLahki.Pogled): Boolean {
+        val zdaj = ura() / 1000.0
         synchronized(videniNonce) {
             val iztek = zdaj - MeshIzvor.ZADRZI_NONCE_S
             videniNonce.entries.removeAll { it.value < iztek }
-            val kljuc = "$hub:$nonce"
-            if (kljuc in videniNonce) return false
-            while (videniNonce.size >= MeshIzvor.NAJVEC_NONCE) videniNonce.remove(videniNonce.keys.first())
+            val kljuc = izvor.nizAli("hub") + ":" + izvor.nizAli("nonce")
+            if (kljuc in videniNonce || videniNonce.size >= MeshIzvor.NAJVEC_NONCE) return false
             videniNonce[kljuc] = zdaj
         }
         return true
@@ -2127,7 +2137,7 @@ class HubUsmerjevalnik(
                 if (izvor != null && !izvorVeljaven(izvor, cilj, msg, posiljatelj)) return null
                 if (tovor.logicno("relay") == true) {
                     // Relay brez veljavnega podpisa se zavrne vedno; podpisati je moral sosed, ki nas prosi.
-                    if (izvor == null || izvor.nizAli("hub") != sosedId) return null
+                    if (izvor == null || izvor.nizAli("hub") != sosedId || !nonceNov(izvor)) return null
                     // En vmesni skok: samo napravi, ki je NEPOSREDNO pri nasem drugem sosedu, in samo v imenu
                     // naprave, ki je lokalno pri sosedu, ki prosi. Nikoli se enkrat naprej.
                     if (!pomagaVarno()) return null           // uporabnik pomoci drugim napravam ni dovolil
@@ -2153,7 +2163,7 @@ class HubUsmerjevalnik(
                 val sosedovaLokalna = posiljatelj.isBlank() || posiljatelj == sosedId || synchronized(kljucnica) { posiljatelj in (sosedNaprave[sosedId] ?: emptySet()) }
                 if (izvor != null) {
                     val pricakovan = if (sosedovaLokalna) sosedId else synchronized(kljucnica) { zadnjiRelay[sosedId]?.get(posiljatelj)?.nizAli("hub") }
-                    if (pricakovan.isNullOrBlank() || izvor.nizAli("hub") != pricakovan) return null
+                    if (pricakovan.isNullOrBlank() || izvor.nizAli("hub") != pricakovan || !nonceNov(izvor)) return null
                 } else if (!sosedovaLokalna) return null     // prehod: nepodpisano samo za napravo, ki je neposredno pri sosedu
                 posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
                 return null
