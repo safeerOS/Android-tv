@@ -18,6 +18,12 @@ object MagnetPravila {
     const val NAJVEC_REZERVNIH_TORRENTOV = 2
     // Lastnik 16. 12. 2026: cakanje mora biti kratko. Pomocnik, ki ima metapodatke, jih dobi v nekaj sekundah (testni PC: 3 s).
     fun rokPomocnika(k: Int): Long = if (k == 0) 20_000L else 10_000L
+    /** Lastnik 16. 12. 2026: pomocnik hkrati poskusi do toliko torrentov iste izdaje; prvi, ki dobi podatke, predvaja (soglasje o roju velja za vse). */
+    const val NAJVEC_HKRATI = 3
+    /** Poraznik tekme na pomocniku se odstrani; kar je pomocnik ze v celoti prenesel ali ima oznaceno »obdrzi«, ni nase (ne brisemo tujega). */
+    fun poraznikZaBrisanje(hash: String, tekmeci: Set<String>, zmagovalec: String, koncan: Boolean, obdrzan: Boolean): Boolean =
+        hash.lowercase() in tekmeci && hash.lowercase() != zmagovalec.lowercase() && !koncan && !obdrzan
+
     /** Druge naprave v krogu (telefon): ce v tem roku ne javijo pripravljenosti, gre naslednji torrent (prej do 150 s). */
     const val ROK_DRUGE_NAPRAVE_MS = 20_000L
     /** Brez debrida torrent prihaja iz roja: velike datoteke (remux 24 GB) se pocasi zacnejo, zato gredo manjse (do te meje) naprej. */

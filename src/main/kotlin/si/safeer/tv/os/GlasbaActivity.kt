@@ -11992,8 +11992,12 @@ class GlasbaActivity : OsActivity() {
                     // Grok 9, Z2 (lastnik 23. 10.: brez debrida opozorilo, PREDEN se naprava poveze z rojem): tudi torrent iz
                     // kataloga in povratek po napaki debrida gresta v roj sele po opozorilu ([opozoriPredRojem]).
                     val naslednji = { rezerve.firstOrNull { it.vrsta == "torrent" }?.let { odpri(it, rezerve.filter { x -> x !== it }); true } ?: false }
-                    val brez = { opozoriPredRojem(t.url) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
-                        velikost = (TokIzbira.opisi(t.ime + " " + t.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong(), naslednji = naslednji) } }
+                    fun bajti(x: Stremio.Tok) = (TokIzbira.opisi(x.ime + " " + x.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong()
+                    // Lastnik 16. 12. 2026 (Jexi): pomocnik hkrati poskusi do 3 torrentov in predvaja prvega, ki dobi podatke; eno soglasje velja za vse tri.
+                    val tekmeci = (listOf(t) + rezerve.filter { it.vrsta == "torrent" }).take(MagnetPravila.NAJVEC_HKRATI).map { Triple(it.url, it.datoteka, bajti(it)) }
+                    val tekma = tekmeci.size > 1 && racunalnikiZaPomoc().isNotEmpty()
+                    val brez = { opozoriPredRojem(t.url, skupina = if (tekma) tekmeci.map { it.first } else emptyList()) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
+                        velikost = bajti(t), naslednji = if (tekma) null else naslednji, tekmeci = if (tekma) tekmeci else emptyList()) } }
                     fun prekTorrenta() {
                         // Naloga 119: s kljucem TorBox gre torrent prek TorBoxa (zasebnost, hitrejsi tok); brez kljuca obstojeca pot.
                         if (aktivniDebrid() != null) prekDebrida(t.url, t.datoteka, { cdn -> odpri(t.copy(vrsta = "url", url = cdn, glave = emptyMap())) }, brez)
@@ -13109,7 +13113,9 @@ class GlasbaActivity : OsActivity() {
                                        /** Velikost datoteke po opisu toka (bajti), 0 = neznana. */
                                        velikost: Long = 0L,
                                        /** Torrent ni stekel nikjer (pomocniki in TV): poskusi naslednji torrent iste izdaje; true = poskusen. */
-                                       naslednji: (() -> Boolean)? = null) {
+                                       naslednji: (() -> Boolean)? = null,
+                                       /** Torrenti iste izdaje, ki jih izbrani pomocnik poskusi hkrati (magnet, datoteka, velikost): prvi z metapodatki zmaga. */
+                                       tekmeci: List<Triple<String, Int, Long>> = emptyList()) {
         if (prednost.isBlank()) { GlasbaStoritev.merimOd = android.os.SystemClock.uptimeMillis(); merim("izbran torrent, racunalnikov v krogu: ${racunalnikiZaPomoc().size}") }
         // Racunalnika, ki je ze odgovoril, da pretakanja torrentov ne pozna (Safeer za Windows), ne sprasujemo znova.
         val vsi = racunalnikiZaPomoc().filter { it.id !in NE_ZNA_TORRENTA }
@@ -13128,7 +13134,7 @@ class GlasbaActivity : OsActivity() {
                 val izbran = MagnetPravila.izberiPomocnika(znajo.map { it.id }, zeIma, SLABI_POMOCNIKI, proste)?.let { id -> znajo.firstOrNull { it.id == id } }
                 merim("racunalnik izbran: ${izbran?.ime ?: "nobeden"}")
                 // Noben racunalnik ne zna: "prednost" je ta naprava sama (ni v seznamu racunalnikov) - gremo naravnost naprej.
-                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost, naslednji)
+                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost, naslednji, tekmeci)
             }
             for (r in vsi) {
                 link.ukaz(r.id, "host.info", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
@@ -13154,7 +13160,11 @@ class GlasbaActivity : OsActivity() {
             val ime = DatotekeActivity.lepoIme(r.ime).ifBlank { r.id }
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
             // »p2p«: uporabnik je opozorilo o roju na tej napravi potrdil ([opozoriPredRojem]) ali film naprava ze hrani.
-            link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
+            // Tekma (samo prvi pomocnik): do 3 torrentov hkrati; zmaga prvi z metapodatki, poraznike pospravimo. Sicer en torrent.
+            val tek = if (k == 0 && tekmeci.size > 1) tekmeci else listOf(Triple(magnet, datoteka, velikost))
+            val zmaga = java.util.concurrent.atomic.AtomicBoolean(false)
+            val neuspeli = java.util.concurrent.atomic.AtomicInteger(0)
+            for ((magnet, datoteka, _) in tek) link.ukaz(r.id, "magnet.stream", org.json.JSONObject().put("uri", magnet).put("p2p", true).apply { if (datoteka >= 0) put("file", datoteka); opisVZahtevo(this, opisZa(sk, naslov)) }, MagnetPravila.rokPomocnika(k), LinkOdjemalec.Odgovor { izid, napaka ->
                 if (isFinishing) return@Odgovor
                 val podatki = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
                 val srv = podatki?.optJSONObject("server")
@@ -13162,16 +13172,37 @@ class GlasbaActivity : OsActivity() {
                     if (neznanoDejanje(izid, napaka)) NE_ZNA_TORRENTA += r.id
                     zadnjaNapaka = izid?.optString("code")?.ifBlank { null } ?: izid?.optString("message") ?: napaka
                     merim("racunalnik $ime ne more: $zadnjaNapaka")
-                    SLABI_POMOCNIKI += r.id
-                    poskusi(k + 1)
+                    if (neuspeli.incrementAndGet() == tek.size && !zmaga.get()) { SLABI_POMOCNIKI += r.id; poskusi(k + 1) }
                     return@Odgovor
                 }
+                if (!zmaga.compareAndSet(false, true)) return@Odgovor   // poznejsi poraznik: pospravi zmagovalec
                 merim("racunalnik $ime pripravljen")
                 SLABI_POMOCNIKI -= r.id
                 predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji)
+                if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, magnet)
             })
         }
         poskusi(0)
+    }
+
+    /**
+     * Po tekmi torrentov na pomocniku: poraznike (se ne dokoncane in neobdrzane) odstranimo, da se ne prenasajo v ozadju.
+     * Dvakrat: takoj in cez 45 s (poraznik, ki je metapodatke dobil sele pozneje, se v seznamu pojavi kasneje).
+     */
+    private fun pospraviPoraznike(r: LinkOdjemalec.Naprava, magneti: List<String>, zmagovalec: String) {
+        val hashi = magneti.mapNotNull { btih(it)?.lowercase() }.toSet()
+        val zm = btih(zmagovalec)?.lowercase() ?: return
+        fun krog() = link.ukaz(r.id, "magnet.list", org.json.JSONObject(), 8_000, LinkOdjemalec.Odgovor { izid, _ ->
+            val a = izid?.optJSONObject("data")?.optJSONArray("items")
+            for (i in 0 until (a?.length() ?: 0)) {
+                val t = a!!.optJSONObject(i) ?: continue
+                val h = btih(t.optString("magnet")) ?: continue
+                if (t.has("id") && MagnetPravila.poraznikZaBrisanje(h, hashi, zm, t.optBoolean("finished"), t.optBoolean("keep")))
+                    link.ukaz(r.id, "magnet.remove", org.json.JSONObject().put("id", t.optInt("id")), 20_000, LinkOdjemalec.Odgovor { _, _ -> merim("poraznik tekme odstranjen") })
+            }
+        })
+        krog()
+        glavna.postDelayed({ if (!isFinishing) krog() }, 45_000)
     }
 
     /** Tok, ki ga pretaka naprava v Linku (racunalnik ali Safeer OS na telefonu, tablici, TV): pripet streznik + pot. */
@@ -13216,11 +13247,14 @@ class GlasbaActivity : OsActivity() {
      * debrida, opozorilo kot pri magnet povezavi ([MagnetActivity]): privzeto Preklici, »Dodaj TorBox« samo brez storitve.
      * Potrditev velja za ta torrent do konca procesa (isti seznam kot MagnetActivity).
      */
-    private fun opozoriPredRojem(magnet: String, zapriPredvajalnik: Boolean = false, naprej: () -> Unit) {
+    private fun opozoriPredRojem(magnet: String, zapriPredvajalnik: Boolean = false,
+                                 /** Tekma torrentov na pomocniku: eno soglasje velja za vse (do [MagnetPravila.NAJVEC_HKRATI]). */
+                                 skupina: List<String> = emptyList(), naprej: () -> Unit) {
         val hash = MagnetMotor.hash(magnet) ?: btih(magnet)
-        if (hash != null && hash in MagnetActivity.potrjenP2p) { naprej(); return }
-        val b = AlertDialog.Builder(this).setTitle(R.string.magnet_p2p_naslov).setMessage(R.string.magnet_p2p_opis)
-            .setPositiveButton(R.string.magnet_p2p_vseeno) { _, _ -> hash?.let { MagnetActivity.potrjenP2p.add(it) }; naprej() }
+        val hashi = skupina.mapNotNull { MagnetMotor.hash(it) ?: btih(it) }.ifEmpty { listOfNotNull(hash) }
+        if (hashi.isNotEmpty() && MagnetActivity.potrjenP2p.containsAll(hashi)) { naprej(); return }
+        val b = AlertDialog.Builder(this).setTitle(R.string.magnet_p2p_naslov).setMessage(if (hashi.size > 1) R.string.magnet_p2p_opis_vec else R.string.magnet_p2p_opis)
+            .setPositiveButton(R.string.magnet_p2p_vseeno) { _, _ -> MagnetActivity.potrjenP2p.addAll(hashi); naprej() }
             .setNegativeButton(android.R.string.cancel, null)
         if (Debrid.aktivna(this) == null) b.setNeutralButton(R.string.magnet_p2p_dodaj) { _, _ -> nastavitveDebrida() }
         val okno = b.create()

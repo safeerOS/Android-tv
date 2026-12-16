@@ -46,6 +46,7 @@
     <string name="magnet_pritisni_odpri">Prüfe den Link und drücke Öffnen.</string>
     <string name="magnet_p2p_naslov">Deine IP-Adresse wird sichtbar</string>
     <string name="magnet_p2p_opis">Ohne Debrid-Dienst verbindet sich Safeer direkt mit den anderen Teilnehmern dieses Torrents, und alle im Schwarm sehen deine IP-Adresse. Mit TorBox (oder Real-Debrid, AllDebrid) lädt der Dienst den Torrent, du erhältst nur den Stream – deine IP-Adresse bleibt verborgen.</string>
+    <string name="magnet_p2p_opis_vec">Ohne Debrid-Dienst verbindet sich Safeer direkt mit den anderen Teilnehmern von bis zu drei Torrents dieses Films (er probiert sie gleichzeitig), und alle in deren Schwärmen sehen deine IP-Adresse. Mit TorBox (oder Real-Debrid, AllDebrid) lädt der Dienst den Torrent, du erhältst nur den Stream – deine IP-Adresse bleibt verborgen.</string>
     <string name="magnet_p2p_vseeno">Trotzdem direkt verbinden</string>
     <string name="os_p2p_diagnostika">Diagnose: nur P2P auf diesem Gerät (Entwicklertest)</string>
     <string name="magnet_p2p_dodaj">TorBox hinzufügen</string>
