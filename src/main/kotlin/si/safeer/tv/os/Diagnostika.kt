@@ -53,4 +53,7 @@ object Diagnostika {
 
     /** Z3 v zivo: torrent odprtega filma na tej napravi po samodejni poti ([DiagnostikaPravila.P2P_SAMO]). */
     fun samoP2p(c: Context): Boolean = vklopljena(c, DiagnostikaPravila.P2P_SAMO)
+
+    /** Preizkus kazalca kot podatka ([DiagnostikaPravila.ZASLON_KAZALEC]): samo adb, z rokom, privzeto izklopljeno. */
+    fun zaslonKazalec(c: Context): Boolean = vklopljena(c, DiagnostikaPravila.ZASLON_KAZALEC)
 }

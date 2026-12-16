@@ -463,7 +463,11 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // Lastnik 30. 11. 2026 (»ne pokaze se kazalec miske«): izmerjeno - racunalnik je z "kazalec" zajemal brez kazalca
         // (x11grab -draw_mouse 0), TV pa ni prejel nobenega sporocila kazalca (logcat brez »kazalec: sporocilo« po premiku
         // miske). Dokler pot kazalca kot podatka ni dokazana na napravi, "kazalec" NE oglasimo: racunalnik ga narise v video.
-        zahteva.put("caps", org.json.JSONArray().put("handoff").put("gop"))
+        // 16. 12. 2026: racunalnik s KMS zajemom kazalca ne zajame in KMS izbere samo gledalcu s "kazalec". Dokler izris na
+        // napravi ni dokazan, zmoznost oglasimo samo z diagnostiko (adb, z rokom): za uporabnike se nic ne spremeni.
+        val zmoznosti = org.json.JSONArray().put("handoff").put("gop")
+        if (Diagnostika.zaslonKazalec(this)) { zmoznosti.put("kazalec"); android.util.Log.i("SafeerZaslon", "kazalec: zmoznost oglasena (diagnostika)") }
+        zahteva.put("caps", zmoznosti)
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
         zahteva.put("net", omrezje)
         // Kodeki slike po prednosti: HEVC (isti videz, manj podatkov), ce ga ta naprava strojno dekodira v tej velikosti.
