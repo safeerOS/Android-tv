@@ -41,7 +41,26 @@ object Pin {
         val zaupnik = Zaupnik(normaliziraj(odtis))
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(zaupnik), java.security.SecureRandom())
-        return ctx.socketFactory to zaupnik
+        return SamoTls12(ctx.socketFactory) to zaupnik
+    }
+
+    /** Suricode 16. 12. 2026: tovarna za HttpsURLConnection prej ni omejila protokolov; zdaj samo TLS 1.2 in 1.3 (kot HubTls, CastSeja). */
+    private class SamoTls12(private val d: SSLSocketFactory) : SSLSocketFactory() {
+        private fun p(s: java.net.Socket): java.net.Socket {
+            (s as? javax.net.ssl.SSLSocket)?.let { t ->
+                val v = t.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }
+                if (v.isNotEmpty()) t.enabledProtocols = v.toTypedArray()
+            }
+            return s
+        }
+        override fun getDefaultCipherSuites(): Array<String> = d.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = d.supportedCipherSuites
+        override fun createSocket(s: java.net.Socket, h: String, port: Int, a: Boolean): java.net.Socket = p(d.createSocket(s, h, port, a))
+        override fun createSocket(h: String, port: Int): java.net.Socket = p(d.createSocket(h, port))
+        override fun createSocket(h: String, port: Int, la: java.net.InetAddress, lp: Int): java.net.Socket = p(d.createSocket(h, port, la, lp))
+        override fun createSocket(a: java.net.InetAddress, port: Int): java.net.Socket = p(d.createSocket(a, port))
+        override fun createSocket(a: java.net.InetAddress, port: Int, la: java.net.InetAddress, lp: Int): java.net.Socket = p(d.createSocket(a, port, la, lp))
+        override fun createSocket(): java.net.Socket = p(d.createSocket())
     }
 
     /** Ime gostitelja ne pove nicesar (IP v domacem omrezju); odtis je edina resnica. */
