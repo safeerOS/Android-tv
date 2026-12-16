@@ -11999,7 +11999,7 @@ class GlasbaActivity : OsActivity() {
                     fun bajti(x: Stremio.Tok) = (TokIzbira.opisi(x.ime + " " + x.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong()
                     // Lastnik 16. 12. 2026 (Jexi): pomocnik hkrati poskusi do 3 torrentov in predvaja prvega, ki dobi podatke; eno soglasje velja za vse tri.
                     val tekmeci = (listOf(t) + rezerve.filter { it.vrsta == "torrent" }).take(MagnetPravila.NAJVEC_HKRATI).filter { (MagnetMotor.hash(it.url) ?: btih(it.url)) != null }.map { Triple(it.url, it.datoteka, bajti(it)) }
-                    val tekma = tekmeci.size > 1 && tekmeci.first().first == t.url && racunalnikiZaPomoc().isNotEmpty()
+                    val tekma = tekmeci.size > 1 && tekmeci.first().first == t.url && racunalnikiZaPomoc().any { it.id !in NE_ZNA_TORRENTA }
                     val brez = { opozoriPredRojem(t.url, skupina = if (tekma) tekmeci.map { it.first } else emptyList()) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
                         velikost = bajti(t), naslednji = if (tekma) null else naslednji, tekmeci = if (tekma) tekmeci else emptyList()) } }
                     fun prekTorrenta() {

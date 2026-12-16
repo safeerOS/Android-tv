@@ -80,7 +80,12 @@ object ZaupanjeZaslona {
         OzjiKrogPravila.vKrogu(si.safeer.tv.cast.Dostop.zmoznosti(ctx, id), si.safeer.tv.cast.Dostop.jeTaNaprava(ctx, id))
     } catch (_: Throwable) { false }
 
-    fun zaupano(ctx: Context, id: String): Boolean = DeljenjePravila.zaupano(vedno(ctx, id), vKrogu(ctx, id))
+    /** Lastnik 16. 12. 2026 (stikala dostopa so samostojna): »Vedno dovoli« velja samo, dokler ima naprava ZASLON; sama pa je vedno v krogu. */
+    fun imaZaslon(ctx: Context, id: String): Boolean = try {
+        si.safeer.tv.cast.Dostop.jeTaNaprava(ctx, id) || si.safeer.tv.cast.DostopPravila.Zmoznost.ZASLON in si.safeer.tv.cast.Dostop.zmoznosti(ctx, id)
+    } catch (_: Throwable) { false }
+
+    fun zaupano(ctx: Context, id: String): Boolean = DeljenjePravila.zaupano(vedno(ctx, id), vKrogu(ctx, id) && imaZaslon(ctx, id))
 
     /** Ali v obvestilu deljenja ponudimo »Vedno dovoli«. */
     fun ponudi(ctx: Context, id: String): Boolean = DeljenjePravila.ponudiZaupanje(vKrogu(ctx, id), vedno(ctx, id),
@@ -114,7 +119,8 @@ object ZaupanjeZaslona {
             val prej = zapis(ctx)
             if (prej.isEmpty()) return
             val ostane = DeljenjePravila.zaupanjaVKrogu(prej) { j ->
-                OzjiKrogPravila.vKrogu(si.safeer.tv.cast.Dostop.zmoznostiJedra(ctx, j), false)
+                val z = si.safeer.tv.cast.Dostop.zmoznostiJedra(ctx, j)
+                OzjiKrogPravila.vKrogu(z, false) && si.safeer.tv.cast.DostopPravila.Zmoznost.ZASLON in z   // brez ZASLON zaupanje ne ostane
             }
             if (ostane == prej) return
             prefs.edit().putStringSet(KLJUC, HashSet(ostane)).apply()

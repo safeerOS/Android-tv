@@ -9,5 +9,8 @@ for f in ("os/NapraveActivity.kt", "cast/DostopShramba.kt", "cast/DostopPravila.
 n = (r / "os/NapraveActivity.kt").read_text()
 if "izbrano[i] = da }" not in n: napake.append("stikalo se ne nastavi samo")
 if "setItemChecked(j, mora)" in n: napake.append("okno spet samo prekljukava stikala")
+zz = (r / "link/ZaupanjeZaslona.kt").read_text()
+if "vKrogu(ctx, id) && imaZaslon(ctx, id)" not in zz: napake.append("Vedno dovoli velja tudi brez ZASLON")
+if "ZASLON in z   // brez ZASLON zaupanje ne ostane" not in zz: napake.append("pocisti ne brise zaupanja ob odvzemu ZASLON")
 print("\n".join(napake) or "stikala dostopa: samostojna, v redu")
 sys.exit(1 if napake else 0)
