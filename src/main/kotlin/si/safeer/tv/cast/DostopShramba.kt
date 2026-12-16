@@ -155,8 +155,8 @@ object DostopShramba {
     } catch (_: Throwable) { false }
 
     /**
-     * Uporabnik je napravi [id] dolocil dostop; prazen nabor = brez dostopa. Ozji krog ([DostopPravila.ozjiKrog]): vsak
-     * neprazen nabor vkljucuje datoteke in zaslon z upravljanjem. Vrne (jedro, shranjen nabor) ali null, ce ni sprememba
+     * Uporabnik je napravi [id] dolocil dostop; prazen nabor = brez dostopa. Vsaka zmoznost je samostojna (lastnik 16. 12. 2026;
+     * prej je neprazen nabor silil datoteke in zaslon). Vrne (jedro, shranjen nabor) ali null, ce ni sprememba
      * mogoca (ta naprava sama, oznaka z drugim kljucem).
      */
     fun nastavi(ctx: Context, id: String, dano: Set<Zmoznost>): Pair<String, Set<Zmoznost>>? {
@@ -164,7 +164,7 @@ object DostopShramba {
         val j = jedro(ctx, id)
         // Oznaka, pod katero je v krogu drug kljuc, kot ga izkazuje: ni naprava, ki ji je mogoce kaj odpreti.
         if (j.isBlank()) return null
-        val novo = DostopPravila.ozjiKrog(dano)
+        val novo = dano
         synchronized(this) {
             val m = nalozen(ctx)
             m[j] = novo

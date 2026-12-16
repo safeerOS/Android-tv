@@ -253,10 +253,6 @@ fun main() {
             p.clanKroga("n-cccccccccccccccc", { it == "n-cccccccccccccccc" }, { false }, { false }) &&
             !p.clanKroga("", { true }, { true }, { false }) &&
             !p.clanKroga("n-aaaaaaaaaaaaaaaa", { false }, { throw IllegalStateException() }, { false }))
-    // Pravilo lastnika 25. 10. 10:49 (isto kot core/link_dostop.ozji_krog): ena privolitev = datoteke + zaslon in upravljanje.
-    preveri("ozji krog: katerakoli zmoznost vkljuci datoteke in zaslon, prazno ostane prazno",
-        p.ozjiKrog(setOf(Zmoznost.PREDVAJALNIK)) == setOf(Zmoznost.PREDVAJALNIK, Zmoznost.DATOTEKE, Zmoznost.ZASLON) &&
-            p.ozjiKrog(emptySet()).isEmpty() && p.ozjiKrog(p.VSE_ZMOZNOSTI) == p.VSE_ZMOZNOSTI)
     // Pregled tv-vnos 5: podedovane naprave (vse ob uvedbi dovoljenj) Vnosa brez nove privolitve ne vklopijo.
     val zapisDostopa = mapOf("n-aaaaaaaaaaaaaaaa" to p.VSE_ZMOZNOSTI, "n-bbbbbbbbbbbbbbbb" to p.VSE_ZMOZNOSTI,
         "n-cccccccccccccccc" to setOf(Zmoznost.DATOTEKE))

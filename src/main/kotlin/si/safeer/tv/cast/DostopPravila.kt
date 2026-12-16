@@ -126,14 +126,13 @@ object DostopPravila {
         smeZmoznosti && (!zahtevaClanstvo(dejanje) || clanKroga())
 
     /**
-     * Pravilo lastnika (25. 10. 2026 10:49, velja povsod; isto kot core/link_dostop.ozji_krog na racunalniku): naprava, ki
-     * jo uporabnik da v ozji krog (katerakoli zmoznost), dobi z ISTO privolitvijo tudi upravljanje in Safeer Vnos (ZASLON)
-     * ter datoteke (DATOTEKE) - brez locenih stikal. Prazen nabor ostane prazen (naprava samo pomaga pri povezavi).
-     * Velja ob privolitvi uporabnika; zapisov od prej ne siri samo od sebe.
+     * Datoteke + zaslon z upravljanjem: merilo za funkcije, ki zahtevajo izrecno oboje (Usenet pomocniki, sprotna pomoc).
+     * Pravilo 25. 10. 2026 (katerakoli zmoznost = oboje) je lastnik 16. 12. 2026 odpravil: stikala v oknu dostopa so samostojna.
      */
     val OZJI_KROG: Set<Zmoznost> = setOf(Zmoznost.DATOTEKE, Zmoznost.ZASLON)
 
-    fun ozjiKrog(dano: Set<Zmoznost>): Set<Zmoznost> = if (dano.isEmpty()) emptySet() else dano + OZJI_KROG
+    // Lastnik 16. 12. 2026: pravilo »katerakoli zmoznost = tudi datoteke in zaslon« je odpravljeno (funkcija ozjiKrog(dano)); zmoznosti so samostojne.
+    // OZJI_KROG ostane kot merilo za funkcije, ki zahtevajo izrecno oboje (Usenet pomocniki, sprotna pomoc).
 
     /**
      * Pregled veje tv-vnos (tocka 5): Safeer Vnos se sam vklopi samo za zaslon, ki ga je uporabnik odprl s privolitvijo po
