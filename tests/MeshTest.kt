@@ -173,8 +173,9 @@ fun main() {
         val (ab, _) = povezi(a, b)
         a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"cast.pong\",\"sender\":\"pc\"}"}}""")
         preveriM("sistemsko sporocilo v imenu naprave zavrzeno", tv.zadnje("cast.pong") == null)
+        val trustPred = tv.zadnje("trust.update")   // naprava ga ob prijavi dobi sama od huba
         a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"trust.update\",\"sender\":\"pc\"}"}}""")
-        preveriM("trust.update v imenu naprave zavrzen", tv.zadnje("trust.update") == null)
+        preveriM("trust.update v imenu naprave zavrzen", tv.zadnje("trust.update") == trustPred)
         a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"chat.send\",\"sender\":\"pc\",\"sender_device\":\"n-lazni\"}"}}""")
         val chat = JsonLahki.objekt(tv.zadnje("chat.send") ?: "{}")
         preveriM("chat od soseda prispe", chat != null && chat.niz("sender") == "pc")
