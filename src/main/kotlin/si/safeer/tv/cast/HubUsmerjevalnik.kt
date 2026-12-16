@@ -1949,7 +1949,7 @@ class HubUsmerjevalnik(
                 val prej = register.najdi(did)?.povezava
                 val naslov = HubNaslovi.zaDruge(z.nizAli("ip"), "").take(64)
                 val namestnik = if (prej is Namestnik && prej.posredno && prej.sosedId == sosed) prej
-                    else Namestnik(sosed, sosedje.getValue(sosed), did, naslov, posredno = true)
+                    else Namestnik(sosed, sosedje.getValue(sosed), did, naslov, posredno = true, podpisIzvora = this::izvorZaPosiljanje)
                 register.registriraj(
                     od = namestnik, deviceId = did, ime = z.nizAli("name", did),
                     vloga = z.nizAli("role", "receiver").take(16),
@@ -1980,6 +1980,38 @@ class HubUsmerjevalnik(
         }
         if (pocistiSoseda(sosedId)) { objaviNaprave(); naSpremembeNaprav?.invoke() }
         try { naSosedu?.invoke(sosedId, "") } catch (_: Throwable) { }
+    }
+
+    /** Podpis izvora (safeer-mesh-izvor-v1, naloga link-relay-e2e): JSON `izvor` za sporocilo [msg] proti [cilj], ali null brez podpisnika. */
+    private fun izvorZaPosiljanje(cilj: String, msg: String): String? {
+        val podpisnik = krog.podpisnik ?: return null
+        val sender = JsonLahki.objekt(msg)?.nizAli("sender").orEmpty()
+        val ts = MeshIzvor.zaokrozi(ura() / 1000.0)
+        val nonce = MeshIzvor.nonce()
+        val podpis = try { podpisnik(MeshIzvor.podatki(lastniId, sender, cilj, ts, nonce, msg)) } catch (_: Throwable) { null }
+        if (podpis.isNullOrBlank()) return null
+        return JsonLahki.Zapis().niz("hub", lastniId).stevilo("ts", ts).niz("nonce", nonce).niz("podpis", podpis).toString()
+    }
+
+    private val videniNonce = LinkedHashMap<String, Double>()
+
+    /** Ali je [izvor] veljaven podpis izvornega sredisca za to sporocilo; prepreci tudi ponovitev (ts +-300 s, nonce 600 s). */
+    private fun izvorVeljaven(izvor: JsonLahki.Pogled, cilj: String, msg: String, posiljatelj: String): Boolean {
+        val hub = izvor.nizAli("hub"); val nonce = izvor.nizAli("nonce"); val podpis = izvor.nizAli("podpis")
+        val ts = izvor.stevilo("ts") ?: return false
+        if (hub.isBlank() || hub.length > NAJVEC_IMENA || !Regex("[0-9a-f]{16}").matches(nonce) || podpis.isBlank()) return false
+        val zdaj = ura() / 1000.0
+        if (Math.abs(zdaj - ts) > MeshIzvor.NAJVEC_RAZLIKA_S) return false
+        if (!krog.preveriPodpis(hub, MeshIzvor.podatki(hub, posiljatelj, cilj, ts, nonce, msg), podpis)) return false
+        synchronized(videniNonce) {
+            val iztek = zdaj - MeshIzvor.ZADRZI_NONCE_S
+            videniNonce.entries.removeAll { it.value < iztek }
+            val kljuc = "$hub:$nonce"
+            if (kljuc in videniNonce) return false
+            while (videniNonce.size >= MeshIzvor.NAJVEC_NONCE) videniNonce.remove(videniNonce.keys.first())
+            videniNonce[kljuc] = zdaj
+        }
+        return true
     }
 
     /**
@@ -2015,7 +2047,7 @@ class HubUsmerjevalnik(
                 if (p != null && p !is Namestnik) continue                   // lokalna prijava ima prednost
                 if (p is Namestnik && p.sosedId != sosedId && !p.posredno) continue   // ze neposredno prek drugega soseda
                 val naslov = HubNaslovi.zaDruge(z.nizAli("ip"), gostitelj).take(64)
-                val namestnik = if (p is Namestnik && p.sosedId == sosedId && !p.posredno) p else Namestnik(sosedId, povezava, did, naslov)
+                val namestnik = if (p is Namestnik && p.sosedId == sosedId && !p.posredno) p else Namestnik(sosedId, povezava, did, naslov, podpisIzvora = this::izvorZaPosiljanje)
                 register.registriraj(
                     od = namestnik, deviceId = did, ime = z.nizAli("name", did),
                     vloga = z.nizAli("role", "receiver").take(16),
@@ -2089,14 +2121,21 @@ class HubUsmerjevalnik(
                 val posiljatelj = vsebina.niz("sender").orEmpty()
                 // Sistemska sporocila posilja samo sredisce svojim napravam: sosed jih ne sme poslati v imenu naprave.
                 if (posiljatelj.isNotEmpty() && vsebina.nizAli("type") in SISTEMSKI_TIPI) return null
+                val izvorSurovo = tovor?.surovo("izvor")
+                val izvor = tovor?.objekt("izvor")
+                // Naloga link-relay-e2e: sporocilo ima podpis izvornega sredisca. Podpis, ki ne velja, je zavrnitev vedno.
+                if (izvor != null && !izvorVeljaven(izvor, cilj, msg, posiljatelj)) return null
                 if (tovor.logicno("relay") == true) {
+                    // Relay brez veljavnega podpisa se zavrne vedno; podpisati je moral sosed, ki nas prosi.
+                    if (izvor == null || izvor.nizAli("hub") != sosedId) return null
                     // En vmesni skok: samo napravi, ki je NEPOSREDNO pri nasem drugem sosedu, in samo v imenu
                     // naprave, ki je lokalno pri sosedu, ki prosi. Nikoli se enkrat naprej.
                     if (!pomagaVarno()) return null           // uporabnik pomoci drugim napravam ni dovolil
                     val lokalneSoseda = synchronized(kljucnica) { sosedNaprave[sosedId]?.toSet() ?: emptySet() }
                     if (prejemnik !is Namestnik || prejemnik.posredno || prejemnik.sosedId == sosedId) return null
                     if (posiljatelj.isBlank() || posiljatelj !in lokalneSoseda) return null
-                    posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
+                    // msg gre naprej bajt za bajtom z izvorom; sender_device na novo izracuna koncno sredisce.
+                    try { prejemnik.posljiPreposlano(msg, izvorSurovo.orEmpty()) } catch (_: Exception) {}
                     return null
                 }
                 if (prejemnik == null || prejemnik is Namestnik) return null        // samo lokalne; nikoli naprej
@@ -2110,6 +2149,12 @@ class HubUsmerjevalnik(
                 // ki jo sredisce objavi vsem napravam; pair.invite.ok gre samo napravi, ki je prosila, pri njenem srediscu.
                 if (posiljatelj.isBlank()) { if (vsebina.nizAli("type") !in setOf("pair.code", "pair.done")) return null }
                 else if (posiljatelj !in njegove && posiljatelj != sosedId) return null
+                // Izvorno sredisce: lastna naprava soseda (ali on sam) = sosed; naprava za sosedom = sredisce iz njegovega relay vnosa.
+                val sosedovaLokalna = posiljatelj.isBlank() || posiljatelj == sosedId || synchronized(kljucnica) { posiljatelj in (sosedNaprave[sosedId] ?: emptySet()) }
+                if (izvor != null) {
+                    val pricakovan = if (sosedovaLokalna) sosedId else synchronized(kljucnica) { zadnjiRelay[sosedId]?.get(posiljatelj)?.nizAli("hub") }
+                    if (pricakovan.isNullOrBlank() || izvor.nizAli("hub") != pricakovan) return null
+                } else if (!sosedovaLokalna) return null     // prehod: nepodpisano samo za napravo, ki je neposredno pri sosedu
                 posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
                 return null
             }
@@ -2845,11 +2890,19 @@ class Namestnik(
     val cilj: String,
     override val naslov: String,
     /** Naprava je pri sosedu nasega soseda: sosed naj sporocilo preda naprej (en sam vmesni skok). */
-    val posredno: Boolean = false
+    val posredno: Boolean = false,
+    /** Podpis izvora (naloga link-relay-e2e): (cilj, msg) -> JSON `izvor`; null = brez podpisnika (stari preizkusi). */
+    private val podpisIzvora: ((String, String) -> String?)? = null
 ) : HubUsmerjevalnik.Odjemalec {
-    override fun poslji(besedilo: String) {
+    override fun poslji(besedilo: String) = posljiTovor(besedilo, podpisIzvora?.invoke(cilj, besedilo))
+
+    /** Vmesni skok: [besedilo] gre bajt za bajtom naprej, z izvorom, ki ga je podpisalo izvorno sredisce. */
+    fun posljiPreposlano(besedilo: String, izvorSurovo: String) = posljiTovor(besedilo, izvorSurovo.ifBlank { null })
+
+    private fun posljiTovor(besedilo: String, izvor: String?) {
         val tovor = JsonLahki.Zapis().niz("to", cilj).niz("msg", besedilo)
         if (posredno) tovor.logicno("relay", true)
+        if (izvor != null) tovor.surovo("izvor", izvor)
         val izpis = JsonLahki.Zapis().niz("id", UUID.randomUUID().toString()).niz("type", "mesh.route")
             .surovo("payload", tovor.toString()).toString()
         // Prevelik okvir bi sosed zaprl z 1009 in s tem tudi drugi promet; raje se tako sporocilo ne poslje (CodeRabbit st4).
@@ -2968,5 +3021,24 @@ internal object HubNaslovi {
                 if (nas == null || nas.isAnyLocalAddress) "" else gostitelj(nas.hostAddress.orEmpty()).takeUnless { samoTukaj(it) }.orEmpty()
             }
         } catch (_: Throwable) { "" }
+    }
+}
+
+/** Podpis izvora sporocila v mesh (safeer-mesh-izvor-v1): isti podatki kot na Linuxu (core/link_hub_*.py). */
+object MeshIzvor {
+    const val NAJVEC_RAZLIKA_S = 300.0
+    const val ZADRZI_NONCE_S = 600.0
+    const val NAJVEC_NONCE = 4096
+    private val nakljucje = java.security.SecureRandom()
+
+    /** Cas na 3 decimalke: toliko jih nosi JSON, zato podpisujemo ravno to vrednost. */
+    fun zaokrozi(ts: Double): Double = java.math.BigDecimal(ts).setScale(3, java.math.RoundingMode.HALF_UP).toDouble()
+    fun nonce(): String = ByteArray(8).also { nakljucje.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+    fun podatki(izvorHub: String, sender: String, to: String, ts: Double, nonce: String, msg: String): ByteArray {
+        val tsNiz = java.math.BigDecimal(ts).setScale(3, java.math.RoundingMode.HALF_UP).toPlainString()
+        val zgoscena = java.security.MessageDigest.getInstance("SHA-256").digest(msg.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return listOf("safeer-mesh-izvor-v1", izvorHub, sender, to, tsNiz, nonce, zgoscena).joinToString("\n").toByteArray(Charsets.UTF_8)
     }
 }

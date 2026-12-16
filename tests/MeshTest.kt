@@ -38,12 +38,17 @@ private class Cev(val cilj: HubUsmerjevalnik, override val naslov: String = "192
     fun spusti() { zadrzi = false; val v = vrsta.toList(); vrsta.clear(); v.forEach { cilj.obdelaj(druga, it) } }
 }
 
-private val kljuci = HashMap<String, String>()
-private fun kljuc(id: String): String = kljuci.getOrPut(id) {
-    val par = java.security.KeyPairGenerator.getInstance("EC").apply {
+private val pari = HashMap<String, java.security.KeyPair>()
+private fun par(id: String): java.security.KeyPair = pari.getOrPut(id) {
+    java.security.KeyPairGenerator.getInstance("EC").apply {
         initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
     }.generateKeyPair()
-    java.util.Base64.getEncoder().encodeToString(par.public.encoded)
+}
+private fun kljuc(id: String): String = java.util.Base64.getEncoder().encodeToString(par(id).public.encoded)
+private fun podpis(id: String, podatki: ByteArray): String {
+    val s = java.security.Signature.getInstance("SHA256withECDSA")
+    s.initSign(par(id).private); s.update(podatki)
+    return java.util.Base64.getEncoder().encodeToString(s.sign())
 }
 
 private val CLANI = listOf("hub-a", "hub-b", "hub-c", "hub-d", "tv", "pc", "tel", "tablica")
@@ -51,6 +56,7 @@ private val CLANI = listOf("hub-a", "hub-b", "hub-c", "hub-d", "tv", "pc", "tel"
 private fun hub(id: String): HubUsmerjevalnik {
     val u = HubUsmerjevalnik(null)
     u.lastniId = id
+    u.krog.podpisnik = { podatki -> podpis(id, podatki) }
     for (c in CLANI) u.krog.dodaj(KrogZaupanja.Clan(c, kljuc(c), c, "tv", 1.0, "hub-a"))
     return u
 }
@@ -290,6 +296,59 @@ fun main() {
         preveriM("tuj posiljatelj pri relay zavrzen", tel.vrste("share.text").isEmpty())
         b.obdelaj(izA, """{"type":"mesh.route","payload":{"to":"tablica","relay":true,"msg":"{\"type\":\"share.text\",\"sender\":\"tv\"}"}}""")
         preveriM("drugi skok zavrnjen", tab.vrste("share.text").isEmpty())
+    }
+    // ---- naloga link-relay-e2e (16. 12. 2026): podpis izvornega sredisca (safeer-mesh-izvor-v1), skupen primer z Linuxom
+    primer("izvor: skupni vektor z Linuxa (podatki, SHA-256, ECDSA) preveri") {
+        val kljucC = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdNAt3mBwImQJ87P4hPzbyMEp671AQj4SFf3OMHx5cX/wUlY6ZwLIo5QgewUqdr8n2KnBJvIkvYa9wIfqGurc/w=="
+        val msg = "{\"id\": \"m1\", \"type\": \"share.text\", \"sender\": \"n-62d3fcd60a2590a2\", \"target\": \"n-aaaaaaaaaaaaaaaa\", \"payload\": {\"text\": \"zivjo \u010d\"}}"
+        val podatki = MeshIzvor.podatki("n-8916fd55e8eba9ab", "n-62d3fcd60a2590a2", "n-aaaaaaaaaaaaaaaa", 1797430000.123, "3f9a1c0b7d2e4f60", msg)
+        val pricakovano = "safeer-mesh-izvor-v1\nn-8916fd55e8eba9ab\nn-62d3fcd60a2590a2\nn-aaaaaaaaaaaaaaaa\n1797430000.123\n3f9a1c0b7d2e4f60\n82344c2151a1e30252be5415c31bdb9568d890e7ce9c7473abeff635abcca773"
+        val sig = "MEUCIQCIvNaTPVsNXYnNuTIChBwGiTHdu2zpiXKOfB6HaihZrAIgbMjLIpXGXzA+ZBhjhKnru8m1IwSY0OcbJcfL81kkOi4="
+        preveriM("podatki enaki kot na Linuxu", String(podatki, Charsets.UTF_8) == pricakovano)
+        preveriM("podpis z Linuxa velja", KrogZaupanja.preveriPodpisSKljucem(kljucC, podatki, sig))
+        val drug = MeshIzvor.podatki("n-8916fd55e8eba9ab", "n-62d3fcd60a2590a2", "n-bbbbbbbbbbbbbbbb", 1797430000.123, "3f9a1c0b7d2e4f60", msg)
+        preveriM("drug `to` ne velja", !KrogZaupanja.preveriPodpisSKljucem(kljucC, drug, sig))
+    }
+    primer("izvor: sosed ne more govoriti v imenu naprave pri drugem srediscu (Grok, visoka)") {
+        val a = hub("hub-a"); val b = hub("hub-b"); val c = hub("hub-c")
+        val tv = prijava(a, "tv"); prijava(b, "pc"); prijava(c, "tel")
+        povezi(a, b); povezi(b, c)
+        val izB = a.javi("hub-b")!!
+        val msg = """{"id":"f","type":"control.command","sender":"tel","target":"tv"}"""
+        val esc = msg.replace("\"", "\\\"")
+        // 1) brez izvora
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"$esc"}}""")
+        preveriM("relay naprave pri c brez podpisa: ne prispe", tv.zadnje("control.command") == null)
+        // 2) b se podpise sam (b ni izvorno sredisce naprave tel)
+        fun izvor(hub: String, ts: Double, nonce: String, msgPod: String = msg, to: String = "tv"): String {
+            val sig = podpis(hub, MeshIzvor.podatki(hub, "tel", to, ts, nonce, msgPod))
+            return """{"hub":"$hub","ts":${JsonLahki.stevilo(ts)},"nonce":"$nonce","podpis":"$sig"}"""
+        }
+        val zdaj = MeshIzvor.zaokrozi(System.currentTimeMillis() / 1000.0)
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"$esc","izvor":${izvor("hub-b", zdaj, "0123456789abcdef")}}}""")
+        preveriM("b se podpise za tel: ne prispe", tv.zadnje("control.command") == null)
+        // 3) c podpise, a poslje b: pricakovan izvor je hub iz relay vnosa soseda
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"$esc","izvor":${izvor("hub-c", zdaj, "1123456789abcdef")}}}""")
+        preveriM("pravi izvor (hub-c) za tel prek b: prispe", tv.zadnje("control.command") != null)
+        val st = tv.vrste("control.command").size
+        // ponovitev, star cas, spremenjen to/msg
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"$esc","izvor":${izvor("hub-c", zdaj, "1123456789abcdef")}}}""")
+        preveriM("ponovitev nonce zavrnjena", tv.vrste("control.command").size == st)
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"$esc","izvor":${izvor("hub-c", zdaj - 400, "2123456789abcdef")}}}""")
+        preveriM("star ts zavrnjen", tv.vrste("control.command").size == st)
+        a.obdelaj(izB, """{"type":"mesh.route","payload":{"to":"tv","msg":"${esc}x","izvor":${izvor("hub-c", zdaj, "3123456789abcdef")}}}""")
+        preveriM("spremenjen msg zavrnjen", tv.vrste("control.command").size == st)
+    }
+    primer("izvor: vmesno sredisce posreduje msg bajt za bajtom z izvorom") {
+        val a = hub("hub-a"); val b = hub("hub-b"); val c = hub("hub-c")
+        val tv = prijava(a, "tv"); prijava(b, "pc"); val tel = prijava(c, "tel")
+        val (_, _) = povezi(a, b); val (bc, _) = povezi(b, c)
+        a.obdelaj(tv, """{"id":"s1","type":"share.text","target":"tel","payload":{"text":"zivjo"}}""")
+        preveriM("sporocilo prispe", tel.vrste("share.text").size == 1)
+        val pot = bc.poslano.lastOrNull { JsonLahki.objekt(it)?.niz("type") == "mesh.route" }
+        val tov = pot?.let { JsonLahki.objekt(it)?.objekt("payload") }
+        preveriM("b je izvor poslal naprej", tov?.objekt("izvor")?.nizAli("hub") == "hub-a")
+        preveriM("b ni dodal relay oznake", tov?.logicno("relay") == null)
     }
     // ---- naslov naprave cez mejo Huba (5. 10. 2026: telefon se je za zaslon racunalnika povezal sam nase)
     val PC = "192.168.50.135"; val TV = "192.168.50.107"
