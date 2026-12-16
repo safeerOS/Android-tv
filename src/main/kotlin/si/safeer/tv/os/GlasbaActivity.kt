@@ -12037,6 +12037,8 @@ class GlasbaActivity : OsActivity() {
             roj = { false }, dodatek = { it.dodatek }), roj = false)
         val torrentiPoKakovosti = zaHitrost(TokIzbira.uredi(tokovi.filter { it.vrsta == "torrent" && gre(it) }, opis, zmoznostiNaprave,
             zelenJezik = zelen, izvirni = sk.language, dodatek = { it.dodatek }))
+            // Lastnik 16. 12. 2026 (Jexi): brez debrida roj; 24 GB remux se je zacel po 2 min - manjsi torrenti naprej.
+            .let { l -> if (aktivniDebrid() == null) MagnetPravila.manjseNaprej(l.map { TokIzbira.opisi(opis(it)).gb }).map { l[it] } else l }
         if (hitrost > 0) android.util.Log.i("SafeerOsMediji", "kakovost za povezavo ${hitrost / 1_000_000} Mb/s: " +
             "${torrentiPoKakovosti.count { KakovostPravila.ustreza(TokIzbira.opisi(opis(it)).gb, minut, hitrost) }} od ${torrentiPoKakovosti.size} torrentov ustreza")
         // Naloga 130: torrenti, ki jih ima debrid storitev pripravljene (⚡), so prvi - znotraj obeh skupin ostane red kakovosti.
@@ -13269,7 +13271,7 @@ class GlasbaActivity : OsActivity() {
                         podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name")) }
                     // Naprava se bere metapodatke torrenta (do minute): vprasamo znova - na 0,7 s (prej 2 s), da
                     // pripravljen tok ne caka na naslednje vprasanje.
-                    podatki?.optBoolean("pending") == true && android.os.SystemClock.uptimeMillis() - od < 150_000 ->
+                    podatki?.optBoolean("pending") == true && android.os.SystemClock.uptimeMillis() - od < MagnetPravila.ROK_DRUGE_NAPRAVE_MS ->
                         glavna.postDelayed({ prosi(k, zadnja, od) }, 700)
                     else -> { merim("naprava ${r.ime} ne more: ${izid?.optString("code")}"); prosi(k + 1, izid?.optString("code")?.ifBlank { null } ?: zadnja) }
                 }

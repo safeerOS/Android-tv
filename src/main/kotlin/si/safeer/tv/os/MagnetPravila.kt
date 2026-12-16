@@ -16,7 +16,13 @@ object MagnetPravila {
     const val NAJVEC_POMOCNIKOV = 2
     /** Koliko drugih torrentov iste izdaje se poskusi, ce prvi nikjer ne steče (en mrtev torrent od 107 ne sme ustaviti filma). */
     const val NAJVEC_REZERVNIH_TORRENTOV = 2
-    fun rokPomocnika(k: Int): Long = if (k == 0) 30_000L else 15_000L
+    // Lastnik 16. 12. 2026: cakanje mora biti kratko. Pomocnik, ki ima metapodatke, jih dobi v nekaj sekundah (testni PC: 3 s).
+    fun rokPomocnika(k: Int): Long = if (k == 0) 20_000L else 10_000L
+    /** Druge naprave v krogu (telefon): ce v tem roku ne javijo pripravljenosti, gre naslednji torrent (prej do 150 s). */
+    const val ROK_DRUGE_NAPRAVE_MS = 20_000L
+    /** Brez debrida torrent prihaja iz roja: velike datoteke (remux 24 GB) se pocasi zacnejo, zato gredo manjse (do te meje) naprej. */
+    const val MEJA_ROJ_GB = 12.0
+    fun manjseNaprej(gb: List<Double>): List<Int> = gb.indices.filter { gb[it] <= MEJA_ROJ_GB } + gb.indices.filter { gb[it] > MEJA_ROJ_GB }
     fun poskusiNaslednjegaPomocnika(opravljenih: Int): Boolean = opravljenih < NAJVEC_POMOCNIKOV
 
     /**

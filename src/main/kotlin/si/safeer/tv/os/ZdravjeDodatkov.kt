@@ -28,7 +28,8 @@ object ZdravjeDodatkov {
         !odgovoril -> Izid.NEUSPEH
         trajanjeMs > rokMs -> Izid.NEUSPEH
         predvajljivih > 0 -> Izid.USPEH
-        drugiPredvajljivih > 0 -> Izid.NEUSPEH
+        // Lastnik 16. 12. 2026 (HdHub): »tega naslova nimam« ni izpad - dodatek z ozjim katalogom (4K, Bollywood) ne sme v premor
+        // (in pri dodatku s kljucem ne biti preskocen) samo zato, ker drugi dodatki ta naslov imajo. Neuspeh = brez odgovora ali cas.
         else -> Izid.NEVTRALNO
     }
 

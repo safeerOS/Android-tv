@@ -71,9 +71,12 @@ fun main(args: Array<String>) {
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(0)) { println("NAPAKA: prvi pomocnik se poskusi"); napak++ }
         if (!MagnetPravila.poskusiNaslednjegaPomocnika(1)) { println("NAPAKA: drugi pomocnik se poskusi, ce prvi odpove"); napak++ }
         if (MagnetPravila.poskusiNaslednjegaPomocnika(2)) { println("NAPAKA: tretji pomocnik se ne poskusa"); napak++ }
+        if (MagnetPravila.manjseNaprej(listOf(24.3, 2.5, 13.0, 8.0)) != listOf(1, 3, 0, 2)) { println("NAPAKA: manjsi torrenti (do 12 GB) naprej, red znotraj skupine ostane"); napak++ }
+        if (MagnetPravila.manjseNaprej(listOf(5.0, 20.0)) != listOf(0, 1)) { println("NAPAKA: ze urejeno ostane"); napak++ }
+        if (MagnetPravila.ROK_DRUGE_NAPRAVE_MS > 20_000L) { println("NAPAKA: druge naprave cakamo najvec 20 s"); napak++ }
         if (MagnetPravila.NAJVEC_REZERVNIH_TORRENTOV < 1) { println("NAPAKA: ce prvi torrent nikjer ne steče, se poskusi vsaj se en torrent"); napak++ }
-        if (MagnetPravila.rokPomocnika(0) != 30_000L || MagnetPravila.rokPomocnika(1) != 15_000L) { println("NAPAKA: roka 30 s in 15 s"); napak++ }
-        if (MagnetPravila.rokPomocnika(0) + MagnetPravila.rokPomocnika(1) > 45_000L) { println("NAPAKA: skupni rok pomocnikov"); napak++ }
+        if (MagnetPravila.rokPomocnika(0) != 20_000L || MagnetPravila.rokPomocnika(1) != 10_000L) { println("NAPAKA: roka 20 s in 10 s"); napak++ }
+        if (MagnetPravila.rokPomocnika(0) + MagnetPravila.rokPomocnika(1) > 30_000L) { println("NAPAKA: skupni rok pomocnikov"); napak++ }
     }
     // Izbira pomocnika: ima ze film > najvec proste moci, a pomocnik, ki je v tej seji ze odpovedal, gre na konec; nikoli prazna izbira, ce je kdo na voljo.
     run {

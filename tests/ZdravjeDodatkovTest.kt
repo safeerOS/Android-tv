@@ -37,7 +37,7 @@ fun main() {
     check(ZdravjeDodatkov.izid(true, false, 500, 12_000, 0, 0) == Izid.NEUSPEH) { "napaka / brez odgovora" }
     check(ZdravjeDodatkov.izid(true, true, 12_001, 12_000, 4, 0) == Izid.NEUSPEH) { "cas iztek" }
     check(ZdravjeDodatkov.izid(true, true, 3_000, 12_000, 4, 0) == Izid.USPEH)
-    check(ZdravjeDodatkov.izid(true, true, 3_000, 12_000, 0, 7) == Izid.NEUSPEH) { "prazno, drugi imajo" }
+    check(ZdravjeDodatkov.izid(true, true, 3_000, 12_000, 0, 7) == Izid.NEVTRALNO) { "prazno, drugi imajo: dodatek naslova nima, ni izpad" }
     check(ZdravjeDodatkov.izid(true, true, 3_000, 12_000, 0, 0) == Izid.NEVTRALNO) { "prazno pri vseh: vsebine ni" }
 
     // Nacin: javni v premoru v ozadju, s kljucem preskocen; ce so v premoru vsi, cakamo na vse.
