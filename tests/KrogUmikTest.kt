@@ -204,11 +204,74 @@ private fun porostvoPoPodpisu() {
     preveri("neznana naprava nima vnosa", krog.vnosZPodpisom("n-0000000000000000") == null)
 }
 
+/** Prenos iz link_krog.py (pregled 16. 12. 2026): cas iz kroga je koncno nenegativno stevilo; umik uide samo potrjenemu `dodano`. */
+private fun casInUmikPopravki() {
+    val k = par()
+    val kljucK = javni(k)
+    fun surovVnos(id: String, dodano: String): String =
+        """{"v":1,"clani":{"$id":{"kljuc":"$kljucK","ime":"N","platforma":"linux","dodano":$dodano,"dodal":"hub"}},"umiki":{}}"""
+    fun surovUmik(id: String, ob: String): String =
+        """{"v":1,"clani":{},"umiki":{"$id":{"umaknjeno":$ob,"umaknil":"hub"}}}"""
+    // Neskoncen ali negativen cas: vnos se preskoci.
+    val c1 = KrogZaupanja()
+    preveri("dodano = neskoncno preskoceno", !c1.zdruzi(surovVnos("x", "1e999"), varujUmike = true) && c1.clan("x") == null)
+    preveri("dodano nad mejo (2e12) preskoceno", !c1.zdruzi(surovVnos("x", "2e12"), varujUmike = true) && c1.clan("x") == null)
+    preveri("dodano < 0 preskoceno", !c1.zdruzi(surovVnos("x", "-5"), varujUmike = true) && c1.clan("x") == null)
+    // Umik z neskoncnim ali negativnim casom ne zaklene naprave.
+    c1.zdruzi(surovVnos("x", "100"), varujUmike = true)
+    c1.zdruzi(surovUmik("x", "1e999"), varujUmike = true)
+    c1.zdruzi(surovUmik("x", "-1"), varujUmike = true)
+    preveri("umik z neskoncnim/negativnim casom ne velja", !c1.jeUmaknjen("x") && c1.clan("x") != null)
+    preveri("umakni z NaN ne velja", !c1.umakni("x", "hub", Double.NaN) && c1.clan("x") != null)
+    preveri("preimenuj z NaN ne velja", !c1.preimenuj("x", "Novo", Double.NaN))
+
+    // Potrjen vpis (podpisal drug clan): umik ob >= dodano + eps tudi pri velikem `dodano` (pod mejo 1e12).
+    val a = par(); val lina = par()
+    val idA = "${KrogZaupanja.idIzKljuca(javni(a))}-control"
+    val idLina = "${KrogZaupanja.idIzKljuca(javni(lina))}-control"
+    val c2 = KrogZaupanja()
+    c2.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
+    c2.zdruzi(vnos(idLina, javni(lina), KrogZaupanja.zdaj() + 100.0, idA, a), varujUmike = true)
+    preveri("potrjen vnos z velikim dodano je clan", c2.clan(idLina) != null)
+    preveri("umakni vrne true in naprave ni vec", c2.umakni(idLina, idA, 300.0) && c2.clan(idLina) == null && c2.jeUmaknjen(idLina))
+
+    // Cikel dodaj - umakni - znova dvakrat: nepotrjen cas (nad polovico meje) ne pripelje do meje, potrjen vpis se vrne.
+    val c6 = KrogZaupanja()
+    c6.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
+    var cikel = 1000.0
+    for (krog in 1..2) {
+        c6.zdruzi(vnos(idLina, javni(lina), cikel, idA, a), varujUmike = true)
+        preveri("cikel $krog: clan po vnosu", c6.clan(idLina) != null)
+        preveri("cikel $krog: umik uspe", c6.umakni(idLina, idA, cikel + 1.0) && c6.clan(idLina) == null)
+        cikel += 10.0
+    }
+    val c7 = KrogZaupanja()
+    c7.zdruzi(vnos("d", javni(par()), KrogZaupanja.zdaj() + 100.0, "hub"), varujUmike = true)
+    preveri("nepotrjen cas v prihodnosti: umik uspe", c7.umakni("d", "hub", 300.0) && c7.clan("d") == null)
+
+    // Nepotrjen `dodano` umiku ne uide: umakni ga zniza pod umik.
+    val c3 = KrogZaupanja()
+    c3.zdruzi(vnos("b", javni(par()), 1.0e9, "hub"), varujUmike = true)
+    preveri("nepotrjen vnos: umakni z manjsim casom vrne true in naprave ni vec", c3.umakni("b", "hub", 200.0) && c3.clan("b") == null)
+
+    // Zdruzitev: umik, starejsi od nepotrjenega `dodano`, velja; od potrjenega ne.
+    val c4 = KrogZaupanja()
+    c4.zdruzi(vnos("c", javni(par()), 1000.0, "hub"), varujUmike = true)
+    c4.zdruzi(surovUmik("c", "500"), varujUmike = true)
+    preveri("zdruzitev: umik pred nepotrjenim dodano velja", c4.jeUmaknjen("c") && c4.clan("c") == null)
+    val c5 = KrogZaupanja()
+    c5.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
+    c5.zdruzi(vnos(idLina, javni(lina), 200.0, idA, a), varujUmike = true)
+    c5.zdruzi(surovUmik(idLina, "150"), varujUmike = true)
+    preveri("zdruzitev: umik pred potrjenim dodano ne velja", !c5.jeUmaknjen(idLina) && c5.clan(idLina) != null)
+}
+
 fun main(args: Array<String>) {
     nepodpisanVnosNeIzbriseUmika()
     podpisanVnosVrneNapravoBrezDovoljenj()
     drugoOstaneKotPrej()
     porostvoPoPodpisu()
+    casInUmikPopravki()
     krogSamoOdSredisca(args.firstOrNull().orEmpty())
     println("KrogUmikTest: OK ($preverb preverb)")
 }

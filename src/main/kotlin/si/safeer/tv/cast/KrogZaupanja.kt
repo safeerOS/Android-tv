@@ -184,16 +184,33 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     /** Umakne napravo iz kroga (nadgrobnik ostane, da umik preide na vse naprave). Naprava, ki je
      *  ni v krogu, ne spremeni nicesar - sicer bi vsak tuj id pustil nadgrobnik in razposlal krog. */
     fun umakni(id: String, kdo: String, ob: Double = zdaj()): Boolean {
-        val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, ob, kdo)).orEmpty() else ""
+        if (cas(ob) == null || ob <= 0.0) return false
         val spremenjeno = synchronized(kljucnica) {
             val c = clani[id] ?: return@synchronized false
             if (umiki[id]?.let { it.umaknjeno > c.dodano } == true) return@synchronized false
-            umiki[id] = Umik(id, ob, kdo, podpis)
-            true
+            // Umik, ki ga naredimo zdaj, velja za vnos, ki ga vidimo zdaj - tudi ce ga je dodala ura, ki prehiteva.
+            val novejsi = maxOf(ob, c.dodano + 0.001)
+            // Nepotrjenemu casu sledimo samo do polovice meje: sicer bi umik in nato posten ponoven (potrjen) vpis
+            // segla do meje, kjer se vpisa ne bi dalo vec umakniti.
+            val obUmika = if (potrjen(c) || novejsi <= NAJVEC_CAS / 2) novejsi else ob
+            if (c.dodano >= obUmika) {
+                // Nepotrjen `dodano` (si ga je lahko izbrala naprava sama) umiku ne uide: znizamo ga pod umik.
+                clani[id] = c.copy(dodano = Math.nextDown(obUmika))
+            }
+            val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, obUmika, kdo)).orEmpty() else ""
+            umiki[id] = Umik(id, obUmika, kdo, podpis)
+            // Uspeh samo, ce naprava po umiku res ni vec clan.
+            !jeVeljaven(clani.getValue(id))
         }
         if (spremenjeno) { shrani(); javiSpremembo() }
         return spremenjeno
     }
+
+    /** Cas iz kroga: koncno stevilo med 0 in [NAJVEC_CAS], sicer null. */
+    private fun cas(v: Double?): Double? = v?.takeIf { it.isFinite() && it >= 0.0 && it <= NAJVEC_CAS }
+
+    /** Vnos clana je podpisal drug veljaven clan (ne naprava sama): njegovemu `dodano` verjamemo pred umikom. */
+    private fun potrjen(c: Clan): Boolean = c.podpis.isNotBlank() && podpisVrnitve(c)
 
     /**
      * Zdruzi tuj krog s svojim. Vrne true, ce se je nas krog spremenil. Neveljavne vnose (brez
@@ -259,7 +276,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     private fun biObudil(nov: Clan): Boolean {
         val u = umiki[nov.id]
         val c = clani[nov.id]
-        if (u != null && (c == null || u.umaknjeno > c.dodano)) return nov.dodano > u.umaknjeno
+        if (u != null && (c == null || u.umaknjeno > c.dodano)) return nov.dodano >= u.umaknjeno
         // Kljuc ima se veljavnega clana (umaknjen je le en od njegovih id-jev): nov sorodnik nicesar ne vrne.
         val istiKljuc = clani.values.filter { it.kljuc == nov.kljuc }
         return istiKljuc.isNotEmpty() && istiKljuc.none { jeVeljaven(it) }
@@ -290,10 +307,19 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             pogled.objekt("umiki")?.let { u ->
                 for (id in u.kljuci()) {
                     val z = u.objekt(id) ?: continue
-                    val ob = z.stevilo("umaknjeno") ?: continue
+                    val ob = cas(z.stevilo("umaknjeno")) ?: continue
+                    if (ob <= 0.0) continue
                     val umaknil = z.nizAli("umaknil")
                     val podpis = z.nizAli("podpis")
                     if (preveriPodpise && !preveriPodpisSKljucem(kljucClana(umaknil), podatkiUmika(id, ob, umaknil), podpis)) continue
+                    val zdajClan = clani[id]
+                    if (zdajClan != null && zdajClan.dodano >= ob) {
+                        // Vrnitev vedno podpise drug clan: tak vnos umik ze razveljavi (pregled 17, M2).
+                        if (potrjen(zdajClan)) continue
+                        // Novejsi `dodano`, ki ga ni potrdil drug clan, si je lahko naprava izbrala sama: umik velja.
+                        clani[id] = zdajClan.copy(dodano = Math.nextDown(ob))
+                        spremenjeno = true
+                    }
                     val obstojeci = umiki[id]
                     if (obstojeci == null || obstojeci.umaknjeno < ob) {
                         umiki[id] = Umik(id, ob, umaknil, podpis)
@@ -304,6 +330,14 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             fun vpisi(nov: Clan) {
                 val id = nov.id
                 val obstojeci = clani[id]
+                if (obstojeci != null && obstojeci.kljuc == nov.kljuc && potrjen(obstojeci) && !potrjen(nov)) {
+                    // Nepotrjen vnos ne zamenja vpisa, ki ga je potrdil drug clan; ime pride po svoji poti.
+                    if (nov.imenovano > obstojeci.imenovano && nov.ime.isNotBlank()) {
+                        clani[id] = obstojeci.copy(ime = nov.ime, imenovano = nov.imenovano)
+                        spremenjeno = true
+                    }
+                    return
+                }
                 if (preveriPodpise && (obstojeci == null || obstojeci.kljuc != nov.kljuc) &&
                     !preveriPodpisSKljucem(kljucClana(nov.dodal), podatkiClana(nov.id, nov.kljuc, nov.platforma, nov.dodano, nov.dodal), nov.podpis)) return
                 if (obstojeci == null || obstojeci.dodano < nov.dodano
@@ -326,10 +360,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     if (dekodirajKljuc(kljuc) == null) continue
                     // Pregled 12. 11. 2026 (S1): prihodnji "dodano" bi vnos naredil novejsi od vsakega poznejsega umika
                     // (clan s predpripravljenim casom bi preprecil svoj umik); cas naprave se ne razlikuje za vec kot 5 min.
-                    val dodanoVnosa = z.stevilo("dodano") ?: 0.0
+                    val dodanoVnosa = cas(z.stevilo("dodano") ?: 0.0) ?: continue
                     if (dodanoVnosa > zdaj() + NAJVEC_PRIHODNJE_S) continue
                     val nov = Clan(id, kljuc, z.nizAli("ime", id), z.nizAli("platforma"), dodanoVnosa, z.nizAli("dodal"),
-                        z.stevilo("imenovano") ?: 0.0, z.nizAli("podpis"))
+                        cas(z.stevilo("imenovano") ?: 0.0) ?: 0.0, z.nizAli("podpis"))
                     if ((varujUmike || preveriPodpise) && biObudil(nov)) { vrnitve.add(nov); continue }
                     vpisi(nov)
                 }
@@ -338,7 +372,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             // Vnos, novejsi od umika, napravo vrne; umik brez clana ostane kot spomin.
             for ((id, u) in umiki.toMap()) {
                 val c = clani[id] ?: continue
-                if (c.dodano > u.umaknjeno) { umiki.remove(id); spremenjeno = true }
+                if (c.dodano >= u.umaknjeno) { umiki.remove(id); spremenjeno = true }
             }
         }
         if (spremenjeno) { shrani(); if (obvesti) javiSpremembo() }
@@ -355,6 +389,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         val spremenjeno = synchronized(kljucnica) {
             val c = clani[id]?.takeIf { jeVeljaven(it) } ?: return@synchronized false
             // Enako ime brez casa imena (star vnos) potrdimo, da ga hub sprejme kot uporabnikovo.
+            if (cas(ob) == null) return@synchronized false
             if ((c.ime == cisto && c.imenovano > 0) || ob <= c.imenovano) return@synchronized false
             clani[id] = c.copy(ime = cisto, imenovano = ob)
             true
@@ -376,7 +411,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             for (id in c.kljuci()) {
                 val z = c.objekt(id) ?: continue
                 val obstojeci = clani[id]?.takeIf { jeVeljaven(it) } ?: continue
-                val ob = z.stevilo("imenovano") ?: continue
+                val ob = cas(z.stevilo("imenovano")) ?: continue
                 val ime = z.niz("ime")?.trim()?.take(64).orEmpty()
                 if (z.niz("kljuc") != obstojeci.kljuc || ime.isEmpty() || ob <= obstojeci.imenovano || ob > meja) continue
                 clani[id] = obstojeci.copy(ime = ime, imenovano = ob)
@@ -433,6 +468,9 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
 
         /** Najvec, koliko v prihodnosti sme biti cas vnosa v krogu (razlika ur med napravami). */
         const val NAJVEC_PRIHODNJE_S = 300.0
+
+        /** Ena trdna meja casa za vse poti, pod 2^43, kjer je +0.001 se vecje stevilo (link_krog.NAJVEC_CAS). */
+        const val NAJVEC_CAS = 1e12
 
         fun zdaj(): Double = System.currentTimeMillis() / 1000.0
 

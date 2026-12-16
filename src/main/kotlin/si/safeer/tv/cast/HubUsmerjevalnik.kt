@@ -1932,7 +1932,8 @@ class HubUsmerjevalnik(
             for (sosed in zadnjiRelay.keys.sorted()) {
                 if (sosed !in sosedje) continue
                 for ((did, z) in zadnjiRelay[sosed].orEmpty()) {
-                    if (did in zeljene || did == lastniId || z.niz("hub") == lastniId) continue
+                    if (did in zeljene || did == lastniId || z.niz("hub") == lastniId
+                        || !jeClan(did)) continue                 // tudi naprava, ki je med tem odsla iz kroga
                     val p = register.najdi(did)?.povezava
                     if (p != null && !(p is Namestnik && p.posredno)) continue     // lokalna ali neposredna pot
                     zeljene[did] = sosed to z
@@ -1980,11 +1981,25 @@ class HubUsmerjevalnik(
         try { naSosedu?.invoke(sosedId, "") } catch (_: Throwable) { }
     }
 
+    /**
+     * `sender_device` pri sporocilu soseda: vedno iz kroga za `sender`, nikoli vrednost, ki jo je sosed dal sam.
+     * Sporocilo brez polja gre naprej nespremenjeno (prejemnik vzame `sender`).
+     */
+    private fun senderDeviceNaNovo(vsebina: JsonLahki.Pogled, msg: String): String {
+        if (!vsebina.ima("sender_device")) return msg
+        val z = JsonLahki.Zapis()
+        for (k in vsebina.kljuci()) if (k != "sender_device") z.surovo(k, vsebina.surovo(k).orEmpty())
+        napravaIzKljuca(vsebina.nizAli("sender"))?.let { z.niz("sender_device", it) }
+        return z.toString()
+    }
+
     private fun sosedoveNaprave(sosedId: String, povezava: Odjemalec, naprave: JsonLahki.Pogled?, relay: JsonLahki.Pogled?) {
         if (naprave == null) return
         // Vse naprave soseda, ki so clani kroga (prej prvih 32): stevila ne omejujemo, zapis namestnika nima povezave.
+        // Id drugega soseda ni naprava za mejo huba (sosed bi govoril v imenu soseda); lasten id soseda sme biti naprava.
+        val drugiSosedje = synchronized(kljucnica) { sosedje.keys.toSet() }
         val novi = naprave.kljuci()
-            .filter { it.isNotBlank() && it.length <= NAJVEC_IMENA && it != lastniId && jeClan(it) }
+            .filter { it.isNotBlank() && it.length <= NAJVEC_IMENA && it != lastniId && (it == sosedId || it !in drugiSosedje) && jeClan(it) }
         krog.zabeleziStik(novi, ura() / 1000.0)
         val prispeli = ArrayList<Pair<String, Odjemalec>>()
         val gostitelj = HubNaslovi.soseda(povezava.naslov)
@@ -2068,8 +2083,11 @@ class HubUsmerjevalnik(
                 val msg = tovor?.niz("msg") ?: return null
                 if (msg.length > NAJVEC_MESH_SPOROCILO) return null
                 val prejemnik = register.povezavaOd(cilj)
-                val vsebina = JsonLahki.objekt(msg) ?: return null
+                // Podvojen kljuc zavrnemo: prejemnik bi prebral drugo vrednost (sender, type) kot mi.
+                val vsebina = JsonLahki.objektBrezPodvojenih(msg) ?: return null
                 val posiljatelj = vsebina.niz("sender").orEmpty()
+                // Sistemska sporocila posilja samo sredisce svojim napravam: sosed jih ne sme poslati v imenu naprave.
+                if (posiljatelj.isNotEmpty() && vsebina.nizAli("type") in SISTEMSKI_TIPI) return null
                 if (tovor.logicno("relay") == true) {
                     // En vmesni skok: samo napravi, ki je NEPOSREDNO pri nasem drugem sosedu, in samo v imenu
                     // naprave, ki je lokalno pri sosedu, ki prosi. Nikoli se enkrat naprej.
@@ -2077,18 +2095,21 @@ class HubUsmerjevalnik(
                     val lokalneSoseda = synchronized(kljucnica) { sosedNaprave[sosedId]?.toSet() ?: emptySet() }
                     if (prejemnik !is Namestnik || prejemnik.posredno || prejemnik.sosedId == sosedId) return null
                     if (posiljatelj.isBlank() || posiljatelj !in lokalneSoseda) return null
-                    posljiVarno(prejemnik, msg)
+                    posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
                     return null
                 }
                 if (prejemnik == null || prejemnik is Namestnik) return null        // samo lokalne; nikoli naprej
-                // Sosed govori v imenu svojih naprav in naprav, ki jih posreduje (relay, en skok).
+                // Sosed govori v imenu svojih naprav in naprav, ki jih posreduje (relay, en skok) - nikoli v imenu
+                // naprave, ki je prijavljena pri nas: ta je tukaj, ne za sosedom.
                 val njegove = synchronized(kljucnica) {
-                    (sosedNaprave[sosedId]?.toSet() ?: emptySet()) + zadnjiRelay[sosedId].orEmpty().keys
+                    (sosedNaprave[sosedId]?.toSet() ?: emptySet()) +
+                        zadnjiRelay[sosedId].orEmpty().keys.filter { val p = register.povezavaOd(it); p == null || p is Namestnik }
                 }
-                // Sosed sme govoriti samo v imenu svojih naprav (ali svojem); brez posiljatelja samo seznanitev.
-                if (posiljatelj.isBlank()) { if (!vsebina.nizAli("type").startsWith("pair.")) return null }
+                // Sosed sme govoriti samo v imenu svojih naprav (ali svojem). Brez posiljatelja samo koda seznanitve,
+                // ki jo sredisce objavi vsem napravam; pair.invite.ok gre samo napravi, ki je prosila, pri njenem srediscu.
+                if (posiljatelj.isBlank()) { if (vsebina.nizAli("type") !in setOf("pair.code", "pair.done")) return null }
                 else if (posiljatelj !in njegove && posiljatelj != sosedId) return null
-                posljiVarno(prejemnik, msg)
+                posljiVarno(prejemnik, senderDeviceNaNovo(vsebina, msg))
                 return null
             }
             "mesh.trust" -> {
@@ -2642,6 +2663,9 @@ class HubUsmerjevalnik(
         /** Izziv za prijavo s podpisom velja minuto: dovolj za en krog po omrezju, premalo za zbiranje. */
         internal const val IZZIV_VELJA_MS = 60_000L
 
+        /** Sistemska sporocila posilja samo sredisce svojim napravam: ne naprava in ne sosed prek mesh.route. */
+        internal val SISTEMSKI_TIPI = setOf("cast.devices", "cast.devices.delta", "trust.update", "pair.code",
+            "pair.invite.ok", "pair.done", "cast.pong")
         private val CAST_POSREDOVANJE = setOf("cast.url", "cast.media", "cast.control")
         private val SYNC_POSREDOVANJE = setOf("sync.request", "sync.data", "sync.status")
         /** Deljenje med napravama; Hub vsebine ne odpira, le posreduje izbrani napravi. */

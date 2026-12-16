@@ -167,6 +167,25 @@ fun main() {
         a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"control.command\",\"sender\":\"pc\"}"}}""")
         preveriM("njegova naprava sprejeta", tv.zadnje("control.command") != null)
     }
+    primer("mesh.route: sistemski tipi, sender_device, podvojen kljuc, brez posiljatelja (pregled 16. 12. 2026)") {
+        val a = hub("hub-a"); val b = hub("hub-b")
+        val tv = prijava(a, "tv"); prijava(b, "pc")
+        val (ab, _) = povezi(a, b)
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"cast.pong\",\"sender\":\"pc\"}"}}""")
+        preveriM("sistemsko sporocilo v imenu naprave zavrzeno", tv.zadnje("cast.pong") == null)
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"trust.update\",\"sender\":\"pc\"}"}}""")
+        preveriM("trust.update v imenu naprave zavrzen", tv.zadnje("trust.update") == null)
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"chat.send\",\"sender\":\"pc\",\"sender_device\":\"n-lazni\"}"}}""")
+        val chat = JsonLahki.objekt(tv.zadnje("chat.send") ?: "{}")
+        preveriM("chat od soseda prispe", chat != null && chat.niz("sender") == "pc")
+        preveriM("sender_device je iz kroga, ne od soseda", chat?.niz("sender_device") == KrogZaupanja.idIzKljuca(kljuc("pc")))
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"control.command\",\"sender\":\"tv-drugje\",\"sender\":\"pc\"}"}}""")
+        preveriM("podvojen kljuc zavrnjen", tv.zadnje("control.command") == null)
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"pair.invite.ok\"}"}}""")
+        preveriM("brez posiljatelja pair.invite.ok zavrnjen", tv.zadnje("pair.invite.ok") == null)
+        a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"pair.code\"}"}}""")
+        preveriM("brez posiljatelja pair.code gre naprej", tv.zadnje("pair.code") != null)
+    }
     primer("sosed samo s podpisano vstopnico clana") {
         val a = hub("hub-a")
         val v1 = a.izdajVstopnico("hub-x")

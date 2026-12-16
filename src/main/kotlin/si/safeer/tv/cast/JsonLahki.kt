@@ -64,6 +64,22 @@ object JsonLahki {
     }
 
     /**
+     * Kot [objekt], a podvojen kljuc (na kateri koli ravni) zavrne: prejemnik bi lahko prebral drugo vrednost kot mi
+     * (link_hub_streznik._brez_podvojenih). Za sporocila, ki jih sosed posreduje naprej dobesedno.
+     */
+    fun objektBrezPodvojenih(vir: String): Pogled? {
+        val bralec = Bralec(vir, zavrniPodvojene = true)
+        return try {
+            bralec.preskociPresledke()
+            val pogled = bralec.objekt(1) ?: return null
+            bralec.preskociPresledke()
+            if (!bralec.konec()) null else pogled
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
      * Elementi seznama JSON kot izvirno besedilo (vgnezdeno preverjeno, ne razgrnjeno); null, ce vir ni pravilen seznam.
      * Brez meje stevila elementov (seznam naprav, SeznamSprememb) - mejo postavi velikost sporocila.
      */
@@ -154,6 +170,8 @@ object JsonLahki {
         private val najvecGlobina: Int = NAJVECJA_GLOBINA,
         /** Samo preverba oblike: nizov ne odkodira in ne hrani (glej strogObjekt). */
         private val samoPreverba: Boolean = false,
+        /** Podvojen kljuc objekta ni veljaven (nikoli skupaj s [samoPreverba]: ta kljucev ne odkodira). */
+        private val zavrniPodvojene: Boolean = false,
     ) {
         private var i = 0
         private var zadnjiNiz: String? = null
@@ -190,6 +208,7 @@ object JsonLahki {
             while (true) {
                 preskociPresledke()
                 val kljuc = niz() ?: return null
+                if (zavrniPodvojene && polja.containsKey(kljuc)) return null
                 preskociPresledke()
                 if (i >= vir.length || vir[i] != ':') return null
                 i++
@@ -236,9 +255,11 @@ object JsonLahki {
                 i++
                 return true
             }
+            val videni = if (zavrniPodvojene) HashSet<String>() else null
             while (true) {
                 preskociPresledke()
-                if (niz() == null) return false
+                val kljuc = niz() ?: return false
+                if (videni != null && !videni.add(kljuc)) return false
                 preskociPresledke()
                 if (i >= vir.length || vir[i] != ':') return false
                 i++
