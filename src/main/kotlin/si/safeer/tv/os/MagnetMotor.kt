@@ -134,7 +134,25 @@ object MagnetMotor {
         Thread(r, "safeer-magnet-po-ogledu").apply { isDaemon = true }
     }
 
-    fun mapa(c: Context): File = File(c.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: c.filesDir, "Safeer").apply { mkdirs() }
+    /** Televizor (okus os): torrenti samo na odstranljiv disk (lastnik 16. 12. 2026); tablica in telefon pisejo kot doslej. */
+    private val naTv: Boolean get() = si.safeer.tv.BuildConfig.FLAVOR == "os"
+
+    /** Prva priklopljena, pisljiva, odstranljiva mapa za prenose, ki ni primarna (notranja); null = ni diska. */
+    fun odstranljivaMapa(c: Context): File? = try {
+        c.getExternalFilesDirs(android.os.Environment.DIRECTORY_DOWNLOADS).drop(1).firstOrNull {
+            it != null && android.os.Environment.isExternalStorageRemovable(it) &&
+                android.os.Environment.getExternalStorageState(it) == android.os.Environment.MEDIA_MOUNTED && it.canWrite()
+        }
+    } catch (_: Throwable) { null }
+
+    /** Ali sme ta naprava nalagati torrente: povsod razen na televizorju brez odstranljivega diska ([DiskPravila.torrentSmemNaTej]). */
+    fun imaDisk(c: Context): Boolean = DiskPravila.torrentSmemNaTej(naTv, !naTv || odstranljivaMapa(c) != null)
+
+    /** Na TV z diskom: disk/Safeer; sicer notranja mapa (da se obstojece se vedno berejo in cistijo). */
+    fun mapa(c: Context): File {
+        val koren = (if (naTv) odstranljivaMapa(c) else null) ?: c.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: c.filesDir
+        return File(koren, "Safeer").apply { mkdirs() }
+    }
 
     @Synchronized
     fun seja(c: Context): SessionManager {
@@ -563,6 +581,7 @@ object MagnetMotor {
               zacasno: Boolean? = false,
               /** Obnova ob zagonu: torrent brez podatkov za nadaljevanje datoteke preveri postopoma ([preverjaj]). */
               nezno: Boolean = false): String {
+        if (!imaDisk(c)) throw IllegalStateException("ni_diska")
         val opis = preberi(c, uri)
         val dovoljene = opis.datoteke.filter { it.vrsta != "nevarno" || it.i in potrjeneNevarne }.map { it.i }.toSet()
         val obstojeci = rocaj(c, opis.hash)
@@ -786,7 +805,7 @@ object MagnetMotor {
      * kar bi sprostili zacasni torrenti, ki jih ze nekaj ur nihce ne gleda. Vrednost velja nekaj sekund (klic iz risanja).
      */
     fun prostorZaTok(c: Context): Long {
-        if (!naVoljo) return 0L
+        if (!naVoljo || !imaDisk(c)) return 0L
         val zdaj = android.os.SystemClock.elapsedRealtime()
         if (prostorOb != 0L && zdaj - prostorOb < 5_000) return prostorZadnji
         var sprostljivo = 0L
@@ -850,10 +869,11 @@ object MagnetMotor {
      * Predvajanje naravnost iz torrenta, brez okna Magnet (film iz kataloga; pomoc drugi napravi v Linku): prebere
      * metapodatke, izbere datoteko ([datoteka] ali najvecji video), naredi prostor in zacne prenos kot zacasen torrent.
      * Blokira do minute - klic iz ozadja. Napake kot sporocilo izjeme: ni_magnet, ni_metapodatkov, ni_predvajljivo,
-     * ni_prostora.
+     * ni_prostora, ni_diska (televizor brez odstranljivega diska).
      */
     fun pripraviTok(c: Context, uri: String, datoteka: Int = -1): Pripravljen {
         if (!naVoljo) throw IllegalStateException("ni_podprto")
+        if (!imaDisk(c)) throw IllegalStateException("ni_diska")
         val opis = try { preberi(c, uri) } catch (e: IllegalArgumentException) { throw IllegalStateException("ni_magnet") }
         val d = (if (datoteka >= 0) opis.datoteke.firstOrNull { it.i == datoteka && it.predvajljiva }
             else opis.datoteke.filter { it.vrsta == "video" }.maxByOrNull { it.velikost } ?: opis.datoteke.filter { it.vrsta == "audio" }.maxByOrNull { it.velikost })

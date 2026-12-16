@@ -45,6 +45,7 @@
     <string name="os_stremio_pripravljam">Preparing the stream … (the first time can take up to a minute)</string>
     <string name="os_stremio_naprava_pripravlja">%1$s is preparing the stream … (the first time can take up to a minute)</string>
     <string name="os_stremio_ni_prostora_nikjer">There is not enough free space for this film – neither on this device nor on the others in your Link.</string>
+    <string name="os_stremio_ni_diska">Connect a portable drive or a large enough USB stick to use torrents on the TV.</string>
     <string name="os_stremio_naprave_zasedene">The devices in your Link can\'t help right now. Try again in a few minutes.</string>
     <string name="os_stremio_torrent_napaka">The computer could not stream this torrent (%1$s).</string>
     <string name="os_prenosi_racunalnik">On your devices</string>
@@ -75,6 +76,7 @@
     <string name="os_moc_r_malo_pomnilnika">running low on memory</string>
     <string name="os_moc_r_preobremenjen">very busy</string>
     <string name="os_moc_r_ni_prostora">not enough space</string>
+    <string name="os_moc_r_ni_diska">no portable drive on the TV</string>
     <string name="os_moc_k_kodiranje">hardware video encoding</string>
     <string name="os_moc_nalagam">checking capacity …</string>
     <string name="os_moc_r_sorodnik">Safeer OS helps on this device</string>

@@ -84,7 +84,7 @@ object MagnetPomoc {
                         }
                     }))
             } catch (e: Throwable) {
-                val koda = e.message?.takeIf { it in setOf("ni_magnet", "ni_metapodatkov", "ni_predvajljivo", "ni_prostora", "ni_podprto") } ?: "napaka"
+                val koda = e.message?.takeIf { it in setOf("ni_magnet", "ni_metapodatkov", "ni_predvajljivo", "ni_prostora", "ni_podprto", "ni_diska") } ?: "napaka"
                 Log.i(TAG, "magnet.stream za ${LinkVarnostPravila.oznakaZaDnevnik(posiljatelj)}: ${e.javaClass.simpleName} $koda")
                 Daljinec.Izid(false, "Torrenta ni mogoce pretakati", koda = koda)
             }

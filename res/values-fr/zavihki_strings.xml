@@ -47,6 +47,7 @@
     <string name="os_stremio_pripravljam">Préparation du flux … (la première fois jusqu\'à une minute)</string>
     <string name="os_stremio_naprava_pripravlja">%1$s prépare le flux … (la première fois jusqu\'à une minute)</string>
     <string name="os_stremio_ni_prostora_nikjer">Pas assez de place pour ce film – ni sur cet appareil ni sur les autres de ton Link.</string>
+    <string name="os_stremio_ni_diska">Pour les torrents sur le téléviseur, branche un disque portable ou une clé USB assez grande.</string>
     <string name="os_stremio_naprave_zasedene">Les appareils de ton Link ne peuvent pas aider pour le moment. Réessaie dans quelques minutes.</string>
     <string name="os_stremio_torrent_napaka">L’ordinateur n’a pas pu diffuser ce torrent (%1$s).</string>
     <string name="os_prenosi_racunalnik">Sur tes appareils</string>
@@ -77,6 +78,7 @@
     <string name="os_moc_r_malo_pomnilnika">mémoire presque pleine</string>
     <string name="os_moc_r_preobremenjen">très occupé</string>
     <string name="os_moc_r_ni_prostora">pas assez d’espace</string>
+    <string name="os_moc_r_ni_diska">Aucun disque portable sur le téléviseur</string>
     <string name="os_moc_k_kodiranje">encodage vidéo matériel</string>
     <string name="os_moc_nalagam">vérification de la puissance …</string>
     <string name="os_moc_r_sorodnik">Safeer OS aide sur cet appareil</string>

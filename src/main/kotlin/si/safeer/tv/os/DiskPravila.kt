@@ -9,6 +9,9 @@ package si.safeer.tv.os
 object DiskPravila {
     const val MIB = 1024L * 1024
 
+    /** Lastnik 16. 12. 2026: torrenti na televizorju samo z odstranljivim diskom; telefon in tablica brez omejitve. */
+    fun torrentSmemNaTej(naTv: Boolean, imaOdstranljivDisk: Boolean): Boolean = !naTv || imaOdstranljivDisk
+
     /**
      * Najmanjsa hitrost zapisa (MB/s, 1 MB = 10^6 B), pri kateri disk sploh uporabimo. Utemeljitev: prejsnji USB kljuc, ki ga je
      * okvara upocasnila, je povzrocal zavrzene zapise Useneta; najpocasnejsi sodobni USB 2.0 nosilec trajno pise ~20-30 MB/s,

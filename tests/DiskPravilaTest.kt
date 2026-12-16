@@ -74,6 +74,12 @@ fun main() {
     preveriEnako("sporocilo samo, ko je kaj za povedati", null, DiskPravila.sporociloKljuc(Razlog.UPORABI))
     preveriEnako("sporocilo za nepodprt", "os_disk_nepodprt", DiskPravila.sporociloKljuc(Razlog.NEPODPRT))
 
+    println("\n== torrenti na TV samo z odstranljivim diskom ==")
+    preveriEnako("TV brez diska: ne", false, DiskPravila.torrentSmemNaTej(true, false))
+    preveriEnako("TV z diskom: da", true, DiskPravila.torrentSmemNaTej(true, true))
+    preveriEnako("telefon/tablica brez diska: da", true, DiskPravila.torrentSmemNaTej(false, false))
+    preveriEnako("telefon/tablica z diskom: da", true, DiskPravila.torrentSmemNaTej(false, true))
+
     println("\n== brez nepotrebnega pisanja ==")
     val o = PredpomnilnikPravila.odtisVsebine("abc".toByteArray())
     preveriEnako("SHA-256 abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", o)

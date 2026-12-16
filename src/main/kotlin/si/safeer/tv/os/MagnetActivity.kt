@@ -111,6 +111,7 @@ class MagnetActivity : OsActivity() {
         "ni_izbranih" -> R.string.magnet_napaka_ni_izbranih
         "ni_metapodatkov" -> R.string.magnet_napaka_ni_metapodatkov
         "ni_predvajljivo" -> R.string.magnet_napaka_ni_predvajljivo
+        "ni_diska" -> R.string.os_stremio_ni_diska
         else -> R.string.magnet_napaka
     })
 

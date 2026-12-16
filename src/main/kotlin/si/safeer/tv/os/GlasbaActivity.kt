@@ -13313,9 +13313,10 @@ class GlasbaActivity : OsActivity() {
             if (isFinishing) return
             android.util.Log.i("SafeerOsMediji", "torrent ni stekel: $koda")
             // Lastnik 16. 12. 2026 (Jexi): en mrtev torrent od 107 ne sme ustaviti filma - najprej naslednji torrent iste izdaje.
-            if (koda != "ni_prostora" && koda != "ni_podprto" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
+            if (koda != "ni_prostora" && koda != "ni_podprto" && koda != "ni_diska" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
             Toast.makeText(this, when (koda) {
                 "ni_prostora" -> getString(R.string.os_stremio_ni_prostora_nikjer)
+                "ni_diska" -> getString(R.string.os_stremio_ni_diska)
                 "preobremenjen", "malo_pomnilnika", "baterija", "varcevanje", "pregreto", "predvaja", "sorodnik" -> getString(R.string.os_stremio_naprave_zasedene)
                 else -> getString(R.string.os_media_ni_na_voljo, naslov)
             }, Toast.LENGTH_LONG).show()
@@ -13343,10 +13344,10 @@ class GlasbaActivity : OsActivity() {
             })
         }
         val prostor = MagnetMotor.prostorZaTok(this)
-        val sam = if (samoNaprava == TA_NAPRAVA) MagnetMotor.naVoljo
+        val sam = if (samoNaprava == TA_NAPRAVA) MagnetMotor.naVoljo && MagnetMotor.imaDisk(this)
             else samoNaprava.isBlank() && MagnetMotor.naVoljo && prostor > 0 && (velikost <= 0 || velikost <= prostor)
         merim(if (sam) "predvajam sam" else "prosim naprave: ${drugi.size}")
-        if (!sam) { prosi(0, napakaRacunalnika.ifBlank { if (MagnetMotor.naVoljo) "ni_prostora" else "ni_podprto" }); return }
+        if (!sam) { prosi(0, napakaRacunalnika.ifBlank { if (MagnetMotor.naVoljo) (if (MagnetMotor.imaDisk(this)) "ni_prostora" else "ni_diska") else "ni_podprto" }); return }
         Toast.makeText(this, R.string.os_stremio_pripravljam, Toast.LENGTH_LONG).show()
         val app = applicationContext
         Thread({

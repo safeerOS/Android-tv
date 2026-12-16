@@ -45,6 +45,7 @@
     <string name="os_stremio_pripravljam">Stream wird vorbereitet … (beim ersten Mal bis zu einer Minute)</string>
     <string name="os_stremio_naprava_pripravlja">%1$s bereitet den Stream vor … (beim ersten Mal bis zu einer Minute)</string>
     <string name="os_stremio_ni_prostora_nikjer">Für diesen Film ist nicht genug Platz – weder auf diesem Gerät noch auf den anderen in deinem Link.</string>
+    <string name="os_stremio_ni_diska">Schließe für Torrents auf dem Fernseher eine externe Festplatte oder einen ausreichend großen USB-Stick an.</string>
     <string name="os_stremio_naprave_zasedene">Die Geräte in deinem Link können gerade nicht helfen. Versuche es in ein paar Minuten noch einmal.</string>
     <string name="os_stremio_torrent_napaka">Der Computer konnte diesen Torrent nicht streamen (%1$s).</string>
     <string name="os_prenosi_racunalnik">Auf deinen Geräten</string>
@@ -75,6 +76,7 @@
     <string name="os_moc_r_malo_pomnilnika">wenig Arbeitsspeicher</string>
     <string name="os_moc_r_preobremenjen">stark ausgelastet</string>
     <string name="os_moc_r_ni_prostora">zu wenig Speicherplatz</string>
+    <string name="os_moc_r_ni_diska">Am Fernseher ist keine externe Festplatte angeschlossen</string>
     <string name="os_moc_k_kodiranje">Hardware-Videokodierung</string>
     <string name="os_moc_nalagam">prüfe Leistung …</string>
     <string name="os_moc_r_sorodnik">auf diesem Gerät hilft Safeer OS</string>
