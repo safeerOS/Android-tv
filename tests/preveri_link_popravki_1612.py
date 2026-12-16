@@ -24,6 +24,8 @@ pogoji = [
     ("hub: relay ob uporabi samo clani", "it != lastniId && jeClan(it) && register.povezavaOd(it)" in hub),
     ("krog: ime nepotrjenega vnosa ne zaklene (imenovano <= zdaj + 1 dan)", "nov.imenovano <= zdaj() + 86400.0" in krog),
     ("hub: odidi javi samo res odsle", "zaostali.add(id)" in hub and "it !in zaostali" in hub),
+    ("krog: imenovano v daljni prihodnosti = 0", "takeIf { it <= zdaj() + 86400.0 } ?: 0.0" in krog),
+    ("krog: nepotrjen vnos tik pod umikom prezivi zaokrozitev", "nov0.copy(dodano = nizje(u.umaknjeno))" in krog),
     ("hub: posredna pot samo clani", "|| !jeClan(did)) continue" in hub),
     ("hub: id drugega soseda ni naprava", "it == sosedId || it !in drugiSosedje" in hub),
 ]

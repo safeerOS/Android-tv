@@ -365,8 +365,14 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     // (clan s predpripravljenim casom bi preprecil svoj umik); cas naprave se ne razlikuje za vec kot 5 min.
                     val dodanoVnosa = cas(z.stevilo("dodano") ?: 0.0) ?: continue
                     if (dodanoVnosa > zdaj() + NAJVEC_PRIHODNJE_S) continue
-                    val nov = Clan(id, kljuc, z.nizAli("ime", id), z.nizAli("platforma"), dodanoVnosa, z.nizAli("dodal"),
-                        cas(z.stevilo("imenovano") ?: 0.0) ?: 0.0, z.nizAli("podpis"))
+                    // Ime in imenovano nista v podpisu: oddaljen vnos z imenovano vec kot dan v prihodnosti ne zaklene imena (ostane dosedanje).
+                    val imenovanoVnosa = (cas(z.stevilo("imenovano") ?: 0.0) ?: 0.0).takeIf { it <= zdaj() + 86400.0 } ?: 0.0
+                    val nov0 = Clan(id, kljuc, z.nizAli("ime", id), z.nizAli("platforma"), dodanoVnosa, z.nizAli("dodal"),
+                        imenovanoVnosa, z.nizAli("podpis"))
+                    // Nepotrjen vnos tik pod umikom (nextafter) bi se ob zapisu na 3 decimalke zaokrozil na cas umika in po zagonu
+                    // vrnil napravo: znizamo ga tako, da ostane pod umikom tudi po zaokrozitvi.
+                    val nov = umiki[id]?.takeIf { u -> nov0.dodano < u.umaknjeno && Math.round(nov0.dodano * 1000.0) / 1000.0 >= u.umaknjeno && !potrjen(nov0) }
+                        ?.let { u -> nov0.copy(dodano = nizje(u.umaknjeno)) } ?: nov0
                     if ((varujUmike || preveriPodpise) && biObudil(nov)) { vrnitve.add(nov); continue }
                     vpisi(nov)
                 }
