@@ -181,6 +181,9 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         return spremenjeno
     }
 
+    /** Strogo manj od [x] tudi po zapisu na 3 decimalke (JsonLahki.stevilo): sama nextDown bi se ob zapisu zaokrozila nazaj na [x]. */
+    private fun nizje(x: Double): Double = minOf(Math.nextDown(x), x - 0.001)
+
     /** Umakne napravo iz kroga (nadgrobnik ostane, da umik preide na vse naprave). Naprava, ki je
      *  ni v krogu, ne spremeni nicesar - sicer bi vsak tuj id pustil nadgrobnik in razposlal krog. */
     fun umakni(id: String, kdo: String, ob: Double = zdaj()): Boolean {
@@ -195,7 +198,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             val obUmika = if (potrjen(c) || novejsi <= NAJVEC_CAS / 2) novejsi else ob
             if (c.dodano >= obUmika) {
                 // Nepotrjen `dodano` (si ga je lahko izbrala naprava sama) umiku ne uide: znizamo ga pod umik.
-                clani[id] = c.copy(dodano = Math.nextDown(obUmika))
+                clani[id] = c.copy(dodano = nizje(obUmika))
             }
             val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, obUmika, kdo)).orEmpty() else ""
             umiki[id] = Umik(id, obUmika, kdo, podpis)
@@ -317,7 +320,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                         // Vrnitev vedno podpise drug clan: tak vnos umik ze razveljavi (pregled 17, M2).
                         if (potrjen(zdajClan)) continue
                         // Novejsi `dodano`, ki ga ni potrdil drug clan, si je lahko naprava izbrala sama: umik velja.
-                        clani[id] = zdajClan.copy(dodano = Math.nextDown(ob))
+                        clani[id] = zdajClan.copy(dodano = nizje(ob))
                         spremenjeno = true
                     }
                     val obstojeci = umiki[id]
