@@ -137,11 +137,13 @@ object MagnetMotor {
     /** Televizor (okus os): torrenti samo na odstranljiv disk (lastnik 16. 12. 2026); tablica in telefon pisejo kot doslej. */
     private val naTv: Boolean get() = si.safeer.tv.BuildConfig.FLAVOR == "os"
 
-    /** Prva priklopljena, pisljiva, odstranljiva mapa za prenose, ki ni primarna (notranja); null = ni diska. */
+    /**
+     * Prva priklopljena in pisljiva mapa za prenose na drugem nosilcu kot notranji (indeks 0): prenosni disk, USB ali disk,
+     * ki ga je televizor vzel za razsirjen pomnilnik. Napaka pri enem vnosu ne izlocijo drugih.
+     */
     fun odstranljivaMapa(c: Context): File? = try {
         c.getExternalFilesDirs(android.os.Environment.DIRECTORY_DOWNLOADS).drop(1).firstOrNull {
-            it != null && android.os.Environment.isExternalStorageRemovable(it) &&
-                android.os.Environment.getExternalStorageState(it) == android.os.Environment.MEDIA_MOUNTED && it.canWrite()
+            try { it != null && android.os.Environment.getExternalStorageState(it) == android.os.Environment.MEDIA_MOUNTED && it.canWrite() } catch (_: Throwable) { false }
         }
     } catch (_: Throwable) { null }
 
@@ -805,9 +807,10 @@ object MagnetMotor {
      * kar bi sprostili zacasni torrenti, ki jih ze nekaj ur nihce ne gleda. Vrednost velja nekaj sekund (klic iz risanja).
      */
     fun prostorZaTok(c: Context): Long {
-        if (!naVoljo || !imaDisk(c)) return 0L
+        if (!naVoljo) return 0L
         val zdaj = android.os.SystemClock.elapsedRealtime()
         if (prostorOb != 0L && zdaj - prostorOb < 5_000) return prostorZadnji
+        if (!imaDisk(c)) { prostorZadnji = 0L; prostorOb = zdaj; return 0L }   // po predpomnilniku in tudi brez diska: preverba nosilca ni za vsak izris
         var sprostljivo = 0L
         try {
             val z = zacasni(c)
@@ -829,6 +832,7 @@ object MagnetMotor {
      */
     @Synchronized
     fun pocistiZacasne(c: Context, potrebujem: Long = 0L, obdrzi: String = ""): Int {
+        if (!imaDisk(c)) return 0   // televizor brez diska: zapisov ne brisemo, datoteke so na odsotnem nosilcu
         val z = zacasni(c)
         val zdaj = System.currentTimeMillis()
         if (z.length() == 0) return 0
