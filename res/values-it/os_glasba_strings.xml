@@ -363,6 +363,7 @@
     <string name="os_lupa_glas_omrezje">La ricerca vocale richiede la rete e non c\'è. Riprova o scrivi la ricerca.</string>
     <string name="os_lupa_glas_mikrofon">Il microfono non è utilizzabile. Controlla l\'autorizzazione e riprova.</string>
     <string name="os_lupa_glas_napaka">La ricerca vocale non è riuscita. Scrivi la ricerca.</string>
+    <string name="os_splet_glas">Ricerca vocale</string>
     <string name="os_lupa_glas">Ricerca vocale</string>
     <!-- Naloga 75: pregled kanalov dodatka v ozadju (Moji viri). -->
     <string name="os_pregled_kanalov_tece">Controllo canali %1$d/%2$d, morti %3$d</string>

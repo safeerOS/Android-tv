@@ -363,6 +363,7 @@
     <string name="os_lupa_glas_omrezje">Die Sprachsuche braucht eine Netzwerkverbindung, es gibt aber keine. Versuche es erneut oder tippe es ein.</string>
     <string name="os_lupa_glas_mikrofon">Das Mikrofon kann nicht verwendet werden. Prüfe die Berechtigung und versuche es erneut.</string>
     <string name="os_lupa_glas_napaka">Die Sprachsuche ist fehlgeschlagen. Tippe die Suche ein.</string>
+    <string name="os_splet_glas">Sprachsuche</string>
     <string name="os_lupa_glas">Sprachsuche</string>
     <!-- Naloga 75: pregled kanalov dodatka v ozadju (Moji viri). -->
     <string name="os_pregled_kanalov_tece">Prüfe Sender %1$d/%2$d, tot %3$d</string>
