@@ -3300,7 +3300,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == ZAHTEVA_GLAS) {
-            si.safeer.tv.os.GlasVnos.izid(this, resultCode, data) { performNavigation(it) }
+            si.safeer.tv.os.GlasVnos.izid(this, resultCode, data) { performNavigation(si.safeer.tv.os.GlasPravila.zaNavigacijo(it)) }
             return
         }
         if (requestCode == ZAHTEVA_IZBIRA_DATOTEK) {

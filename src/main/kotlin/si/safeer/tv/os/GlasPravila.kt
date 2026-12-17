@@ -31,4 +31,16 @@ object GlasPravila {
         RESULT_AUDIO_ERROR -> Izid.Mikrofon
         else -> Izid.Napaka
     }
+
+    private val NESPLETNA_SHEMA = Regex("^(file|about|javascript|content|data|intent|blob):", RegexOption.IGNORE_CASE)
+
+    /**
+     * Besedilo za brskalnik: izgovor ne sme odpreti lokalnih datotek ali notranjih strani (nevarna shema), ker uporabnik
+     * besedila pred odprtjem ne vidi in ga lahko vrne tudi tuj prepoznavalnik. Taka shema postane iskanje (presledek
+     * namesto dvopicja); domene in https ostanejo.
+     */
+    fun zaNavigacijo(besedilo: String): String {
+        val t = besedilo.trim()
+        return if (NESPLETNA_SHEMA.containsMatchIn(t)) t.replaceFirst(':', ' ') else t
+    }
 }

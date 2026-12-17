@@ -20,5 +20,12 @@ fun main() {
     check(GlasPravila.izid(5, null) == Izid.Mikrofon) { "AUDIO_ERROR" }
     check(GlasPravila.izid(2, null) == Izid.Napaka) { "CLIENT_ERROR" }
     check(GlasPravila.izid(99, null) == Izid.Napaka) { "neznana koda: napaka, ne tisina" }
+    // Pregled 17. 12. 2026: drug program lahko kot prepoznavalnik vrne file:///..., ki bi ga brskalnik odprl; z glasom je dovoljeno samo iskanje ali spletni naslov.
+    for (nevarno in listOf("file:///etc/passwd", "FILE:///x", "about:config", "javascript:alert(1)", "content://x/y", "data:text/html,a", "intent://x", "blob:abc", "  file:///x")) {
+        check(' ' in GlasPravila.zaNavigacijo(nevarno)) { "shema brez spleta gre v iskanje: $nevarno" }
+    }
+    check(GlasPravila.zaNavigacijo("youtube.com") == "youtube.com") { "domena ostane" }
+    check(GlasPravila.zaNavigacijo("https://safeer.si") == "https://safeer.si") { "https ostane" }
+    check(GlasPravila.zaNavigacijo("sintel na TV") == "sintel na TV") { "navadno besedilo ostane" }
     println("GlasPravilaTest: OK")
 }
