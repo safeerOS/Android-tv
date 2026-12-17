@@ -21,6 +21,11 @@ fun main() {
     check(zaTelefon.first() == tokovi[2]) { zaTelefon.first() }
     check(zaTelefon.indexOf(tokovi[3]) < zaTelefon.indexOf(tokovi[0])) { "720p z zvokom pred 4K brez zvoka" }
     check(zaTelefon.indexOf(tokovi[4]) > zaTelefon.indexOf(tokovi[2]))
+    // Izdaja z vzzganim zigom spletne strani (lastnik 17. 12. 2026, CinemaCity.rip) je za cisto izdajo, a ostane na voljo.
+    val zig = "Torrent 1080p [2.0 GB] FILM.2026.1080p.WEB-DL.DD5.1.CinemaCity.mkv"
+    val cisto = "Torrent 720p [1.2 GB] FILM.2026.720p.WEB-DL.DD5.1.mkv"
+    check(TokIzbira.uredi(listOf(zig, cisto), { it }, telefon).first() == cisto) { "cista izdaja pred izdajo z zigom" }
+    check(TokIzbira.uredi(listOf(zig), { it }, telefon) == listOf(zig)) { "izdaja z zigom ostane, ce je edina" }
     // Televizor 4K z Dolby Vision in Dolby zvokom: 4K, manjsa datoteka prej (hitrejsi zacetek).
     val zaTv = TokIzbira.uredi(tokovi, { it }, tv4k)
     check(zaTv.first() == tokovi[0]) { zaTv.first() }

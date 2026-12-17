@@ -44,7 +44,8 @@ object TokIzbira {
     private val EAC3 = Regex("\\bddp|dd\\+|e-?ac-?3|atmos")
     private val ATMOS = Regex("\\batmos\\b")
     private val AC3 = Regex("\\bdd[ .]?[257]|\\bac-?3\\b|dolby digital")
-    private val SLAB = Regex("\\b(cam|hdcam|camrip|ts|hdts|telesync|tc|telecine|scr|screener)\\b")
+    // Slab posnetek ali izdaja z vzzganim zigom spletne strani (lastnik 17. 12. 2026: CinemaCity.rip): za cisto izdajo.
+    private val SLAB = Regex("\\b(cam|hdcam|camrip|ts|hdts|telesync|tc|telecine|scr|screener|cinema ?city)\\b")
     private val VELIKOST = Regex("(\\d+(?:[.,]\\d+)?)\\s*(gb|gib|mb|mib)")
     private val SEJALCI = Regex("(?:\uD83D\uDC64|seed(?:er)?s?\\s*[:=]?)\\s*(\\d{1,6})")
 
