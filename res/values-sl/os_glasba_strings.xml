@@ -360,7 +360,7 @@
     <string name="os_lupa_namig">Išči ali povej: »Sintel na TV«</string>
     <string name="os_lupa_glas_ni_razumel">Nisem te razumel. Poskusi znova ali natipkaj.</string>
     <string name="os_lupa_glas_omrezje">Glasovno iskanje potrebuje omrežje, pa ga ni. Poskusi znova ali natipkaj.</string>
-    <string name="os_lupa_glas_mikrofon">Mikrofona ni mogoče uporabiti. Preveri dovoljenje in poskusi znova.</string>
+    <string name="os_lupa_glas_mikrofon">Mikrofona ni mogoče uporabiti. Poskusi znova ali natipkaj.</string>
     <string name="os_lupa_glas_napaka">Glasovno iskanje ni uspelo. Natipkaj iskanje.</string>
     <string name="os_splet_glas">Glasovno iskanje</string>
     <string name="os_lupa_glas">Iskanje z glasom</string>

@@ -111,7 +111,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     internal fun isChromeFocused(): Boolean {
         if (::mobileTopBar.isInitialized && mobileTopBar.visibility != View.VISIBLE) return false
         return btnBack.hasFocus() || btnForward?.hasFocus() == true || btnHome.hasFocus() || btnReload.hasFocus() ||
-            btnFavorite.hasFocus() || btnPointerToggle.hasFocus() ||
+            btnFavorite.hasFocus() || spletGlas?.hasFocus() == true || spletScit?.hasFocus() == true || btnPointerToggle.hasFocus() ||
             btnAddTab.hasFocus() || btnTabCount.hasFocus() || btnMenu.hasFocus() ||
             btnClearUrl.hasFocus() || btnSearchTrigger.hasFocus() ||
             editUrl.hasFocus() || mobileTopBar.hasFocus() || spletZavihki?.hasFocus() == true ||
@@ -1932,6 +1932,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             listOf<View>(btnBack, btnHome, btnReload, btnClearUrl, btnSearchTrigger, btnFavorite, btnPointerToggle,
                 btnAddTab, btnTabCount, btnMenu).forEach { it.isFocusableInTouchMode = false }
             btnAplikacija?.isFocusableInTouchMode = false
+            spletGlas?.isFocusableInTouchMode = false
         }
     }
 
@@ -2016,6 +2017,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         nastaviIkono(btnFavorite, R.drawable.ic_m_star, R.string.btn_favorite)
         btnFavorite.setBackgroundResource(R.drawable.splet_chrome_gumb)
         // Mikrofon v naslovni vrstici (lastnik 17. 12. 2026): izgovorjeno iskanje gre kot natipkano (performNavigation).
+        // Chrome se gradi ob zagonu in ob vsaki spremembi konfiguracije: stari mikrofon pred novim odstrani (sicer jih je vec).
+        (spletGlas?.parent as? ViewGroup)?.removeView(spletGlas)
         val btnGlas = Button(this).apply {
             nastaviIkono(this, R.drawable.ic_splet_mikrofon, R.string.os_splet_glas)
             setBackgroundResource(R.drawable.splet_chrome_gumb)

@@ -361,7 +361,7 @@
     <string name="os_lupa_namig">Cerca o di\': «Sintel sulla TV»</string>
     <string name="os_lupa_glas_ni_razumel">Non ho capito. Riprova o scrivi la ricerca.</string>
     <string name="os_lupa_glas_omrezje">La ricerca vocale richiede la rete e non c\'è. Riprova o scrivi la ricerca.</string>
-    <string name="os_lupa_glas_mikrofon">Il microfono non è utilizzabile. Controlla l\'autorizzazione e riprova.</string>
+    <string name="os_lupa_glas_mikrofon">Il microfono non è utilizzabile. Riprova o scrivi la ricerca.</string>
     <string name="os_lupa_glas_napaka">La ricerca vocale non è riuscita. Scrivi la ricerca.</string>
     <string name="os_splet_glas">Ricerca vocale</string>
     <string name="os_lupa_glas">Ricerca vocale</string>

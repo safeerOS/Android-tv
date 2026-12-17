@@ -361,7 +361,7 @@
     <string name="os_lupa_namig">Suchen oder sagen: „Sintel auf dem Fernseher“</string>
     <string name="os_lupa_glas_ni_razumel">Das habe ich nicht verstanden. Versuche es erneut oder tippe es ein.</string>
     <string name="os_lupa_glas_omrezje">Die Sprachsuche braucht eine Netzwerkverbindung, es gibt aber keine. Versuche es erneut oder tippe es ein.</string>
-    <string name="os_lupa_glas_mikrofon">Das Mikrofon kann nicht verwendet werden. Prüfe die Berechtigung und versuche es erneut.</string>
+    <string name="os_lupa_glas_mikrofon">Das Mikrofon kann nicht verwendet werden. Versuche es erneut oder tippe es ein.</string>
     <string name="os_lupa_glas_napaka">Die Sprachsuche ist fehlgeschlagen. Tippe die Suche ein.</string>
     <string name="os_splet_glas">Sprachsuche</string>
     <string name="os_lupa_glas">Sprachsuche</string>
