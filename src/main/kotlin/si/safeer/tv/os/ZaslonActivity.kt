@@ -489,6 +489,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         if (::kazalecPogled.isInitialized) postaviKazalec()
         if (kazalecDa) zmoznosti.put("kazalec")
         android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (${if (kazalecDiag) "diagnostika" else ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA})"
+            else if (!ZaslonNacin.kazalecKotPodatek(nacin)) "kazalec: zmoznost ni potrebna (nacin $nacin ne prenasa kazalca)"
             else "kazalec: zmoznost NI oglasena (racunalnik brez ${ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA}; diagnostika $kazalecZakaj)")
         zahteva.put("caps", zmoznosti)
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
