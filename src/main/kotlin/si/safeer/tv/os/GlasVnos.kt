@@ -31,7 +31,7 @@ object GlasVnos {
         val rezultat = GlasPravila.izid(izid, predlogi)
         android.util.Log.i("SafeerLupa", "glas: koda=$izid predlogov=${predlogi?.size ?: 0} izid=${rezultat::class.java.simpleName}")
         val sporocilo = when (rezultat) {
-            is GlasPravila.Izid.Isci -> { naIsci(rezultat.besedilo); return }
+            is GlasPravila.Izid.Isci -> { naIsci(GlasPravila.zaNavigacijo(rezultat.besedilo)); return }
             GlasPravila.Izid.Preklic -> return
             GlasPravila.Izid.NiRazumel -> R.string.os_lupa_glas_ni_razumel
             GlasPravila.Izid.Omrezje -> R.string.os_lupa_glas_omrezje

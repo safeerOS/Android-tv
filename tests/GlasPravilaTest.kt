@@ -24,6 +24,11 @@ fun main() {
     for (nevarno in listOf("file:///etc/passwd", "FILE:///x", "about:config", "javascript:alert(1)", "content://x/y", "data:text/html,a", "intent://x", "blob:abc", "  file:///x")) {
         check(' ' in GlasPravila.zaNavigacijo(nevarno)) { "shema brez spleta gre v iskanje: $nevarno" }
     }
+    // Obvod: domaca stran brskalnika odreze besedilo do »?«, zato shema v repu ne sme preziveti nikjer v nizu.
+    for (obvod in listOf("file:///android_asset/splet/splet.html?file:///etc/passwd", "x android_asset/brave_home?ABOUT:config", "a file:b", "midva javascript:1")) {
+        val r = GlasPravila.zaNavigacijo(obvod)
+        check(!Regex("(file|about|javascript|content|data|intent|blob):", RegexOption.IGNORE_CASE).containsMatchIn(r)) { "shema ostala v nizu: $obvod -> $r" }
+    }
     check(GlasPravila.zaNavigacijo("youtube.com") == "youtube.com") { "domena ostane" }
     check(GlasPravila.zaNavigacijo("https://safeer.si") == "https://safeer.si") { "https ostane" }
     check(GlasPravila.zaNavigacijo("sintel na TV") == "sintel na TV") { "navadno besedilo ostane" }

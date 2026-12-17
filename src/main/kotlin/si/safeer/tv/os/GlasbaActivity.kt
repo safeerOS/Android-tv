@@ -7739,7 +7739,7 @@ class GlasbaActivity : OsActivity() {
             if (System.currentTimeMillis() - glasZacetek < 1_500) Toast.makeText(this, R.string.os_mediji_ni_glasovnega, Toast.LENGTH_LONG).show()
             return
         }
-        data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { iskanjeAliPrikaz(it) }
+        data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { iskanjeAliPrikaz(GlasPravila.zaNavigacijo(it)) }
     }
 
     /**
