@@ -50,6 +50,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     internal lateinit var tvSecurityLock: TextView
     internal lateinit var editUrl: EditText
     private lateinit var btnClearUrl: TextView
+    /** Mikrofon v naslovni vrstici Spleta (ga ni v vseh postavitvah). */
+    private var spletGlas: View? = null
     internal lateinit var btnSearchTrigger: TextView
     private lateinit var btnPointerToggle: Button
     private lateinit var btnAddTab: Button
@@ -109,7 +111,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     internal fun isChromeFocused(): Boolean {
         if (::mobileTopBar.isInitialized && mobileTopBar.visibility != View.VISIBLE) return false
         return btnBack.hasFocus() || btnForward?.hasFocus() == true || btnHome.hasFocus() || btnReload.hasFocus() ||
-            btnFavorite.hasFocus() || btnPointerToggle.hasFocus() ||
+            btnFavorite.hasFocus() || spletGlas?.hasFocus() == true || spletScit?.hasFocus() == true || btnPointerToggle.hasFocus() ||
             btnAddTab.hasFocus() || btnTabCount.hasFocus() || btnMenu.hasFocus() ||
             btnClearUrl.hasFocus() || btnSearchTrigger.hasFocus() ||
             editUrl.hasFocus() || mobileTopBar.hasFocus() || spletZavihki?.hasFocus() == true ||
@@ -149,7 +151,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         // Osvezi) in Safeer OS se razlikujejo, stalni seznam je preskakoval. Samo gumbi, ki so res na zaslonu (isShown:
         // btnAddTab je v Safeer OS lahko brez starsa in VISIBLE).
         val chain = listOf(
-            btnBack, btnForward, btnReload, btnHome, editUrl, btnFavorite, spletScit,
+            btnBack, btnForward, btnReload, btnHome, editUrl, spletGlas, btnFavorite, spletScit,
             btnPointerToggle, btnAddTab, btnTabCount, btnMenu, btnAplikacija
         ).filterNotNull().filter { it.isShown }
         if (chain.isEmpty()) return false
@@ -803,6 +805,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     private val ZAHTEVA_ZAJEM_ZASLONA = 4711
     private val ZAHTEVA_IZBIRA_DATOTEK = 4712
     private val ZAHTEVA_DOVOLJENJE_IZBIRA = 4713
+    private val ZAHTEVA_GLAS = 4714
     /** Kam v Safeer OS se vrnemo po zaprtju strani Link (npr. "naprave"); prazno = domaci zaslon. */
     private var linkOsVrni: String? = null
     /** Dodatka, s katerima Safeer OS odpre spletno aplikacijo cez ves zaslon. */
@@ -1929,6 +1932,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             listOf<View>(btnBack, btnHome, btnReload, btnClearUrl, btnSearchTrigger, btnFavorite, btnPointerToggle,
                 btnAddTab, btnTabCount, btnMenu).forEach { it.isFocusableInTouchMode = false }
             btnAplikacija?.isFocusableInTouchMode = false
+            spletGlas?.isFocusableInTouchMode = false
         }
     }
 
@@ -2012,6 +2016,18 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         (btnFavorite.parent as? ViewGroup)?.removeView(btnFavorite)
         nastaviIkono(btnFavorite, R.drawable.ic_m_star, R.string.btn_favorite)
         btnFavorite.setBackgroundResource(R.drawable.splet_chrome_gumb)
+        // Mikrofon v naslovni vrstici (lastnik 17. 12. 2026): izgovorjeno iskanje gre kot natipkano (performNavigation).
+        // Chrome se gradi ob zagonu in ob vsaki spremembi konfiguracije: stari mikrofon pred novim odstrani (sicer jih je vec).
+        (spletGlas?.parent as? ViewGroup)?.removeView(spletGlas)
+        val btnGlas = Button(this).apply {
+            nastaviIkono(this, R.drawable.ic_splet_mikrofon, R.string.os_splet_glas)
+            setBackgroundResource(R.drawable.splet_chrome_gumb)
+            isFocusable = true; minWidth = 0; minHeight = 0
+            if (ChromiumEngineView.naDotik(this@MainActivity)) isFocusableInTouchMode = false
+            setOnClickListener { si.safeer.tv.os.GlasVnos.zacni(this@MainActivity, ZAHTEVA_GLAS, getString(R.string.os_splet_glas)) }
+        }
+        omniboxContainer.addView(btnGlas, LinearLayout.LayoutParams(dp(36), dp(36)))
+        spletGlas = btnGlas
         omniboxContainer.addView(btnFavorite, LinearLayout.LayoutParams(dp(36), dp(36)))
 
         spletScit = gumb(R.drawable.ic_m_shield, R.string.scit_ime).apply {
@@ -3283,6 +3299,10 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ZAHTEVA_GLAS) {
+            si.safeer.tv.os.GlasVnos.izid(this, resultCode, data) { performNavigation(it) }
+            return
+        }
         if (requestCode == ZAHTEVA_IZBIRA_DATOTEK) {
             // Izbirnik, ki se zapre sam (nadomestek), ni preklic: naslednji po vrsti (IzbirnikDatotekTv.poOdgovoru).
             when (IzbirnikDatotekTv.poOdgovoru(this, ZAHTEVA_IZBIRA_DATOTEK, resultCode, izbiraTipi, izbiraVec)) {

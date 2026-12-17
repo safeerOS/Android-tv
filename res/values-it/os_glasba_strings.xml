@@ -359,6 +359,11 @@
     <string name="os_prikazi_na_ne_zna">%1$s non può ancora farlo: aggiorna Safeer lì.</string>
     <string name="os_prikazi_na_napaka">Impossibile aprirlo su %1$s.</string>
     <string name="os_lupa_namig">Cerca o di\': «Sintel sulla TV»</string>
+    <string name="os_lupa_glas_ni_razumel">Non ho capito. Riprova o scrivi la ricerca.</string>
+    <string name="os_lupa_glas_omrezje">La ricerca vocale richiede la rete e non c\'è. Riprova o scrivi la ricerca.</string>
+    <string name="os_lupa_glas_mikrofon">Il microfono non è utilizzabile. Riprova o scrivi la ricerca.</string>
+    <string name="os_lupa_glas_napaka">La ricerca vocale non è riuscita. Scrivi la ricerca.</string>
+    <string name="os_splet_glas">Ricerca vocale</string>
     <string name="os_lupa_glas">Ricerca vocale</string>
     <!-- Naloga 75: pregled kanalov dodatka v ozadju (Moji viri). -->
     <string name="os_pregled_kanalov_tece">Controllo canali %1$d/%2$d, morti %3$d</string>

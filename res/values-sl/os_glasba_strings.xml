@@ -358,6 +358,11 @@
     <string name="os_prikazi_na_ne_zna">%1$s tega še ne zna – posodobi Safeer na njej.</string>
     <string name="os_prikazi_na_napaka">Na %1$s se ni odprlo.</string>
     <string name="os_lupa_namig">Išči ali povej: »Sintel na TV«</string>
+    <string name="os_lupa_glas_ni_razumel">Nisem te razumel. Poskusi znova ali natipkaj.</string>
+    <string name="os_lupa_glas_omrezje">Glasovno iskanje potrebuje omrežje, pa ga ni. Poskusi znova ali natipkaj.</string>
+    <string name="os_lupa_glas_mikrofon">Mikrofona ni mogoče uporabiti. Poskusi znova ali natipkaj.</string>
+    <string name="os_lupa_glas_napaka">Glasovno iskanje ni uspelo. Natipkaj iskanje.</string>
+    <string name="os_splet_glas">Glasovno iskanje</string>
     <string name="os_lupa_glas">Iskanje z glasom</string>
     <!-- Naloga 75: pregled kanalov dodatka v ozadju (Moji viri). -->
     <string name="os_pregled_kanalov_tece">Preverjam kanale %1$d/%2$d, mrtvih %3$d</string>

@@ -359,6 +359,11 @@
     <string name="os_prikazi_na_ne_zna">%1$s ne sait pas encore le faire – mets Safeer à jour dessus.</string>
     <string name="os_prikazi_na_napaka">Impossible de l\'ouvrir sur %1$s.</string>
     <string name="os_lupa_namig">Cherche ou dis : « Sintel sur la télé »</string>
+    <string name="os_lupa_glas_ni_razumel">Je n\'ai pas compris. Réessaie ou tape ta recherche.</string>
+    <string name="os_lupa_glas_omrezje">La recherche vocale a besoin d\'une connexion réseau, il n\'y en a pas. Réessaie ou tape ta recherche.</string>
+    <string name="os_lupa_glas_mikrofon">Le microphone est inutilisable. Réessaie ou tape ta recherche.</string>
+    <string name="os_lupa_glas_napaka">La recherche vocale a échoué. Tape ta recherche.</string>
+    <string name="os_splet_glas">Recherche vocale</string>
     <string name="os_lupa_glas">Recherche vocale</string>
     <!-- Naloga 75: pregled kanalov dodatka v ozadju (Moji viri). -->
     <string name="os_pregled_kanalov_tece">Vérification des chaînes %1$d/%2$d, mortes %3$d</string>

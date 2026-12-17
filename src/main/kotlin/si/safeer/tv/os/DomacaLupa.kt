@@ -337,19 +337,12 @@ object DomacaLupa {
         k.zapri()
     }
 
-    fun glas(a: Activity) {
-        val namen = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, a.getString(R.string.os_lupa_namig))
-        try { @Suppress("DEPRECATION") a.startActivityForResult(namen, GLAS) }
-        catch (_: ActivityNotFoundException) { Toast.makeText(a, R.string.os_mediji_ni_glasovnega, Toast.LENGTH_LONG).show() }
-    }
+    fun glas(a: Activity) = GlasVnos.zacni(a, GLAS, a.getString(R.string.os_lupa_namig))
 
     /** Iz onActivityResult domacega zaslona; true, ce je bil to rezultat lupe. */
     fun naRezultat(a: Activity, zahteva: Int, izid: Int, podatki: Intent?): Boolean {
         if (zahteva != GLAS) return false
-        if (izid != Activity.RESULT_OK) return true
-        podatki?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { izvedi(a, it) }
+        GlasVnos.izid(a, izid, podatki) { izvedi(a, it) }
         return true
     }
 
