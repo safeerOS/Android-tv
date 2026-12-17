@@ -348,8 +348,18 @@ object DomacaLupa {
     /** Iz onActivityResult domacega zaslona; true, ce je bil to rezultat lupe. */
     fun naRezultat(a: Activity, zahteva: Int, izid: Int, podatki: Intent?): Boolean {
         if (zahteva != GLAS) return false
-        if (izid != Activity.RESULT_OK) return true
-        podatki?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let { izvedi(a, it) }
+        val predlogi = podatki?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+        val rezultat = GlasPravila.izid(izid, predlogi)
+        android.util.Log.i("SafeerLupa", "glas: koda=$izid predlogov=${predlogi?.size ?: 0} izid=${rezultat::class.java.simpleName}")
+        val sporocilo = when (rezultat) {
+            is GlasPravila.Izid.Isci -> { izvedi(a, rezultat.besedilo); return true }
+            GlasPravila.Izid.Preklic -> return true
+            GlasPravila.Izid.NiRazumel -> R.string.os_lupa_glas_ni_razumel
+            GlasPravila.Izid.Omrezje -> R.string.os_lupa_glas_omrezje
+            GlasPravila.Izid.Mikrofon -> R.string.os_lupa_glas_mikrofon
+            GlasPravila.Izid.Napaka -> R.string.os_lupa_glas_napaka
+        }
+        Toast.makeText(a, sporocilo, Toast.LENGTH_LONG).show()
         return true
     }
 

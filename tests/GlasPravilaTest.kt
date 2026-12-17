@@ -1,0 +1,24 @@
+package si.safeer.tv.os
+
+import si.safeer.tv.os.GlasPravila.Izid
+
+/**
+ * Preizkus [GlasPravila] (17. 12. 2026, lastnik: glasovno iskanje na tablici »ne naredi nic«): vsak izid sistemske
+ * prepoznave govora mora imeti ali izvedeno iskanje ali vidno sporocilo; samo preklic uporabnika je tih.
+ * Vrednosti kod so tiste iz RecognizerIntent (RESULT_OK = -1, RESULT_CANCELED = 0, RESULT_NO_MATCH = 1,
+ * RESULT_CLIENT_ERROR = 2, RESULT_SERVER_ERROR = 3, RESULT_NETWORK_ERROR = 4, RESULT_AUDIO_ERROR = 5).
+ */
+fun main() {
+    check(GlasPravila.izid(-1, listOf("sintel na TV")) == Izid.Isci("sintel na TV")) { "uspeh: isci prvi predlog" }
+    check(GlasPravila.izid(-1, listOf("  ", "vreme")) == Izid.Isci("vreme")) { "prazni predlogi se preskocijo" }
+    check(GlasPravila.izid(-1, emptyList()) == Izid.NiRazumel) { "OK brez besedila: ni razumel" }
+    check(GlasPravila.izid(-1, null) == Izid.NiRazumel) { "OK brez seznama: ni razumel" }
+    check(GlasPravila.izid(0, listOf("x")) == Izid.Preklic) { "preklic uporabnika je tih" }
+    check(GlasPravila.izid(1, null) == Izid.NiRazumel) { "NO_MATCH" }
+    check(GlasPravila.izid(4, null) == Izid.Omrezje) { "NETWORK_ERROR" }
+    check(GlasPravila.izid(3, null) == Izid.Omrezje) { "SERVER_ERROR: kot omrezje" }
+    check(GlasPravila.izid(5, null) == Izid.Mikrofon) { "AUDIO_ERROR" }
+    check(GlasPravila.izid(2, null) == Izid.Napaka) { "CLIENT_ERROR" }
+    check(GlasPravila.izid(99, null) == Izid.Napaka) { "neznana koda: napaka, ne tisina" }
+    println("GlasPravilaTest: OK")
+}
