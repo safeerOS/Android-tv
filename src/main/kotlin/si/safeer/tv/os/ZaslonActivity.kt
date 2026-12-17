@@ -523,6 +523,8 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                 if (!izid.optBoolean("ok")) {
                     val koda = izid.optString("code")
                     val odp = izid.optJSONObject("data")
+                    // Odgovor na zahtevo, ki jo je preklical nas poznejsi screen.stop ali screen.start: ni napaka.
+                    if (koda == "preklicano") { android.util.Log.i("SafeerZaslon", "zahteva preklicana (nov stop/start)"); return@Odgovor }
                     // Racunalnik izbranega nacina ne more dati: razlog in ponudba »isto kot na monitorju« (tudi med ponavljanjem).
                     if (cilj == "desktop") ZaslonNacin.napaka(nacin, koda)?.let { dostop.ustavi(); napakaNacina(it); return@Odgovor }
                     if (ZaslonKonecPravila.odlocitev(koda, odp?.optString("konec"), odp?.optString("razlog")) ==
