@@ -52,5 +52,12 @@ fun main() {
     check(!ZaslonNacin.kazalecKotPodatek(Nacin.LINA)) { "lina: kazalec je v sliki" }
     check(ZaslonNacin.kazalecKotPodatek(Nacin.MONITOR) && ZaslonNacin.kazalecKotPodatek(Nacin.DODATNI)) { "drugje dovoljen" }
 
+    // Robovi (neodvisni pregled 17. 12. 2026).
+    check(ZaslonNacin.veljaven(Nacin.LINA, listOf("screen.lina"), false) == Nacin.MONITOR) { "lina zunaj kroga ni veljavna" }
+    check(ZaslonNacin.naVoljo(emptyList(), true) == listOf(Nacin.MONITOR)) { "brez zmoznosti: monitor" }
+    check(ZaslonNacin.izImena("extend") == Nacin.DODATNI) { "ime extend" }
+    check(ZaslonNacin.napaka(Nacin.LINA, "ni_modula") == null) { "koda drugega nacina ni napaka tega" }
+    check(ZaslonNacin.preveri(Nacin.DODATNI, "lina", true) == null) { "extended potrjuje dodatni zaslon" }
+
     println("ZaslonNacinTest: OK")
 }
