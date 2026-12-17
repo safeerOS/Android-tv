@@ -408,6 +408,13 @@
     <string name="os_zaslon_meni_povecava">Zoom in</string>
     <string name="os_zaslon_meni_povecava_izklopi">Zoom out</string>
     <string name="os_zaslon_meni_zapolni">Fill the screen</string>
+    <string name="os_zaslon_nacin_monitor">Same as the monitor</string>
+    <string name="os_zaslon_nacin_dodatni">Extra screen</string>
+    <string name="os_zaslon_nacin_lina">Lina\'s screen</string>
+    <string name="os_zaslon_nacin_dodatni_ni_namescen">The extra screen is not installed on this computer.</string>
+    <string name="os_zaslon_nacin_dodatni_ni_uspel">The extra screen could not be turned on.</string>
+    <string name="os_zaslon_nacin_lina_ni_vklopljena">Lina\'s screen is not turned on.</string>
+    <string name="os_zaslon_nacin_lina_ni_krog">Only a device in the inner circle may watch Lina\'s screen.</string>
     <string name="os_zaslon_meni_cela_slika">Whole picture</string>
     <string name="os_zaslon_meni_vecja_vsebina">Larger content</string>
     <string name="os_zaslon_meni_rob_vecji">Larger picture margin</string>

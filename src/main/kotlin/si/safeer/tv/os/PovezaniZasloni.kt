@@ -111,9 +111,22 @@ object PovezaniZasloni {
                 OzjiKrog.zavrni(a, v.id, v.ime) -> { }
                 v.racunalnik -> {
                     okno?.dismiss()
-                    try {
-                        a.startActivity(Intent(a, ZaslonActivity::class.java).putExtra(DatotekeActivity.EXTRA_RACUNALNIK, v.id))
+                    fun odpri(n: ZaslonNacin.Nacin) = try {
+                        a.startActivity(Intent(a, ZaslonActivity::class.java).putExtra(DatotekeActivity.EXTRA_RACUNALNIK, v.id)
+                            .putExtra(ZaslonActivity.EXTRA_NACIN, n.ime))
                     } catch (e: Throwable) { Toast.makeText(a, "${v.ime}: ${e.message}", Toast.LENGTH_SHORT).show() }
+                    // Racunalnik, ki ponuja vec nacinov (dodatni zaslon, Linin zaslon): uporabnik izbere; sicer naravnost.
+                    val nacini = ZaslonNacin.naVoljo(naprava.zmoznosti, OzjiKrog.vKrogu(a, v.id))
+                    if (nacini.size < 2) odpri(ZaslonNacin.Nacin.MONITOR)
+                    else AlertDialog.Builder(a, si.safeer.tv.R.style.Os_Okno)
+                        .setTitle(v.ime)
+                        .setItems(nacini.map { n -> a.getString(when (n) {
+                            ZaslonNacin.Nacin.MONITOR -> R.string.os_zaslon_nacin_monitor
+                            ZaslonNacin.Nacin.DODATNI -> R.string.os_zaslon_nacin_dodatni
+                            ZaslonNacin.Nacin.LINA -> R.string.os_zaslon_nacin_lina
+                        }) }.toTypedArray()) { _, i -> odpri(nacini[i]) }
+                        .setNegativeButton(a.getString(R.string.os_preklici), null)
+                        .let { Kontroler.pokazi(it.show()) }
                 }
                 else -> { okno?.dismiss(); zaprosi(a, link, naprava) }
             }

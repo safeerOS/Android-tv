@@ -20,6 +20,8 @@ class KazalecPogled(context: Context) : View(context) {
     private val velikost = 22f * d
     val rob = 3f * d
     val mera = (velikost + 2 * rob).toInt()
+    /** Visina risbe v tockah zaslona pri merilu 1 (za [ZaslonKazalecOkno.meriloKazalca]). */
+    val risbaPx: Float get() = velikost
 
     var oblika: String = "puscica"
         set(v) { if (field != v) { field = v; invalidate() } }

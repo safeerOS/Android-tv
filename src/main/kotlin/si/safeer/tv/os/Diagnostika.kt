@@ -53,4 +53,23 @@ object Diagnostika {
 
     /** Z3 v zivo: torrent odprtega filma na tej napravi po samodejni poti ([DiagnostikaPravila.P2P_SAMO]). */
     fun samoP2p(c: Context): Boolean = vklopljena(c, DiagnostikaPravila.P2P_SAMO)
+
+    /**
+     * Preizkus kazalca kot podatka ([DiagnostikaPravila.ZASLON_KAZALEC]): samo adb, z rokom, privzeto izklopljeno.
+     * Bere SVEZE ob vsaki seji (brez predpomnilnika): na Philips TV 17. 12. 2026 je predpomnjeno branje v prvi seji po
+     * zagonu vrnilo prazno in zmoznost ni bila oglasena. Branje je neposredno iz sistemskih lastnosti (brez procesa) in se
+     * zgodi samo pri vklopljenem razvijalskem adb; navaden uporabnik ne placa nic. Vrne tudi surovo vrednost za dnevnik.
+     */
+    fun zaslonKazalec(c: Context): Pair<Boolean, String> = try {
+        var surovo = "adb izklopljen"
+        val da = DiagnostikaPravila.vklopljena(DiagnostikaPravila.ZASLON_KAZALEC, System.currentTimeMillis() / 1000, { adbVklopljen(c) }) {
+            neposredno(it).also { v -> surovo = "vrednost=\"${v.orEmpty()}\"" }
+        }
+        da to surovo
+    } catch (e: Throwable) { false to "napaka ${e.javaClass.simpleName}" }
+
+    /** Sistemska lastnost brez procesa (kot UsenetLastni.sistemska); ce skriti razred ni dosegljiv, getprop z rokom. */
+    private fun neposredno(lastnost: String): String? = try {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, lastnost) as? String
+    } catch (_: Throwable) { null }   // brez rezerve getprop: klic je na glavni niti
 }

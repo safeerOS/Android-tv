@@ -10,6 +10,8 @@ object DiagnostikaPravila {
     const val NAJVEC_S = 6L * 3600
     /** Z3 v zivo: samodejna izbira vzame torrent na tej napravi (opozorilo pred rojem ostane). */
     const val P2P_SAMO = "debug.safeer.p2p_samo"
+    /** Preizkus kazalca kot podatka (KMS zajem na racunalniku): gledalec zaslona oglasi zmoznost "kazalec". */
+    const val ZASLON_KAZALEC = "debug.safeer.zaslon_kazalec"
 
     /** [vrednost] lastnosti, [zdajS] = ura naprave v sekundah. */
     fun velja(vrednost: String?, zdajS: Long): Boolean {
