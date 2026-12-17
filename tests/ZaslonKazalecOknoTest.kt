@@ -47,4 +47,13 @@ fun main() {
     check(Math.abs(ZaslonKazalecOkno.meriloKazalca(33f, 0.64f, 1.5f) * 33f - 18f) < 0.01f) { "telefon: najmanj 12 dp" }
     check(ZaslonKazalecOkno.meriloKazalca(44f, 5f, 2f) == 1f) { "povecava: najvec risba" }
     check(ZaslonKazalecOkno.meriloKazalca(0f, 1f, 2f) == 1f) { "brez risbe: merilo 1" }
+    // Kazalec kot podatek samo racunalniku z varnim povratkom ("screen.cursor"); izdani Linux brez nje ga narise v sliko.
+    check(!ZaslonKazalecOkno.oglasi(listOf("desktop", "screen"), false)) { "racunalnik brez screen.cursor: ne oglasi" }
+    check(ZaslonKazalecOkno.oglasi(listOf("desktop", "screen.cursor"), false)) { "racunalnik s screen.cursor: oglasi" }
+    check(ZaslonKazalecOkno.oglasi(emptyList(), true)) { "diagnostika: oglasi tudi brez zmoznosti racunalnika" }
+    check(!ZaslonKazalecOkno.oglasi(listOf("screen.cursorx", "xscreen.cursor"), false)) { "samo natancno ime" }
+    // Povratek: racunalnik javi kazalec_v_sliki -> svojega ne risemo (sicer bi bila dva).
+    check(ZaslonKazalecOkno.risi(viden = true, vSliki = false)) { "viden kazalec se rise" }
+    check(!ZaslonKazalecOkno.risi(viden = true, vSliki = true)) { "kazalec v sliki: svojega ne risemo" }
+    check(!ZaslonKazalecOkno.risi(viden = false, vSliki = false)) { "skrit kazalec se ne rise" }
 }

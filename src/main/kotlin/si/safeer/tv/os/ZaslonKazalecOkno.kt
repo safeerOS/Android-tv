@@ -37,6 +37,20 @@ object ZaslonKazalecOkno {
      */
     fun odmikVOknu(slikaNaZaslonu: Int, oknoNaZaslonu: Int): Int = slikaNaZaslonu - oknoNaZaslonu
 
+    /** Zmoznost racunalnika v seznamu naprav: kazalec kot podatek z varnim povratkom na kazalec v sliki. */
+    const val ZMOZNOST_RACUNALNIKA = "screen.cursor"
+
+    /**
+     * Ali racunalniku oglasimo "kazalec" (kazalca ne narise v sliko, poslje ga kot podatek). Samo racunalniku, ki ob
+     * odpovedi sam vrne kazalec v sliko ([ZMOZNOST_RACUNALNIKA]): izdani Linux do 1.0.144 tega ne zna in bi ob napaki
+     * niti kazalca pustil zaslon brez kazalca (pregled 17. 12. 2026). [diagnostika] = preizkus prek adb.
+     */
+    fun oglasi(zmoznostiRacunalnika: Collection<String>, diagnostika: Boolean): Boolean =
+        diagnostika || ZMOZNOST_RACUNALNIKA in zmoznostiRacunalnika
+
+    /** Svoj kazalec risemo samo, ko je viden in ga racunalnik ni vrnil v sliko (okvir 3 "kazalec_v_sliki"). */
+    fun risi(viden: Boolean, vSliki: Boolean): Boolean = viden && !vSliki
+
     /** Visina puscice na racunalniku v tockah njegove slike (obicajen kazalec 24 x 24, puscica ~20). */
     const val KAZALEC_NA_RACUNALNIKU = 20f
     /** Najmanjsa visina kazalca na napravi v dp, da ostane viden na majhnem zaslonu. */

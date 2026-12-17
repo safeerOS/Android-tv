@@ -463,12 +463,15 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // Lastnik 30. 11. 2026 (»ne pokaze se kazalec miske«): izmerjeno - racunalnik je z "kazalec" zajemal brez kazalca
         // (x11grab -draw_mouse 0), TV pa ni prejel nobenega sporocila kazalca (logcat brez »kazalec: sporocilo« po premiku
         // miske). Dokler pot kazalca kot podatka ni dokazana na napravi, "kazalec" NE oglasimo: racunalnik ga narise v video.
-        // 16. 12. 2026: racunalnik s KMS zajemom kazalca ne zajame in KMS izbere samo gledalcu s "kazalec". Dokler izris na
-        // napravi ni dokazan, zmoznost oglasimo samo z diagnostiko (adb, z rokom): za uporabnike se nic ne spremeni.
+        // 17. 12. 2026 (lastnik: trajno): dokazano na TV; oglasimo racunalniku z varnim povratkom (ZaslonKazalecOkno.oglasi),
+        // izdanim racunalnikom brez nje ostane kazalec v sliki. Diagnostika (adb, z rokom) ostane za preizkus.
         val zmoznosti = org.json.JSONArray().put("handoff").put("gop")
-        val (kazalecDa, kazalecZakaj) = Diagnostika.zaslonKazalec(this)
+        val (kazalecDiag, kazalecZakaj) = Diagnostika.zaslonKazalec(this)
+        val kazalecDa = ZaslonKazalecOkno.oglasi(r.zmoznosti, kazalecDiag)
+        kazalecVSliki = false
         if (kazalecDa) zmoznosti.put("kazalec")
-        android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (diagnostika)" else "kazalec: zmoznost NI oglasena ($kazalecZakaj)")
+        android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (${if (kazalecDiag) "diagnostika" else ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA})"
+            else "kazalec: zmoznost NI oglasena (racunalnik brez ${ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA}; diagnostika $kazalecZakaj)")
         zahteva.put("caps", zmoznosti)
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
         zahteva.put("net", omrezje)
@@ -1566,6 +1569,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     private var kazalecX = 0
     private var kazalecY = 0
     private var kazalecViden = false
+    private var kazalecVSliki = false
     private var kazalecSporocil = 0
     private var kazalecZadnjiZapis = 0L
 
@@ -1723,6 +1727,13 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         if (isFinishing) return
         // Kazalec racunalnika (Safeer za Windows od 1.0.49): polozaj in oblika, ko se spremenita - zelo pogosto, zato
         // takoj in brez ostalih preverjanj.
+        // Racunalnik je kazalec vrnil v sliko (nit kazalca ni stekla): svojega skrijemo, sicer bi bila dva.
+        if (o.has("kazalec_v_sliki")) {
+            kazalecVSliki = o.optBoolean("kazalec_v_sliki")
+            android.util.Log.i("SafeerZaslon", "kazalec: racunalnik javlja kazalec_v_sliki=$kazalecVSliki")
+            postaviKazalec()
+            return
+        }
         if (o.has("oblika")) {
             val k = o.optJSONArray("kazalec")
             if (k != null && k.length() == 2) {
@@ -1796,7 +1807,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
 
     /** Kazalec narisemo nad sliko na mestu, ki ga je sporocil racunalnik (isti izracun kot okvir izbire). */
     private fun postaviKazalec() {
-        if (!kazalecViden || slikaW <= 0 || slikaH <= 0 || trenW <= 0 || trenH <= 0) {
+        if (!ZaslonKazalecOkno.risi(kazalecViden, kazalecVSliki) || slikaW <= 0 || slikaH <= 0 || trenW <= 0 || trenH <= 0) {
             kazalecPogled.visibility = View.GONE
             return
         }
