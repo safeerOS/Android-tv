@@ -407,6 +407,13 @@
     <string name="os_zaslon_meni_povecava">Povečava</string>
     <string name="os_zaslon_meni_povecava_izklopi">Izklopi povečavo</string>
     <string name="os_zaslon_meni_zapolni">Zapolni zaslon</string>
+    <string name="os_zaslon_nacin_monitor">Isto kot na monitorju</string>
+    <string name="os_zaslon_nacin_dodatni">Dodatni zaslon</string>
+    <string name="os_zaslon_nacin_lina">Linin zaslon</string>
+    <string name="os_zaslon_nacin_dodatni_ni_namescen">Dodatni zaslon na tem računalniku ni nameščen.</string>
+    <string name="os_zaslon_nacin_dodatni_ni_uspel">Dodatnega zaslona ni bilo mogoče vklopiti.</string>
+    <string name="os_zaslon_nacin_lina_ni_vklopljena">Lina nima vklopljenega zaslona.</string>
+    <string name="os_zaslon_nacin_lina_ni_krog">Linin zaslon sme gledati samo naprava iz ožjega kroga.</string>
     <string name="os_zaslon_meni_cela_slika">Cela slika</string>
     <string name="os_zaslon_meni_vecja_vsebina">Večja vsebina</string>
     <string name="os_zaslon_meni_rob_vecji">Večji rob slike</string>

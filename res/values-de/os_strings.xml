@@ -402,6 +402,13 @@
     <string name="os_zaslon_meni_povecava">Vergrößern</string>
     <string name="os_zaslon_meni_povecava_izklopi">Vergrößerung aus</string>
     <string name="os_zaslon_meni_zapolni">Bildschirm füllen</string>
+    <string name="os_zaslon_nacin_monitor">Wie auf dem Monitor</string>
+    <string name="os_zaslon_nacin_dodatni">Zusätzlicher Bildschirm</string>
+    <string name="os_zaslon_nacin_lina">Linas Bildschirm</string>
+    <string name="os_zaslon_nacin_dodatni_ni_namescen">Der zusätzliche Bildschirm ist auf diesem Computer nicht installiert.</string>
+    <string name="os_zaslon_nacin_dodatni_ni_uspel">Der zusätzliche Bildschirm konnte nicht eingeschaltet werden.</string>
+    <string name="os_zaslon_nacin_lina_ni_vklopljena">Linas Bildschirm ist nicht eingeschaltet.</string>
+    <string name="os_zaslon_nacin_lina_ni_krog">Linas Bildschirm darf nur ein Gerät aus dem engeren Kreis ansehen.</string>
     <string name="os_zaslon_meni_cela_slika">Ganzes Bild</string>
     <string name="os_zaslon_meni_vecja_vsebina">Inhalt größer</string>
     <string name="os_zaslon_meni_rob_vecji">Bildrand größer</string>

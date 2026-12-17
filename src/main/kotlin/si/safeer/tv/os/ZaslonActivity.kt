@@ -50,6 +50,10 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     private var cilj = "desktop"
     /** Racunalnik je potrdil, da ta seja kaze locen zaslon s programi (ne namizja). */
     private var naDrugem = false
+    /** Nacin zaslona, ki ga je izbral uporabnik (isto kot monitor, dodatni zaslon, Linin zaslon). */
+    private var nacin = ZaslonNacin.Nacin.MONITOR
+    /** Linin zaslon je samo za gledanje: miske, tipk in ploscka ne posiljamo. */
+    private var brezVnosa = false
     /** Racunalnik zna na locenem zaslonu skociti na naslednji gumb (krizec v programih). */
     private var fokusPodprt = false
     /** Profil programa od racunalnika ("predvajalnik") in ali ga ta trenutek upravljamo kot predvajalnik. */
@@ -264,6 +268,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // ker za nizjo ni razloga - meritve kazejo, da ostrejsa slika skoraj nic ne stane.
         kakovost = intent.getStringExtra(EXTRA_KAKOVOST) ?: "najvisja"
         cilj = intent.getStringExtra(EXTRA_ZASLON) ?: "desktop"
+        nacin = ZaslonNacin.izImena(intent.getStringExtra(EXTRA_NACIN))
         program = intent.getStringExtra(EXTRA_PROGRAM).orEmpty()
         igra = intent.getBooleanExtra(EXTRA_IGRA, false)
         pokazi(getString(R.string.os_zaslon_povezujem))
@@ -448,10 +453,17 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             return
         }
         racunalnik = r
+        // Izbrani nacin racunalnik (vec) ne ponuja: povemo in ponudimo monitor, brez tihega preklopa.
+        if (cilj == "desktop" && ZaslonNacin.veljaven(nacin, r.zmoznosti, OzjiKrog.vKrogu(this, r.id)) != nacin) {
+            napakaNacina(if (nacin == ZaslonNacin.Nacin.LINA) ZaslonNacin.Napaka.LINA_NI_VKLOPLJENA else ZaslonNacin.Napaka.DODATNI_NI_USPEL)
+            return
+        }
         prosim = true
         // Med cakanjem na potrditev na racunalniku ostane na zaslonu, kje jo uporabnik potrdi.
         if (!dostop.caka) pokazi(getString(R.string.os_zaslon_prosim, r.ime.ifBlank { r.id }))
-        val zahteva = JSONObject().put("quality", kakovost).put("screen", cilj)
+        val nacinZahteve = ZaslonNacin.zahteva(nacin, cilj)
+        val zahteva = JSONObject().put("quality", kakovost).put("screen", nacinZahteve.screen)
+        if (nacinZahteve.extend) zahteva.put("extend", true)
         // Racunalniku povemo, da znamo po sliko tudi do njegovega Huba; starejsi Safeer polje prezre.
         if (prekHuba) zahteva.put("relay", true)
         // In kaksna je povrsina, na kateri bo slika: loceni zaslon za programe naredi v tej obliki in velikosti.
@@ -467,7 +479,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // izdanim racunalnikom brez nje ostane kazalec v sliki. Diagnostika (adb, z rokom) ostane za preizkus.
         val zmoznosti = org.json.JSONArray().put("handoff").put("gop")
         val (kazalecDiag, kazalecZakaj) = Diagnostika.zaslonKazalec(this)
-        val kazalecDa = ZaslonKazalecOkno.oglasi(r.zmoznosti, kazalecDiag)
+        val kazalecDa = ZaslonNacin.kazalecKotPodatek(nacin) && ZaslonKazalecOkno.oglasi(r.zmoznosti, kazalecDiag)
         // Nova seja zacne brez kazalca prejsnje: drug racunalnik ga morda narise v sliko (sicer bi bila dva).
         kazalecVSliki = false; kazalecViden = false
         if (::kazalecPogled.isInitialized) postaviKazalec()
@@ -505,6 +517,8 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                 if (!izid.optBoolean("ok")) {
                     val koda = izid.optString("code")
                     val odp = izid.optJSONObject("data")
+                    // Racunalnik izbranega nacina ne more dati: razlog in ponudba »isto kot na monitorju« (tudi med ponavljanjem).
+                    if (cilj == "desktop") ZaslonNacin.napaka(nacin, koda)?.let { dostop.ustavi(); napakaNacina(it); return@Odgovor }
                     if (ZaslonKonecPravila.odlocitev(koda, odp?.optString("konec"), odp?.optString("razlog")) ==
                         ZaslonKonecPravila.Odlocitev.KONCAJ_ZAJEM_PADA) {
                         koncajZajemPada(odp?.optString("razlog"))
@@ -533,6 +547,12 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                 }
                 dostop.ustavi()
                 val podatki = izid.optJSONObject("data") ?: return@Odgovor
+                // Zaupamo odgovoru: racunalnik, ki nacina ni potrdil, je odprl navadno sejo - ustavimo jo in povemo.
+                if (cilj == "desktop") ZaslonNacin.preveri(nacin, podatki.optString("screen"), podatki.optBoolean("extended"))?.let {
+                    link.ukaz(r.id, "screen.stop", JSONObject(), 5_000, LinkOdjemalec.Odgovor { _, _ -> })
+                    napakaNacina(it); return@Odgovor
+                }
+                brezVnosa = !ZaslonNacin.vnos(podatki.optString("screen"))
                 seja = podatki
                 plosekVRacunalnik = podatki.optBoolean("gamepad", false)
                 naDrugem = podatki.optString("screen") == "apps"
@@ -959,6 +979,51 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         return true
     }
 
+    private fun imeNacina(n: ZaslonNacin.Nacin): String = getString(when (n) {
+        ZaslonNacin.Nacin.MONITOR -> R.string.os_zaslon_nacin_monitor
+        ZaslonNacin.Nacin.DODATNI -> R.string.os_zaslon_nacin_dodatni
+        ZaslonNacin.Nacin.LINA -> R.string.os_zaslon_nacin_lina
+    })
+
+    /** Uporabnik izbere drug nacin zaslona: stara seja se konca na racunalniku, nova zahteva gre z novim nacinom. */
+    private fun nastaviNacin(n: ZaslonNacin.Nacin) {
+        nacin = n
+        intent.putExtra(EXTRA_NACIN, n.ime)
+        rodSeje++                                   // klici stare seje ne smejo sproziti ponovnega povezovanja
+        sprostiDrzane()
+        odjemalec?.ustavi()
+        odjemalec = null
+        // Staro sejo koncamo tudi na racunalniku (dodatni zaslon se pospravi), sele nato prosimo za novo.
+        racunalnik?.let { link.ukaz(it.id, "screen.stop", JSONObject(), 5_000, LinkOdjemalec.Odgovor { _, _ -> }) }
+        seja = null
+        brezVnosa = false
+        ponovnoOd = 0L
+        poskusov = 0
+        pokazi(getString(R.string.os_zaslon_povezujem))
+        zahtevajSejo()
+    }
+
+    /** Izbranega nacina ni: razlog ostane na zaslonu, uporabnik sam izbere »isto kot na monitorju« ali gre nazaj. */
+    private fun napakaNacina(n: ZaslonNacin.Napaka) {
+        if (isFinishing) return
+        val besedilo = getString(when (n) {
+            ZaslonNacin.Napaka.DODATNI_NI_NAMESCEN -> R.string.os_zaslon_nacin_dodatni_ni_namescen
+            ZaslonNacin.Napaka.DODATNI_NI_USPEL -> R.string.os_zaslon_nacin_dodatni_ni_uspel
+            ZaslonNacin.Napaka.LINA_NI_VKLOPLJENA -> R.string.os_zaslon_nacin_lina_ni_vklopljena
+            ZaslonNacin.Napaka.LINA_NI_KROG -> R.string.os_zaslon_nacin_lina_ni_krog
+        })
+        android.util.Log.i("SafeerZaslon", "nacin ${nacin.ime}: $n")
+        ponovnoOd = 0L
+        poskusov = 0
+        pokazi(besedilo)
+        android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
+            .setMessage(besedilo)
+            .setPositiveButton(getString(R.string.os_zaslon_nacin_monitor)) { _, _ -> nastaviNacin(ZaslonNacin.Nacin.MONITOR) }
+            .setNegativeButton(getString(R.string.os_preklici)) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .let { Kontroler.pokazi(it.show()) }
+    }
+
     private fun pokazi(besedilo: String) {
         sporocilo.text = besedilo
         sporocilo.visibility = View.VISIBLE
@@ -1143,6 +1208,22 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
      */
     private fun odpriMeni() {
         val dejanja = ArrayList<Pair<String, () -> Unit>>()
+        // Drugi nacini zaslona, ki jih ta racunalnik ponuja (sveze iz seznama naprav).
+        val drugiNacini = if (cilj != "desktop") emptyList() else racunalnik?.let { r ->
+            val zm = link.naprave.firstOrNull { it.id == r.id }?.zmoznosti ?: r.zmoznosti
+            ZaslonNacin.naVoljo(zm, OzjiKrog.vKrogu(this, r.id)).filter { it != nacin }
+        }.orEmpty()
+        if (brezVnosa) {
+            // Linin zaslon je samo za gledanje: brez tipkovnice, miske in bliznjic.
+            drugiNacini.forEach { n -> dejanja.add(imeNacina(n) to { nastaviNacin(n) }) }
+            dejanja.add(getString(R.string.os_zaslon_meni_koncaj) to { koncaj(zapriPrograme = true); finish() })
+            android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
+                .setTitle(imeNacina(nacin))
+                .setItems(dejanja.map { it.first }.toTypedArray()) { _, i -> dejanja[i].second() }
+                .setNegativeButton(getString(R.string.os_preklici), null)
+                .let { Kontroler.pokazi(it.show()) }
+            return
+        }
         // Meni Start: tipka Super na racunalniku. Daljinec je nima, do spodnjega roba zaslona pa je
         // s kazalcem dolga pot - zato je prvi v meniju.
         // Na locenem zaslonu menija Start ni; tam je prvi preklop med odprtimi programi.
@@ -1208,6 +1289,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             podatkiVidni = !podatkiVidni
             if (!podatkiVidni) meritve.visibility = View.GONE
         })
+        drugiNacini.forEach { n -> dejanja.add(imeNacina(n) to { nastaviNacin(n) }) }
         dejanja.add(getString(R.string.os_zaslon_meni_koncaj) to { koncaj(zapriPrograme = true); finish() })
         android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
             .setTitle(getString(R.string.os_zaslon))
@@ -1458,6 +1540,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
 
     /** Vsak dogodek za racunalnik gre tu skozi: premik, klik ali tipka skrije okvir izbire. */
     private fun poslji(d: JSONObject) {
+        if (brezVnosa) return
         val vrsta = d.optString("vrsta")
         // Klik okvirja ne skrije: racunalnik takoj preveri, ali je gumb se tam (kalkulator), in
         // okvir potrdi ali pospravi. Vse drugo (premik, tipka, kolesce) ga skrije takoj.
@@ -1953,6 +2036,8 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         const val EXTRA_KAKOVOST = "kakovost"
         /** `apps`, kadar zaslon odpremo po zagonu programa (locen zaslon na racunalniku). */
         const val EXTRA_ZASLON = "zaslon"
+        /** Nacin zaslona ([ZaslonNacin.Nacin.ime]); brez njega isto kot monitor. */
+        const val EXTRA_NACIN = "nacin"
         /** Oznaka programa (app:...desktop) in ali je igra - za nacin tipk ob zacetku. */
         const val EXTRA_PROGRAM = "program"
         const val EXTRA_IGRA = "igra"

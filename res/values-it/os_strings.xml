@@ -402,6 +402,13 @@
     <string name="os_zaslon_meni_povecava">Ingrandisci</string>
     <string name="os_zaslon_meni_povecava_izklopi">Disattiva ingrandimento</string>
     <string name="os_zaslon_meni_zapolni">Riempi lo schermo</string>
+    <string name="os_zaslon_nacin_monitor">Come sul monitor</string>
+    <string name="os_zaslon_nacin_dodatni">Schermo aggiuntivo</string>
+    <string name="os_zaslon_nacin_lina">Schermo di Lina</string>
+    <string name="os_zaslon_nacin_dodatni_ni_namescen">Lo schermo aggiuntivo non è installato su questo computer.</string>
+    <string name="os_zaslon_nacin_dodatni_ni_uspel">Impossibile attivare lo schermo aggiuntivo.</string>
+    <string name="os_zaslon_nacin_lina_ni_vklopljena">Lo schermo di Lina non è acceso.</string>
+    <string name="os_zaslon_nacin_lina_ni_krog">Solo un dispositivo della cerchia ristretta può guardare lo schermo di Lina.</string>
     <string name="os_zaslon_meni_cela_slika">Immagine intera</string>
     <string name="os_zaslon_meni_vecja_vsebina">Contenuto più grande</string>
     <string name="os_zaslon_meni_rob_vecji">Margine immagine maggiore</string>
