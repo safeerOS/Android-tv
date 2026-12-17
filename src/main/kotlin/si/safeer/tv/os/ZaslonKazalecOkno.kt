@@ -30,6 +30,13 @@ object ZaslonKazalecOkno {
         else -> Stanje()
     }
 
+    /**
+     * Odmik slike v koordinatah okna kazalca. Okno kazalca ne zacne nujno na robu zaslona (izrez zaslona na telefonu
+     * lezece: okno se zacne za izrezom), zato od lege slike na zaslonu odstejemo lego okna na zaslonu. Dokaz na
+     * testnem telefonu 17. 12. 2026: brez tega je bil kazalec za sirino izreza (42 tock) predalec desno.
+     */
+    fun odmikVOknu(slikaNaZaslonu: Int, oknoNaZaslonu: Int): Int = slikaNaZaslonu - oknoNaZaslonu
+
     /** Rok po zahtevi je potekel: velja trenutno stanje sistema (zavrnjena zahteva ne sme skriti kazalca za vedno). */
     fun rokPotekel(@Suppress("UNUSED_PARAMETER") stanje: Stanje, vidna: Boolean): Stanje = Stanje(odprta = vidna)
 }

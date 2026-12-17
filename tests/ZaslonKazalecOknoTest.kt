@@ -36,4 +36,8 @@ fun main() {
     check(ZaslonKazalecOkno.smeBiti(zahtevana, 28)) { "Android 9: okno ostane tudi ob tipkovnici" }
 
     println("ZaslonKazalecOknoTest: OK")
+    // Okno kazalca za izrezom zaslona (telefon lezece): lega slike se racuna glede na okno, ne glede na zaslon.
+    check(ZaslonKazalecOkno.odmikVOknu(42, 42) == 0) { "okno in slika za istim izrezom: brez odmika" }
+    check(ZaslonKazalecOkno.odmikVOknu(42, 0) == 42) { "okno cez cel zaslon: odmik slike ostane" }
+    check(ZaslonKazalecOkno.odmikVOknu(0, 0) == 0) { "TV brez izreza: brez odmika" }
 }

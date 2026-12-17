@@ -1803,6 +1803,10 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // Okno kazalca je cez cel zaslon, slika pa ima lahko odmik (robovi): preracun v tocke zaslona.
         val lega = IntArray(2)
         findViewById<View>(R.id.koren).getLocationOnScreen(lega)
+        val okno = IntArray(2)
+        if (::kazalecSloj.isInitialized) kazalecSloj.getLocationOnScreen(okno)
+        lega[0] = ZaslonKazalecOkno.odmikVOknu(lega[0], okno[0])
+        lega[1] = ZaslonKazalecOkno.odmikVOknu(lega[1], okno[1])
         kazalecPogled.translationX = lega[0] + trenL + pogled.translationX + kazalecX * sx - kazalecPogled.vrocaX()
         kazalecPogled.translationY = lega[1] + trenT + pogled.translationY + kazalecY * sy - kazalecPogled.vrocaY()
         kazalecPogled.visibility = View.VISIBLE
