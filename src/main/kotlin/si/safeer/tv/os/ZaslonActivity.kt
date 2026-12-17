@@ -731,6 +731,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
             else fun(): Int? = si.safeer.tv.link.GlobalLink.vrataReleja(aplikacija, idRacunalnika)
         odjemalec?.ustavi()
         val rod = ++rodSeje
+        // Stari tok je prekinjen in njegova obvestila zavrzena (rod): nov tok zacne brez kazalca prejsnjega.
+        kazalecVSliki = false; kazalecViden = false
+        if (::kazalecPogled.isInitialized) postaviKazalec()
         val zicna = si.safeer.tv.cast.KabelNaslovi.zicnaPodomrezja()
         val o = ZaslonOdjemalec(
             si.safeer.tv.cast.KabelNaslovi.kandidatiSKablom(naslov, nasteti, zicna),
