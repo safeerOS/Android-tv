@@ -35,7 +35,6 @@ fun main() {
     check(ZaslonKazalecOkno.smeBiti(vidna, 30)) { "Android 11: okno ostane tudi ob tipkovnici" }
     check(ZaslonKazalecOkno.smeBiti(zahtevana, 28)) { "Android 9: okno ostane tudi ob tipkovnici" }
 
-    println("ZaslonKazalecOknoTest: OK")
     // Okno kazalca za izrezom zaslona (telefon lezece): lega slike se racuna glede na okno, ne glede na zaslon.
     check(ZaslonKazalecOkno.odmikVOknu(42, 42) == 0) { "okno in slika za istim izrezom: brez odmika" }
     check(ZaslonKazalecOkno.odmikVOknu(42, 0) == 42) { "okno cez cel zaslon: odmik slike ostane" }
@@ -56,4 +55,5 @@ fun main() {
     check(ZaslonKazalecOkno.risi(viden = true, vSliki = false)) { "viden kazalec se rise" }
     check(!ZaslonKazalecOkno.risi(viden = true, vSliki = true)) { "kazalec v sliki: svojega ne risemo" }
     check(!ZaslonKazalecOkno.risi(viden = false, vSliki = false)) { "skrit kazalec se ne rise" }
+    println("ZaslonKazalecOknoTest: OK")
 }

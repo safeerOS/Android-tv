@@ -71,7 +71,5 @@ object Diagnostika {
     /** Sistemska lastnost brez procesa (kot UsenetLastni.sistemska); ce skriti razred ni dosegljiv, getprop z rokom. */
     private fun neposredno(lastnost: String): String? = try {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, lastnost) as? String
-    } catch (_: Throwable) {
-        try { getprop(lastnost) } catch (_: Throwable) { null }
-    }
+    } catch (_: Throwable) { null }   // brez rezerve getprop: klic je na glavni niti
 }

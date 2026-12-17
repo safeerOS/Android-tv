@@ -468,7 +468,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         val zmoznosti = org.json.JSONArray().put("handoff").put("gop")
         val (kazalecDiag, kazalecZakaj) = Diagnostika.zaslonKazalec(this)
         val kazalecDa = ZaslonKazalecOkno.oglasi(r.zmoznosti, kazalecDiag)
-        kazalecVSliki = false
+        // Nova seja zacne brez kazalca prejsnje: drug racunalnik ga morda narise v sliko (sicer bi bila dva).
+        kazalecVSliki = false; kazalecViden = false
+        if (::kazalecPogled.isInitialized) postaviKazalec()
         if (kazalecDa) zmoznosti.put("kazalec")
         android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (${if (kazalecDiag) "diagnostika" else ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA})"
             else "kazalec: zmoznost NI oglasena (racunalnik brez ${ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA}; diagnostika $kazalecZakaj)")
@@ -834,7 +836,7 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
                     meritve.visibility = View.VISIBLE
                 }
             },
-            naObvestilo = { ob -> runOnUiThread { obvestilo(ob) } })
+            naObvestilo = { ob -> runOnUiThread { if (rod == rodSeje) obvestilo(ob) } })
         odjemalec = o
         // Shranjeni rocni zamik zvoka za ta zaslon velja od prve meritve sinhro naprej.
         o.rocniZamikZvokaMs = rocniZamikZvoka()
