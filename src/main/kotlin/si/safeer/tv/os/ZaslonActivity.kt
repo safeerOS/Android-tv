@@ -142,6 +142,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     override fun onCreate(savedInstanceState: Bundle?) {
         si.safeer.tv.os.Tema.uporabi(this, predvajalnik = true)
         super.onCreate(savedInstanceState)
+        // Diagnostika se bere v ozadju: branje sprozimo ze tu, da jo zahteva za sliko (pozneje, po izbiri racunalnika) ze ima
+        // in zmoznost "kazalec" velja v prvi seji po vklopu. shortcut: tekma z zahtevo ostane (getprop nekaj ms); izgine, ko stikalo odstranimo.
+        Diagnostika.zaslonKazalec(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.os_activity_zaslon)
         Robovi.uporabi(this)
