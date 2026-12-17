@@ -32,7 +32,7 @@ object GlasPravila {
         else -> Izid.Napaka
     }
 
-    private val NESPLETNA_SHEMA = Regex("(file|about|javascript|content|data|intent|blob):", RegexOption.IGNORE_CASE)
+    private val NESPLETNA_SHEMA = Regex("\\b(file|about|javascript|content|data|intent|blob):", RegexOption.IGNORE_CASE)
 
     /**
      * Besedilo za brskalnik: izgovor ne sme odpreti lokalnih datotek ali notranjih strani (nevarna shema), ker uporabnik

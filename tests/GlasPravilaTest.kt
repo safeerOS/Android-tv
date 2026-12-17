@@ -29,6 +29,8 @@ fun main() {
         val r = GlasPravila.zaNavigacijo(obvod)
         check(!Regex("(file|about|javascript|content|data|intent|blob):", RegexOption.IGNORE_CASE).containsMatchIn(r)) { "shema ostala v nizu: $obvod -> $r" }
     }
+    check(GlasPravila.zaNavigacijo("profile: x") == "profile: x") { "beseda, ki se konca na shemo, ostane" }
+    check(GlasPravila.zaNavigacijo("moj file:///x") == "moj file ///x") { "shema za besedo gre v iskanje" }
     check(GlasPravila.zaNavigacijo("youtube.com") == "youtube.com") { "domena ostane" }
     check(GlasPravila.zaNavigacijo("https://safeer.si") == "https://safeer.si") { "https ostane" }
     check(GlasPravila.zaNavigacijo("sintel na TV") == "sintel na TV") { "navadno besedilo ostane" }
