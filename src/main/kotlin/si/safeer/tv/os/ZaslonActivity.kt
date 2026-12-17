@@ -142,9 +142,6 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
     override fun onCreate(savedInstanceState: Bundle?) {
         si.safeer.tv.os.Tema.uporabi(this, predvajalnik = true)
         super.onCreate(savedInstanceState)
-        // Diagnostika se bere v ozadju: branje sprozimo ze tu, da jo zahteva za sliko (pozneje, po izbiri racunalnika) ze ima
-        // in zmoznost "kazalec" velja v prvi seji po vklopu. shortcut: tekma z zahtevo ostane (getprop nekaj ms); izgine, ko stikalo odstranimo.
-        Diagnostika.zaslonKazalec(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.os_activity_zaslon)
         Robovi.uporabi(this)
@@ -469,7 +466,9 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         // 16. 12. 2026: racunalnik s KMS zajemom kazalca ne zajame in KMS izbere samo gledalcu s "kazalec". Dokler izris na
         // napravi ni dokazan, zmoznost oglasimo samo z diagnostiko (adb, z rokom): za uporabnike se nic ne spremeni.
         val zmoznosti = org.json.JSONArray().put("handoff").put("gop")
-        if (Diagnostika.zaslonKazalec(this)) { zmoznosti.put("kazalec"); android.util.Log.i("SafeerZaslon", "kazalec: zmoznost oglasena (diagnostika)") }
+        val (kazalecDa, kazalecZakaj) = Diagnostika.zaslonKazalec(this)
+        if (kazalecDa) zmoznosti.put("kazalec")
+        android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (diagnostika)" else "kazalec: zmoznost NI oglasena ($kazalecZakaj)")
         zahteva.put("caps", zmoznosti)
         // Omrezje te naprave: racunalnik po njem in po poti (neposredno ali prek Huba) izbere kakovost.
         zahteva.put("net", omrezje)

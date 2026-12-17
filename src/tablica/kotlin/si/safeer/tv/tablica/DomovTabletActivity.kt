@@ -67,7 +67,6 @@ class DomovTabletActivity : Activity(), LinkOdjemalec.Poslusalec {
     /** Jezik je bil v Nastavitvah zamenjan: domaci zaslon se ob vrnitvi narise v novem. */
     override fun onResume() {
         super.onResume()
-        si.safeer.tv.os.Diagnostika.zaslonKazalec(this)   // preizkus kazalca: stikalo prebrano ze doma, da velja v prvi seji zaslona
         if (jezikOb != null && si.safeer.tv.JezikVmesnika.izbrani(this) != jezikOb) { recreate(); return }
         // "Poslji na napravo": ponudba druge naprave se tudi na domacem zaslonu pokaze kot tiha pasica (kot v OsActivity),
         // ne kot obvestilo - to brez dovoljenja za obvestila sploh ne bi bilo vidno.

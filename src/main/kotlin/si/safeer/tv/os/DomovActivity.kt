@@ -574,7 +574,6 @@ class DomovActivity : OsActivity(), LinkOdjemalec.Poslusalec {
     override fun onResume() {
         ViriActivity.uskladi(this)   // tipka za vire: Googlov zaganjalnik se je morda izklopil, odkar je domaci zaslon tekel
         super.onResume()
-        Diagnostika.zaslonKazalec(this)   // preizkus kazalca: stikalo prebrano ze doma, da velja v prvi seji zaslona
         Pomnilnik.vrnitevDomov()   // nazadnje zagnana aplikacija je bila v rabi do zdaj (lastni zapis uporabe)
         Pomnilnik.pocistiObVrnitviDomov(this)
         KompletNamestitev.ponudiPrvic(this)
