@@ -1811,6 +1811,10 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         lega[1] = ZaslonKazalecOkno.odmikVOknu(lega[1], okno[1])
         kazalecPogled.translationX = lega[0] + trenL + pogled.translationX + kazalecX * sx - kazalecPogled.vrocaX()
         kazalecPogled.translationY = lega[1] + trenT + pogled.translationY + kazalecY * sy - kazalecPogled.vrocaY()
+        // Velikost kot v sliki racunalnika; sredisce merila je vroca tocka, zato polozaj ostane isti.
+        val m = ZaslonKazalecOkno.meriloKazalca(kazalecPogled.risbaPx, sy, resources.displayMetrics.density)
+        kazalecPogled.pivotX = kazalecPogled.vrocaX(); kazalecPogled.pivotY = kazalecPogled.vrocaY()
+        kazalecPogled.scaleX = m; kazalecPogled.scaleY = m
         kazalecPogled.visibility = View.VISIBLE
     }
 

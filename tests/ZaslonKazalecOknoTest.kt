@@ -40,4 +40,11 @@ fun main() {
     check(ZaslonKazalecOkno.odmikVOknu(42, 42) == 0) { "okno in slika za istim izrezom: brez odmika" }
     check(ZaslonKazalecOkno.odmikVOknu(42, 0) == 42) { "okno cez cel zaslon: odmik slike ostane" }
     check(ZaslonKazalecOkno.odmikVOknu(0, 0) == 0) { "TV brez izreza: brez odmika" }
+    // Velikost kazalca: TV 1080p (risba 44, slika 1440x900 -> merilo 1,2, gostota 2): 24 tock namesto 44.
+    val tv = ZaslonKazalecOkno.meriloKazalca(44f, 1.2f, 2f)
+    check(Math.abs(tv * 44f - 24f) < 0.01f) { "TV: kazalec visok 24 tock, dobil ${tv * 44f}" }
+    // Majhen zaslon: nikoli pod 12 dp; velika povecava: nikoli vecji od risbe.
+    check(Math.abs(ZaslonKazalecOkno.meriloKazalca(33f, 0.64f, 1.5f) * 33f - 18f) < 0.01f) { "telefon: najmanj 12 dp" }
+    check(ZaslonKazalecOkno.meriloKazalca(44f, 5f, 2f) == 1f) { "povecava: najvec risba" }
+    check(ZaslonKazalecOkno.meriloKazalca(0f, 1f, 2f) == 1f) { "brez risbe: merilo 1" }
 }

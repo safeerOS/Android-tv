@@ -37,6 +37,21 @@ object ZaslonKazalecOkno {
      */
     fun odmikVOknu(slikaNaZaslonu: Int, oknoNaZaslonu: Int): Int = slikaNaZaslonu - oknoNaZaslonu
 
+    /** Visina puscice na racunalniku v tockah njegove slike (obicajen kazalec 24 x 24, puscica ~20). */
+    const val KAZALEC_NA_RACUNALNIKU = 20f
+    /** Najmanjsa visina kazalca na napravi v dp, da ostane viden na majhnem zaslonu. */
+    const val NAJMANJ_DP = 12f
+
+    /**
+     * Merilo risbe kazalca (lastnik 17. 12. 2026: »kazalec je malo prevelik za normalno delo«): kazalec naj bo tako velik,
+     * kot bi bil narisan v sliki racunalnika ([meriloSlike] = tocke zaslona na tocko slike, s povecavo), a ne manjsi od
+     * [NAJMANJ_DP] in ne vecji od risbe ([risbaPx]).
+     */
+    fun meriloKazalca(risbaPx: Float, meriloSlike: Float, gostota: Float): Float {
+        if (risbaPx <= 0f) return 1f
+        return (maxOf(KAZALEC_NA_RACUNALNIKU * meriloSlike, NAJMANJ_DP * gostota) / risbaPx).coerceIn(0.1f, 1f)
+    }
+
     /** Rok po zahtevi je potekel: velja trenutno stanje sistema (zavrnjena zahteva ne sme skriti kazalca za vedno). */
     fun rokPotekel(@Suppress("UNUSED_PARAMETER") stanje: Stanje, vidna: Boolean): Stanje = Stanje(odprta = vidna)
 }
