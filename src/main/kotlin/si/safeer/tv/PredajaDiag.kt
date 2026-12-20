@@ -1,0 +1,9 @@
+package si.safeer.tv
+
+/**
+ * ZACASNA DIAGNOSTIKA (20. 12. 2026), NE ZA IZDAJO: po vrnitvi iz glasbe v ozadju 20 s pokaze na strani
+ * stanje videa (paused, cas, readyState, zavrnitev play(), kdo je ustavil). Pred zdruzitvijo commit vrni.
+ */
+object PredajaDiag {
+    const val JS = """(function(){var v=document.querySelector('video');if(!v||window.__safeerDiag)return;window.__safeerDiag=1;var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:2147483647;background:rgba(0,0,0,.85);color:#0f0;font:13px monospace;white-space:pre-wrap;padding:6px;pointer-events:none';document.documentElement.appendChild(d);var L=[],pc=0,pj=0,rej='-',t0=Date.now();function ms(){return Date.now()-t0}var op=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){pj++;try{L.push('pJS '+ms()+' '+(new Error().stack||'').split('\n').slice(2,4).map(function(s){return s.trim().split(' (')[0]}).join('<'))}catch(e){}return op.apply(this,arguments)};var opl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){var r=opl.apply(this,arguments);try{if(r&&r.catch)r.catch(function(e){rej=e.name+'@'+ms()})}catch(e){}return r};v.addEventListener('pause',function(){pc++;L.push('ev pause '+ms())});v.addEventListener('playing',function(){L.push('ev playing '+ms())});var n=0,iv=setInterval(function(){var mp=document.getElementById('movie_player');d.textContent='DIAG +'+ms()+' paused='+v.paused+' t='+v.currentTime.toFixed(1)+' rs='+v.readyState+' muted='+v.muted+' yt='+(mp&&mp.getPlayerState?mp.getPlayerState():'?')+' rej='+rej+' evP='+pc+' jsP='+pj+' bg='+window._safeer_app_bg+' up='+v._safeer_user_paused+'\n'+L.slice(-8).join('\n');if(++n>40){clearInterval(iv);HTMLMediaElement.prototype.pause=op;HTMLMediaElement.prototype.play=opl;d.remove();window.__safeerDiag=0}},500)})();"""
+}

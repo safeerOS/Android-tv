@@ -1199,7 +1199,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 "if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e2){}}" else "") +
             "return 'ok';})()"
         // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).
-        mainHandler.postDelayed({ try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }, 150L)
+        mainHandler.postDelayed({ try { wv.evaluateJavascript("try{" + PredajaDiag.JS + "}catch(e){}" + js, null) } catch (_: Exception) {} }, 150L)
     }
 
     override fun onPause() {
