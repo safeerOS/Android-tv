@@ -53,6 +53,17 @@ object PredajaGlasbiPravila {
     const val NADALJUJ_MS = 8_000L
 
     /**
+     * Uporabnik je glasbo v ozadju ustavil: video ob vrnitvi ostane ustavljen. Nadzornik v UserScriptManager.BACKGROUND_PLAYBACK_JS
+     * sicer v 500 ms zazene vsak ustavljen video, razen ce je pause() sledil uporabnikovemu dogodku v strani (OnePlus 9,
+     * 20. 12. 2026). Kot TvTipke.PAVZA_JS: keydown, nato pause(). Nadzornik pavzo pri readyState < 2 (skok na nenalozeno
+     * mesto) ali ob spremenjenem naslovu ne steje kot uporabnikovo, zato pocakamo readyState >= 2 (do NADALJUJ_MS) in
+     * pause() poklicemo dvakrat (prvi klic ob spremembi naslova le posodobi naslov). Video poiscemo ob vsakem koraku (YouTube ga
+     * lahko zamenja); pravi dotik ali tipka uporabnika med cakanjem zanko ustavi (njegov zagon ima prednost).
+     * Preizkus: tests/predaja_ostani_ustavljen_test.js.
+     */
+    const val OSTANI_USTAVLJEN_JS = """(function(){var k=Date.now()+8000,konec=false;['pointerdown','touchstart','keydown'].forEach(function(t){window.addEventListener(t,function(e){if(e&&e.isTrusted)konec=true;},true);});function korak(){if(konec)return;var x=document.querySelector('video');if(x&&!x.ended&&x.readyState>=2){x._safeer_user_paused=true;window.dispatchEvent(new Event('keydown'));x.pause();x.pause();return;}if(Date.now()<k)setTimeout(korak,100);}korak();})();"""
+
+    /**
      * Nadaljevanje po vrnitvi: vsak poskus vzame TRENUTNI <video> (YouTube ga po dolgem skoku zamenja; OnePlus 9,
      * 20. 12. 2026: stari je ostal na t=0, readyState=0), ob prvem srecanju odstrani nase utisanje (pozneje uporabnikovega ne povozi) in ga pozene (koncanega ne); neha, ko video dvakrat
      * zapored igra, ali po NADALJUJ_MS. Preizkus: tests/predaja_nadaljuj_test.js.

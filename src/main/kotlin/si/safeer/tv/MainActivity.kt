@@ -1180,7 +1180,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
             // Brez videa ob +150 ms (YouTube gradi predvajalnik) zanka NADALJUJ_JS vseeno tece in ga pocaka.
             "if(v){v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;}$skok" +
-            (if (igra) PredajaGlasbiPravila.NADALJUJ_JS else "") +
+            (if (igra) PredajaGlasbiPravila.NADALJUJ_JS else PredajaGlasbiPravila.OSTANI_USTAVLJEN_JS) +
             "return 'ok';})()"
         // Skript malo pozneje: WebView po onResume najprej nadaljuje (resumeBackgroundMedia).
         mainHandler.postDelayed({ try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }, 150L)
