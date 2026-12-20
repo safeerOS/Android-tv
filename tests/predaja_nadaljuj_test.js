@@ -134,7 +134,7 @@ function okolje() {
     assert.strictEqual(o.stanje.playVideo, 0, 'koncan video je dobil playVideo()');
 }
 
-// 6. Okno zanke v JS je enako NADALJUJ_MS (okno poslusalca pavze je NADALJUJ_MS + 500).
+// 6. Okno zanke v JS je enako NADALJUJ_MS (gesta je spuscena NADALJUJ_MS + 500).
 {
     const ms = /const val NADALJUJ_MS = ([0-9_]+)L/.exec(VIR);
     assert.ok(ms, 'NADALJUJ_MS ni v PredajaGlasbiPravila.kt');

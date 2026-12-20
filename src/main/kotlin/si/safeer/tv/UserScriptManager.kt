@@ -351,17 +351,7 @@ object UserScriptManager {
         })();
     """
 
-    /**
-     * WebView na dotik odklene <video> samo s play() med pravim dotikom; YouTube na sveze odprti strani video zazene sam, zato
-     * element ostane zaklenjen in se po pavzi (predaja glasbi v ozadju) brez dotika ne zazene vec (OnePlus 9, 20. 12. 2026:
-     * NotAllowedError). Po pravem dotiku (4,5 s, dokler dotik velja) poklicemo play() na videu, ki igra ali se je ravno
-     * zagnal: vidno se nic ne spremeni, element pa je odklenjen. Ustavljenega ne zazenemo. Preizkus: tests/yt_odklep_videa_test.js.
-     * Meja: video, ki se zazene vec kot 4,5 s po dotiku (pocasna povezava) ali brez dotika, ostane zaklenjen (dotik velja ~5 s).
-     */
-    private const val YT_ODKLEP_VIDEA_JS = """(function(){if(window.__safeerOdklepVidea)return;window.__safeerOdklepVidea=1;var dotik=0;function odkleni(v){try{var r=v.play();if(r&&r.catch)r.catch(function(){});}catch(e){}}window.addEventListener('pointerup',function(e){if(!e||!e.isTrusted)return;dotik=Date.now();var v=document.querySelector('video');if(v&&!v.paused)odkleni(v);},true);document.addEventListener('playing',function(e){var v=e&&e.target;if(v&&v.tagName==='VIDEO'&&dotik&&Date.now()-dotik<4500)odkleni(v);},true);})();
-"""
-
-    private const val YOUTUBE_FREEDOM_MOBILE_JS = YT_VSILJENA_OKNA_JS + YT_ODKLEP_VIDEA_JS + """
+    private const val YOUTUBE_FREEDOM_MOBILE_JS = YT_VSILJENA_OKNA_JS + """
         (function initYouTubeFreedomAgent() {
             // Samo na YouTubu. Prej se je pomocnik zagnal na vsaki strani in tam po nepotrebnem
             // odpiral povezave do Googlovih streznikov ter vrtel nadzorno zanko.

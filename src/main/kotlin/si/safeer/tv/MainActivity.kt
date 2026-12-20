@@ -1151,6 +1151,9 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
      * Vrnitev v brskalnik po predaji: storitev ustavimo in stran nadaljuje na njenem mestu (brez dvojnega zvoka).
      * Predani id je v GlasbaStoritev (preživi novo aktivnost). Ce storitev igra kaj drugega ali na zvocniku, je ne motimo.
      */
+    private var gestaPredPrevzemom: Boolean? = null
+    private var vrniGesto = Runnable {}
+
     private fun prevzemiOdGlasbe() {
         val (id, vZivo) = si.safeer.tv.os.GlasbaStoritev.predanoIzBrskalnika ?: return
         // Storitev ne tece (zaprta v obvestilu), igra na zvocniku ali kaj drugega: stran ostane ustavljena, storitve ne motimo.
@@ -1170,8 +1173,20 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         val mesto = if (t != null) PredajaGlasbiPravila.mestoZaStran(stanje, p.currentPosition, vZivo) else null
         si.safeer.tv.os.GlasbaStoritev.ustavi(this)   // pobrise tudi predanoIzBrskalnika in neporabljeno zacetnoMesto
         val wv = activeWebView() ?: return
-        // Gesta (mediaPlaybackRequiresUserGesture) se tu ne spusca: zaklep velja za element od nastanka in ga nastavitev ne
-        // odklene (OnePlus 9, 20. 12. 2026: NotAllowedError tudi v spuscenem oknu). Odklene ga YT_ODKLEP_VIDEA_JS ob dotiku.
+        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026): gesto spustimo kot TabManager ob preklopu zavihka,
+        // dokler stran poskusa zaigrati (YouTube po dolgem skoku ustvari nov <video>, ki mora nastati brez zaklepa), nato vrnemo.
+        if (igra) {
+            // Izvirno vrednost hranimo, dokler vracanje ni koncano: druga vrnitev v 2,5 s ne sme shraniti ze spuscene.
+            val gesta = gestaPredPrevzemom ?: wv.settings.mediaPlaybackRequiresUserGesture
+            gestaPredPrevzemom = gesta
+            wv.settings.mediaPlaybackRequiresUserGesture = false
+            mainHandler.removeCallbacks(vrniGesto)
+            vrniGesto = Runnable {
+                try { wv.settings.mediaPlaybackRequiresUserGesture = gesta } catch (_: Exception) {}
+                gestaPredPrevzemom = null
+            }
+            mainHandler.postDelayed(vrniGesto, PredajaGlasbiPravila.NADALJUJ_MS + 500L)
+        }
         // Nase utisanje je za skripte YouTube »uporabnikova pavza« (_safeer_user_paused, _safeer_app_bg): pobrisemo ju in
         // med nadaljevanjem utisamo njihov poslusalec pavze; NADALJUJ_JS pozene trenutni <video>.
         val skok = PredajaGlasbiPravila.skokJs(mesto)
@@ -1182,7 +1197,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             "if(v){v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;}$skok" +
             (if (igra) PredajaGlasbiPravila.NADALJUJ_JS else "") +
             "return 'ok';})()"
-        // Skript malo pozneje: WebView po onResume najprej nadaljuje (resumeBackgroundMedia).
+        // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).
         mainHandler.postDelayed({ try { wv.evaluateJavascript("try{" + PredajaDiag.JS + "}catch(e){}" + js, null) } catch (_: Exception) {} }, 150L)
     }
 
