@@ -1182,8 +1182,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             "if(v){v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;}$skok" +
             (if (igra) PredajaGlasbiPravila.NADALJUJ_JS else "") +
             "return 'ok';})()"
-        // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).
-        mainHandler.postDelayed({ try { wv.evaluateJavascript("try{" + PredajaDiag.JS + "}catch(e){}" + js, null) } catch (_: Exception) {} }, 150L)
+        // Skript malo pozneje: WebView po onResume najprej nadaljuje (resumeBackgroundMedia).
+        mainHandler.postDelayed({ try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }, 150L)
     }
 
     override fun onPause() {
