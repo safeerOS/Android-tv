@@ -33,9 +33,19 @@ jobs:
       - name: Vsak jezik mora imeti vse kljuce
         run: python3 tools/preveri-prevode.py .
 
+      # Predpomnilnik prenosov (20. 12. 2026: Maven Central 429); vsoti SHA-256 se preverita tudi pri datotekah iz njega.
+      # Kljuc spremeni skupaj z razlicico ali vsoto spodaj.
+      - name: Predpomnilnik kotlinc in org.json
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /tmp/kotlinc.zip
+            /tmp/json.jar
+          key: prevodi-kotlinc-1.9.24-eb7b68e0-json-20180813-51808004
+
       - name: Kotlin 1.9.24 (ista razlicica kot doma, pripeta kontrolna vsota)
         run: |
-          curl -fsSL -o /tmp/kotlinc.zip \
+          [ -s /tmp/kotlinc.zip ] || curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/kotlinc.zip \
             https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip
           echo "eb7b68e01029fa67bc8d060ee54c12018f2c60ddc438cf21db14517229aa693b  /tmp/kotlinc.zip" | sha256sum -c -
           unzip -q /tmp/kotlinc.zip -d /tmp
@@ -66,7 +76,7 @@ jobs:
         run: |
           bash tests/run_hub_tests.sh
           # org.json je na Androidu vgrajen; na JVM ga pripnemo (ista razlicica kot v Gradlu, preverjena vsota).
-          curl -fsSL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20180813/json-20180813.jar
+          [ -s /tmp/json.jar ] || curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20180813/json-20180813.jar
           echo "518080049ba83181914419d11a25d9bc9833a2d729b6a6e7469fa52851356da8  /tmp/json.jar" | sha256sum -c -
           JSON_JAR=/tmp/json.jar bash tests/run_usmerjevalnik_tests.sh
           JSON_JAR=/tmp/json.jar bash tests/run_data_transport_tests.sh
