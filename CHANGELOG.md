@@ -6,6 +6,7 @@ Najprej najnovejše izdaje. Celotne opombe vseh različic so v [docs/releases/](
 
 ## Safeer TV Browser + Safeer OS (TV, tablet, phone)
 
+- **2.1.247** (2026-12-20) — Safeer 2.1.247 · Safeer OS 0.5.125 · Predvajalnik 0.2.91 — YouTube: okno Deli ostane odprto, video igra v ozadju kot glasba. · [notes](docs/releases/RELEASE_NOTES_2.1.247.md) · [release](https://github.com/safeerOS/Android-tv/releases/tag/v2.1.247)
 - **2.1.246** (2026-12-18) — Safeer 2.1.246 · Safeer OS 0.5.124 · Predvajalnik 0.2.90 — Načini zaslona računalnika, kazalec kot podatek, glasovni vnos. · [notes](docs/releases/RELEASE_NOTES_2.1.246.md) · [release](https://github.com/safeerOS/Android-tv/releases/tag/v2.1.246)
 - **2.1.245** (2026-12-16) — Safeer 2.1.245 · Safeer OS 0.5.123 · Predvajalnik 0.2.89 — Torrenti na TV samo z diskom, podpis izvora v Linku. · [notes](docs/releases/RELEASE_NOTES_2.1.245.md) · [release](https://github.com/safeerOS/Android-tv/releases/tag/v2.1.245)
 - **2.1.210** (2026-10-11) — Safeer 2.1.210 · Safeer OS 0.5.86 · Predvajalnik 0.2.72 — Ena tema v celem Safeer OS. · [notes](docs/releases/RELEASE_NOTES_2.1.210.md) · [release](https://github.com/safeerOS/Android-tv/releases/tag/v2.1.210)
