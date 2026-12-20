@@ -4,25 +4,48 @@ package si.safeer.tv
  * Glasba v ozadju na telefonu in tablici (lastnik 20. 12. 2026). Brskalnik ob odhodu z zaslona utisa strani
  * (MainActivity.silenceBackgroundMedia); video YouTube, ki igra, zato prevzame GlasbaStoritev (storitev v ospredju z
  * obvestilom) od istega mesta. Storitev v ospredju sme zagnati samo vidna aktivnost, zato stanje beremo vnaprej (vsaki 2 s)
- * in odlocimo v onPause. Preizkus: tests/PredajaGlasbiPravilaTest.kt.
+ * in odlocimo v onPause. Ob vrnitvi stran predvajanje vzame nazaj. Preizkus: tests/PredajaGlasbiPravilaTest.kt.
  */
 object PredajaGlasbiPravila {
     /** Starejse stanje ne velja: uporabnik je medtem morda ustavil ali preskocil. */
     const val SVEZE_MS = 4_000L
 
-    data class Stanje(val url: String, val mestoMs: Long, val casMs: Long)
+    // Stanja predvajalnika Media3 (Player.STATE_*), da pravilo ostane brez Androida.
+    private const val IDLE = 1
+    private const val BUFFERING = 2
+    private const val READY = 3
 
-    /** Odgovor skripta (sekunde predvajanja; -1 ali null = ne igra) v stanje; null, ce video ne igra. */
-    fun izOdgovora(odgovor: String?, url: String, zdajMs: Long): Stanje? {
-        val s = odgovor?.trim()?.toDoubleOrNull() ?: return null
+    /** [id] = id videa YouTube (YoutubeZvokPravila.videoId), ne cel naslov: &pp= ali seznam ga ne spremenita. */
+    data class Stanje(val id: String, val mestoMs: Long, val casMs: Long, val vZivo: Boolean = false)
+
+    /** Odgovor skripta »sekunde;vZivo« (lahko v navednicah; -1 ali null = ne igra) v stanje; null, ce video ne igra. */
+    fun izOdgovora(odgovor: String?, id: String, zdajMs: Long): Stanje? {
+        val deli = odgovor?.trim()?.removeSurrounding("\"")?.split(';') ?: return null
+        val s = deli[0].trim().toDoubleOrNull() ?: return null
         if (s.isNaN() || s < 0) return null
-        return Stanje(url, (s * 1000).toLong(), zdajMs)
+        return Stanje(id, (s * 1000).toLong(), zdajMs, deli.getOrNull(1)?.trim() == "1")
     }
 
-    fun predaj(naDotik: Boolean, aplikacijaZZvokom: Boolean, jeVideoYoutube: Boolean, st: Stanje?, trenutniUrl: String?, zdajMs: Long): Boolean =
-        naDotik && !aplikacijaZZvokom && jeVideoYoutube && st != null && st.url == trenutniUrl &&
+    fun predaj(naDotik: Boolean, aplikacijaZZvokom: Boolean, st: Stanje?, trenutniId: String?, zdajMs: Long): Boolean =
+        naDotik && !aplikacijaZZvokom && st != null && trenutniId != null && st.id == trenutniId &&
             zdajMs - st.casMs in 0..SVEZE_MS
 
-    /** Mesto za nadaljevanje: zadnje prebrano + cas od branja (najvec SVEZE_MS). */
-    fun mesto(st: Stanje, zdajMs: Long): Long = st.mestoMs + (zdajMs - st.casMs).coerceIn(0, SVEZE_MS)
+    /** Mesto za nadaljevanje: zadnje prebrano + cas od branja (najvec SVEZE_MS); v zivo 0 (brez skoka v toku). */
+    fun mesto(st: Stanje, zdajMs: Long): Long =
+        if (st.vZivo) 0L else st.mestoMs + (zdajMs - st.casMs).coerceIn(0, SVEZE_MS)
+
+    /**
+     * Ob vrnitvi: ali stran spet igra. Med nalaganjem (ni skladbe, IDLE med razresevanjem toka, BUFFERING) da, ker
+     * isPlaying tam ni pavza; sicer po uporabnikovi zelji (playWhenReady: pavza v obvestilu ostane pavza).
+     */
+    fun stranNadaljuje(imaSkladbo: Boolean, stanje: Int, zeliIgrati: Boolean): Boolean = when {
+        !imaSkladbo -> true
+        stanje == IDLE || stanje == BUFFERING -> true
+        stanje == READY -> zeliIgrati
+        else -> false
+    }
+
+    /** Sekunde, na katere stran skoci; null = brez skoka (ni READY, pod 0,5 s ali v zivo - stran obdrzi svoj cas). */
+    fun mestoZaStran(stanje: Int, pozicijaMs: Long, vZivo: Boolean): Double? =
+        if (stanje == READY && pozicijaMs >= 500 && !vZivo) pozicijaMs / 1000.0 else null
 }

@@ -328,7 +328,8 @@ object UserScriptManager {
                 try { if (e && e.target && e.target.closest && e.target.closest('a[href]')) return; } catch (_) {}
                 zadnjiDotik = Date.now();
             }
-            ['pointerdown', 'touchstart', 'keydown'].forEach(function(ime) { window.addEventListener(ime, dotik, true); });
+            // Samo dotik: tipkanje (iskalnik YouTuba) okna Deli ne odpre in vsiljenega ne sme varovati.
+            ['pointerdown', 'touchstart'].forEach(function(ime) { window.addEventListener(ime, dotik, true); });
             window.__safeerZapriVsiljena = function(gumbi) {
                 var zdaj = Date.now(), trenutna = [], kliknjeno = false;
                 for (var i = 0; i < gumbi.length; i++) {
@@ -490,6 +491,9 @@ object UserScriptManager {
                             video.addEventListener('canplay', onMediaReady);
                             video.addEventListener('canplaythrough', onMediaReady);
                             video.addEventListener('pause', function() {
+                                // Brskalnik je predvajanje ravnokar vzel nazaj od GlasbaStoritev (MainActivity.prevzemiOdGlasbe):
+                                // nasa pavza ob odhodu ni uporabnikova.
+                                if (Date.now() < (window.__safeerPrevzemDo || 0)) return;
                                 if (!video.ended && video.readyState >= 2 && location.href === ytAgent.lastHref) {
                                     video._safeer_user_paused = true;
                                 }

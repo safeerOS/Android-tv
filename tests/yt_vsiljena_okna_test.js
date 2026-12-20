@@ -38,6 +38,7 @@ function okolje() {
         window,
         cas: (v) => { cas = v; },
         dotik: (target) => (poslusalci.pointerdown || []).forEach((f) => f({ isTrusted: true, target })),
+        tipka: () => (poslusalci.keydown || []).forEach((f) => f({ isTrusted: true, target: {} })),
         zapri: (gumbi) => window.__safeerZapriVsiljena(gumbi),
     };
 }
@@ -114,6 +115,15 @@ function gumb(o) { return { klikov: 0, click() { this.klikov++; }, closest() { r
     const a = [gumb(okno('a')), gumb(okno('b'))];
     o.cas(1_000_000); o.zapri(a);
     assert.strictEqual(a[0].klikov + a[1].klikov, 1, 'v enem obhodu vec kot en klik');
+}
+
+// 8. Pregled (Grok, 20. 12. 2026): tipkanje (npr. v iskalnik YouTuba) ni dotik, ki odpre okno - vsiljeno se zapre.
+{
+    const o = okolje();
+    const g = [gumb(okno('vsiljeno-po-tipkanju'))];
+    o.cas(1_000_000); o.tipka();
+    o.cas(1_000_500); o.zapri(g);
+    assert.strictEqual(g[0].klikov, 1, 'tipka je zascitila vsiljeno okno');
 }
 
 console.log('yt_vsiljena_okna_test: vse OK');

@@ -1091,98 +1091,120 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
     /** Zadnje prebrano predvajanje videa YouTube (PredajaGlasbiPravila); null = ne igra. */
     private var ytStanje: PredajaGlasbiPravila.Stanje? = null
+    /** Vsak onPause poveca: odgovor branja, ki je bil ob odhodu se v zraku, stanja ne sme obuditi. */
+    private var generacijaBranja = 0
 
     /** Na telefonu in tablici vsaki 2 s: ali video YouTube igra in kje (za predajo glasbi ob odhodu z zaslona). */
     private val branjePredvajanja = object : Runnable {
         override fun run() {
             val wv = activeWebView()
-            val url = wv?.url
-            if (wv == null || url == null || si.safeer.tv.os.YoutubeZvokPravila.videoId(url) == null) ytStanje = null
-            else wv.evaluateJavascript(
-                // Med oglasom (ad-showing) ne predajamo: currentTime bi bil cas oglasa.
-                "(function(){var o=document.querySelector('.html5-video-player.ad-showing,.ad-interrupting');if(o)return -1;" +
-                    "var v=document.querySelector('video');return (v&&!v.paused&&!v.ended&&v.readyState>=2)?v.currentTime:-1;})()"
-            ) { ytStanje = PredajaGlasbiPravila.izOdgovora(it, url, android.os.SystemClock.elapsedRealtime()) }
+            val id = wv?.url?.let { si.safeer.tv.os.YoutubeZvokPravila.videoId(it) }
+            if (wv == null || id == null) ytStanje = null
+            else {
+                val gen = generacijaBranja
+                wv.evaluateJavascript(
+                    // Med oglasom (ad-showing) ne predajamo: currentTime bi bil cas oglasa. Drugi del: 1 = prenos v zivo.
+                    "(function(){var o=document.querySelector('.html5-video-player.ad-showing,.ad-interrupting');if(o)return '-1;0';" +
+                        "var v=document.querySelector('video');if(!v||v.paused||v.ended||v.readyState<2)return '-1;0';" +
+                        "return v.currentTime+';'+(v.duration===Infinity?1:0);})()"
+                ) {
+                    if (gen == generacijaBranja) ytStanje = PredajaGlasbiPravila.izOdgovora(it, id, android.os.SystemClock.elapsedRealtime())
+                }
+            }
             mainHandler.postDelayed(this, 2_000L)
         }
     }
 
     /**
      * Lastnik 20. 12. 2026: glasba naj igra v ozadju. Video YouTube, ki igra, prevzame GlasbaStoritev od istega mesta;
-     * klic iz onPause, ko je aktivnost se vidna (storitve v ospredju iz ozadja Android ne dovoli). Stran se nato utisa kot doslej.
+     * klic iz onPause, ko je aktivnost se vidna (storitve v ospredju iz ozadja Android ne dovoli; ne prestavljaj v onStop).
+     * Vrne true, ce to ni odhod (menjava nastavitev, deljen zaslon, izbira datoteke na napravi na dotik): takrat stran
+     * ostane, kot je, in onPause je ne utisa (onStop jo, ce aktivnost res ni vec vidna).
      */
-    private fun predajGlasbiCeIgra() {
-        val st = ytStanje ?: return
-        ytStanje = null
-        if (isChangingConfigurations || !::tabManager.isInitialized) return
-        // Izbira datoteke in deljen zaslon nista odhod: stran ostane, kot je.
-        if (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) return
-        val wv = activeWebView() ?: return
-        if (wv.cakaIzbiroDatotek) return
-        val url = wv.url
+    private fun predajGlasbiCeIgra(): Boolean {
+        generacijaBranja++
+        if (!::tabManager.isInitialized || !ChromiumEngineView.naDotik(this)) return false
+        val wv = activeWebView() ?: return false
+        if (isChangingConfigurations || (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) || wv.cakaIzbiroDatotek) return true
+        val st = ytStanje ?: return false
+        val url = wv.url ?: return false
         val zdaj = android.os.SystemClock.elapsedRealtime()
-        if (!PredajaGlasbiPravila.predaj(ChromiumEngineView.naDotik(this), zvokVOzadju && nacinAplikacije != null,
-                url != null && si.safeer.tv.os.YoutubeZvokPravila.videoId(url) != null, st, url, zdaj)) return
-        val naslov = wv.title?.removeSuffix(" - YouTube")?.takeIf { it.isNotBlank() } ?: url!!
-        val sk = si.safeer.tv.os.SpletniVir.enota(url!!, naslov, "", "", false)
+        if (!PredajaGlasbiPravila.predaj(true, zvokVOzadju && nacinAplikacije != null, st,
+                si.safeer.tv.os.YoutubeZvokPravila.videoId(url), zdaj)) return false
+        ytStanje = null
+        val naslov = wv.title?.removeSuffix(" - YouTube")?.takeIf { it.isNotBlank() } ?: url
+        // video = false: samo tako gre YouTube v Media3 zvok (YoutubeVrstaPravila.posameznoPrekMedia3); true bi slo v
+        // SpletniIgralec (slika v strani) in ozadje ne bi delovalo.
+        val sk = si.safeer.tv.os.SpletniVir.enota(url, naslov, "", "", false)
         try {
             si.safeer.tv.os.GlasbaStoritev.zacetnoMesto = sk.id to PredajaGlasbiPravila.mesto(st, zdaj)
             si.safeer.tv.os.GlasbaStoritev.predvajajSplet(this, sk)
-            predanId = sk.id
-            android.util.Log.i("SafeerBrskalnik", "glasba v ozadju: video YouTube prevzame GlasbaStoritev")
+            si.safeer.tv.os.GlasbaStoritev.predanoIzBrskalnika = sk.id to st.vZivo
         } catch (e: Exception) {
             si.safeer.tv.os.GlasbaStoritev.zacetnoMesto = null
             android.util.Log.w("SafeerBrskalnik", "glasba v ozadju: predaja ni uspela (${e.javaClass.simpleName})")
         }
+        return false
     }
 
-    /** Id posnetka, ki ga je ob zadnjem odhodu prevzela GlasbaStoritev; ob vrnitvi ga stran vzame nazaj. */
-    private var predanId: String? = null
-
     /**
-     * Vrnitev v brskalnik po predaji: storitev ustavimo in stran nadaljuje na njenem mestu (brez dvojnega zvoka; tudi
-     * kratka prekinitev, npr. sistemsko okno, se tako konca kot prej). Ce storitev igra kaj drugega, je ne motimo.
+     * Vrnitev v brskalnik po predaji: storitev ustavimo in stran nadaljuje na njenem mestu (brez dvojnega zvoka).
+     * Predani id je v GlasbaStoritev (preživi novo aktivnost). Ce storitev igra kaj drugega ali na zvocniku, je ne motimo.
      */
+    private var gestaPredPrevzemom: Boolean? = null
+    private var vrniGesto = Runnable {}
+
     private fun prevzemiOdGlasbe() {
-        val id = predanId ?: return
-        predanId = null
-        // Storitev ne tece (uporabnik jo je ustavil v obvestilu): stran ostane ustavljena.
-        val p = si.safeer.tv.os.GlasbaStoritev.predvajalnik ?: return
+        val (id, vZivo) = si.safeer.tv.os.GlasbaStoritev.predanoIzBrskalnika ?: return
+        // Storitev ne tece (zaprta v obvestilu), igra na zvocniku ali kaj drugega: stran ostane ustavljena, storitve ne motimo.
+        val p = si.safeer.tv.os.GlasbaStoritev.predvajalnik
         val t = si.safeer.tv.os.GlasbaStoritev.trenutna()
-        if (t != null && t.id != id) return
-        // t == null: storitev se nalaga tok (kratka prekinitev) - ustavimo jo, stran nadaljuje, kjer je bila.
-        val mesto = if (t != null) "v.currentTime=${p.currentPosition / 1000.0};" else ""
-        val igra = if (t != null) p.isPlaying else true
-        si.safeer.tv.os.GlasbaStoritev.ustavi(this)
+        if (p == null) {
+            // Storitev se ni zagnala ali je zaprta: ustavimo jo (sicer bi zacela igrati v ozadju), stran ostane ustavljena.
+            si.safeer.tv.os.GlasbaStoritev.ustavi(this)
+            return
+        }
+        if (si.safeer.tv.os.GlasbaStoritev.naZvocniku() || (t != null && t.id != id)) {
+            si.safeer.tv.os.GlasbaStoritev.predanoIzBrskalnika = null
+            return
+        }
+        val stanje = p.playbackState
+        val igra = PredajaGlasbiPravila.stranNadaljuje(t != null, stanje, p.playWhenReady)
+        val mesto = if (t != null) PredajaGlasbiPravila.mestoZaStran(stanje, p.currentPosition, vZivo) else null
+        si.safeer.tv.os.GlasbaStoritev.ustavi(this)   // pobrise tudi predanoIzBrskalnika in neporabljeno zacetnoMesto
         val wv = activeWebView() ?: return
-        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026: stran je ostala ustavljena na pravem mestu);
-        // za ta en klic gesto spustimo kot TabManager ob preklopu zavihka, nato nastavitev vrnemo.
-        val gesta = wv.settings.mediaPlaybackRequiresUserGesture
-        if (igra) wv.settings.mediaPlaybackRequiresUserGesture = false
-        // Nastavitev gre do izrisovalnika po svoji poti: skript zato malo pozneje (vrstni red ni zagotovljen).
-        mainHandler.postDelayed({
-            try {
-                wv.evaluateJavascript(
-                    "(function(){var v=document.querySelector('video');if(!v)return 'brez videa';v.muted=false;v.volume=1;$mesto" +
-                        (if (igra) "var r=v.play();if(r&&r.catch)r.catch(function(e){window.__safeerPrevzem=String(e&&e.name);});" else "") +
-                        "return 'ok';})()"
-                ) {
-                    wv.settings.mediaPlaybackRequiresUserGesture = gesta
-                    mainHandler.postDelayed({
-                        try {
-                            wv.evaluateJavascript("(function(){var v=document.querySelector('video');return (v?(v.paused?'ustavljen':'igra'):'brez')+' '+(window.__safeerPrevzem||'');})()") {
-                                android.util.Log.i("SafeerBrskalnik", "glasba v ozadju: stran prevzela nazaj: $it")
-                            }
-                        } catch (_: Exception) {}
-                    }, 1_500L)
-                }
-            } catch (_: Exception) {}
-        }, 150L)
+        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026: stran je ostala ustavljena na pravem mestu): gesto
+        // spustimo kot TabManager ob preklopu zavihka in jo vrnemo po 2,5 s (tudi ce skript ne steče).
+        if (igra) {
+            // Izvirno vrednost hranimo, dokler vracanje ni koncano: druga vrnitev v 2,5 s ne sme shraniti ze spuscene.
+            val gesta = gestaPredPrevzemom ?: wv.settings.mediaPlaybackRequiresUserGesture
+            gestaPredPrevzemom = gesta
+            wv.settings.mediaPlaybackRequiresUserGesture = false
+            mainHandler.removeCallbacks(vrniGesto)
+            vrniGesto = Runnable {
+                try { wv.settings.mediaPlaybackRequiresUserGesture = gesta } catch (_: Exception) {}
+                gestaPredPrevzemom = null
+            }
+            mainHandler.postDelayed(vrniGesto, 2_500L)
+        }
+        // Nase utisanje je za skripte YouTube »uporabnikova pavza« (_safeer_user_paused, _safeer_app_bg): pobrisemo ju in
+        // za 2,5 s utisamo njihov poslusalec pavze; play() ponovimo, dokler ga izrisovalnik ne sprejme.
+        val skok = mesto?.let { "v.currentTime=$it;" } ?: ""
+        val js = "(function(){window._safeer_app_bg=false;try{sessionStorage.removeItem('safeer_app_bg');}catch(e){}" +
+            "window.__safeerPrevzemDo=Date.now()+2500;var v=document.querySelector('video');if(!v)return 'brez';" +
+            "v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;$skok" +
+            (if (igra) "function poskusi(n){var r;try{r=v.play();}catch(e){}if(r&&r.then)r.then(function(){},function(){" +
+                "if(n>0)setTimeout(function(){poskusi(n-1);},250);});}poskusi(8);" +
+                "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
+                "if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e2){}}" else "") +
+            "return 'ok';})()"
+        // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).
+        mainHandler.postDelayed({ try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }, 150L)
     }
 
     override fun onPause() {
         mainHandler.removeCallbacks(branjePredvajanja)
-        predajGlasbiCeIgra()
+        val niOdhod = predajGlasbiCeIgra()
         medijskaSeja.izklopi()
         mainHandler.removeCallbacks(spletStanje)
         // Vlecenje z daljincem ne sme obviseti v strani, ko aktivnost odide (pregled 30. 10. 2026).
@@ -1190,7 +1212,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         nacinAplikacije?.let { zapomniMestoAplikacije(it) }
         si.safeer.tv.cast.CastReceiverService.krmilnikVOspredju = false
         si.safeer.tv.cast.HubKrmilnik.naPrijavoZaZaslon = null
-        silenceBackgroundMedia("onPause")
+        if (!niOdhod) silenceBackgroundMedia("onPause")
         super.onPause()
     }
 

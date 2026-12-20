@@ -1593,6 +1593,8 @@ class GlasbaStoritev : Service() {
         private var cakajoci: Triple<List<Jamendo.Skladba>, Int, DatotekeActivity.Streznik?>? = null
         /** (id posnetka, mesto v ms): naslednje nalaganje tega posnetka zacne pri tem mestu (nadaljevanje ogleda). */
         @Volatile var zacetnoMesto: Pair<String, Long>? = null
+        /** Posnetek, ki ga je ob odhodu prevzela od brskalnika (id, v zivo); brskalnik ga ob vrnitvi vzame nazaj (MainActivity). */
+        @Volatile var predanoIzBrskalnika: Pair<String, Boolean>? = null
         /**
          * Lastnik 28. 10. 2026: film z napredkom - uporabnik izbere »Nadaljuj od …« ali »Od zacetka« (zaslon predvajanja,
          * [PredvajanjeActivity]). (id predvajanega elementa, mesto ms); do izbire predvajanje miruje.
@@ -2069,6 +2071,9 @@ class GlasbaStoritev : Service() {
 
         fun ustavi(ctx: Context) {
             nastaviCasovnik(0)
+            // Predaja iz brskalnika se ni prisla do nalozi: mesto ne sme ostati za naslednje predvajanje istega id.
+            predanoIzBrskalnika?.let { pr -> if (zacetnoMesto?.first == pr.first) zacetnoMesto = null }
+            predanoIzBrskalnika = null
             ctx.stopService(Intent(ctx, GlasbaStoritev::class.java))
         }
     }

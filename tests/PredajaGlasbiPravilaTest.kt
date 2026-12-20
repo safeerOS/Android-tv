@@ -6,37 +6,55 @@ package si.safeer.tv
  * silenceBackgroundMedia utisal. Pravilo brez Androida: PredajaGlasbiPravila.
  */
 fun main() {
-    val url = "https://m.youtube.com/watch?v=7aNW6LEmK5Y"
+    val id = "dQw4w9WgXcQ"
     val zdaj = 1_000_000L
 
-    // Odgovor skripta: sekunde predvajanja; -1, null ali smeti = ne igra.
-    val st = PredajaGlasbiPravila.izOdgovora("12.5", url, zdaj)
-    check(st != null && st.mestoMs == 12_500L && st.url == url) { "stanje iz odgovora: $st" }
-    check(PredajaGlasbiPravila.izOdgovora("-1", url, zdaj) == null) { "-1 ne igra" }
-    check(PredajaGlasbiPravila.izOdgovora("null", url, zdaj) == null) { "null ne igra" }
-    check(PredajaGlasbiPravila.izOdgovora(null, url, zdaj) == null) { "brez odgovora ne igra" }
-    check(PredajaGlasbiPravila.izOdgovora("NaN", url, zdaj) == null) { "NaN ne igra" }
+    // Odgovor skripta: "sekunde;vZivo" (evaluateJavascript ga vrne v navednicah); -1, null ali smeti = ne igra.
+    val st = PredajaGlasbiPravila.izOdgovora("\"12.5;0\"", id, zdaj)
+    check(st != null && st.mestoMs == 12_500L && st.id == id && !st.vZivo) { "stanje iz odgovora: $st" }
+    check(PredajaGlasbiPravila.izOdgovora("12.5", id, zdaj)?.mestoMs == 12_500L) { "golo stevilo" }
+    check(PredajaGlasbiPravila.izOdgovora("\"30;1\"", id, zdaj)?.vZivo == true) { "v zivo" }
+    check(PredajaGlasbiPravila.izOdgovora("\"-1;0\"", id, zdaj) == null) { "-1 ne igra" }
+    check(PredajaGlasbiPravila.izOdgovora("null", id, zdaj) == null) { "null ne igra" }
+    check(PredajaGlasbiPravila.izOdgovora(null, id, zdaj) == null) { "brez odgovora ne igra" }
+    check(PredajaGlasbiPravila.izOdgovora("\"NaN;0\"", id, zdaj) == null) { "NaN ne igra" }
 
-    // Telefon, video igra, stanje sveze, isti naslov: preda.
-    check(PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, jeVideoYoutube = true, st = st, trenutniUrl = url, zdajMs = zdaj + 1_000))
-    // Televizor: ne (tam velja svoja pot in pomnilnik).
-    check(!PredajaGlasbiPravila.predaj(naDotik = false, aplikacijaZZvokom = false, jeVideoYoutube = true, st = st, trenutniUrl = url, zdajMs = zdaj + 1_000))
-    // Spletna aplikacija z zvokom v ozadju (vir iz Medijev) igra sama naprej: ne predajamo.
-    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = true, jeVideoYoutube = true, st = st, trenutniUrl = url, zdajMs = zdaj + 1_000))
+    // Telefon, video igra, stanje sveze, isti video: preda.
+    check(PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, st = st, trenutniId = id, zdajMs = zdaj + 1_000))
+    // Isti v= z dodatnim parametrom (&pp=, seznam): klicatelj primerja id videa (YoutubeZvokPravila.videoId), ne naslova.
+    check(PredajaGlasbiPravila.predaj(true, false, PredajaGlasbiPravila.izOdgovora("5", id, zdaj), id, zdaj + 500))
+    // Televizor: ne.
+    check(!PredajaGlasbiPravila.predaj(naDotik = false, aplikacijaZZvokom = false, st = st, trenutniId = id, zdajMs = zdaj + 1_000))
+    // Spletna aplikacija z zvokom v ozadju igra sama naprej: ne.
+    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = true, st = st, trenutniId = id, zdajMs = zdaj + 1_000))
     // Ni video YouTube: ne.
-    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, jeVideoYoutube = false, st = st, trenutniUrl = url, zdajMs = zdaj + 1_000))
+    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, st = st, trenutniId = null, zdajMs = zdaj + 1_000))
     // Ne igra: ne.
-    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, jeVideoYoutube = true, st = null, trenutniUrl = url, zdajMs = zdaj + 1_000))
-    // Staro stanje (vec kot SVEZE_MS): uporabnik je morda medtem ustavil - ne.
-    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, jeVideoYoutube = true, st = st, trenutniUrl = url,
-        zdajMs = zdaj + PredajaGlasbiPravila.SVEZE_MS + 1))
-    // Medtem drug naslov (drug video ali stran): ne.
-    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, jeVideoYoutube = true, st = st,
-        trenutniUrl = "https://m.youtube.com/watch?v=drugi", zdajMs = zdaj + 1_000))
+    check(!PredajaGlasbiPravila.predaj(naDotik = true, aplikacijaZZvokom = false, st = null, trenutniId = id, zdajMs = zdaj + 1_000))
+    // Staro stanje: ne.
+    check(!PredajaGlasbiPravila.predaj(true, false, st, id, zdaj + PredajaGlasbiPravila.SVEZE_MS + 1))
+    // Drug video: ne.
+    check(!PredajaGlasbiPravila.predaj(true, false, st, "aaaaaaaaaaa", zdaj + 1_000))
 
-    // Mesto: zadnje prebrano + pretekli cas, a najvec SVEZE_MS naprej.
+    // Mesto: zadnje prebrano + pretekli cas, najvec SVEZE_MS; v zivo brez skoka (0).
     check(PredajaGlasbiPravila.mesto(st, zdaj + 1_500) == 14_000L) { "mesto po 1,5 s" }
-    check(PredajaGlasbiPravila.mesto(st, zdaj - 5) == 12_500L) { "ura nazaj: ne pred zadnjim mestom" }
+    check(PredajaGlasbiPravila.mesto(st, zdaj - 5) == 12_500L) { "ura nazaj" }
+    check(PredajaGlasbiPravila.mesto(PredajaGlasbiPravila.izOdgovora("\"30;1\"", id, zdaj)!!, zdaj + 1_000) == 0L) { "v zivo brez skoka" }
+
+    // Vrnitev: ali stran spet igra (stanja Media3: 1 IDLE, 2 BUFFERING, 3 READY, 4 ENDED).
+    check(PredajaGlasbiPravila.stranNadaljuje(imaSkladbo = false, stanje = 1, zeliIgrati = false)) { "storitev se nalaga: nadaljuj" }
+    check(PredajaGlasbiPravila.stranNadaljuje(true, 1, false)) { "IDLE (tok se se razresuje): nadaljuj" }
+    check(PredajaGlasbiPravila.stranNadaljuje(true, 2, false)) { "BUFFERING ni pavza" }
+    check(PredajaGlasbiPravila.stranNadaljuje(true, 3, true)) { "igra" }
+    check(!PredajaGlasbiPravila.stranNadaljuje(true, 3, false)) { "pavza v obvestilu: stran ostane ustavljena" }
+    check(!PredajaGlasbiPravila.stranNadaljuje(true, 4, true)) { "konec" }
+
+    // Mesto za stran: samo READY, vsaj 0,5 s, ne v zivo; sicer brez skoka (stran obdrzi svoj currentTime).
+    check(PredajaGlasbiPravila.mestoZaStran(3, 154_200L, false) == 154.2) { "READY" }
+    check(PredajaGlasbiPravila.mestoZaStran(1, 0L, false) == null) { "IDLE: brez skoka na 0" }
+    check(PredajaGlasbiPravila.mestoZaStran(2, 90_000L, false) == null) { "BUFFERING: ne" }
+    check(PredajaGlasbiPravila.mestoZaStran(3, 300L, false) == null) { "pod 0,5 s: ne" }
+    check(PredajaGlasbiPravila.mestoZaStran(3, 90_000L, true) == null) { "v zivo: ne" }
 
     println("PredajaGlasbiPravilaTest: vse OK")
 }
