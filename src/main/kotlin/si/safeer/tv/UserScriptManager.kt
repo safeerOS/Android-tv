@@ -309,7 +309,48 @@ object UserScriptManager {
         })();
     """
 
-    private const val YOUTUBE_FREEDOM_MOBILE_JS = """
+    /**
+     * Zapiranje vsiljenih oken na YouTubu (lastnik 20. 12. 2026: Deli je skocil na domaco stran). Okno Deli doda v
+     * zgodovino #bottom-sheet in ima dva gumba Zapri; vsak klik je korak nazaj, zato je zanka, ki je kliknila vse, sla mimo
+     * videa. Okno, odprto ob uporabnikovem dotiku, ostane; drugo zapremo z enim klikom. Preizkus: tests/yt_vsiljena_okna_test.js.
+     */
+    private const val YT_VSILJENA_OKNA_JS = """
+        (function() {
+            if (window.__safeerZapriVsiljena) return;
+            var OKNO = 'bottom-sheet-container, ytm-bottom-sheet-renderer, ytm-engagement-panel-section-list-renderer, [role="dialog"]';
+            var UPORABNIKOVO_MS = 3000;
+            var PONOVNO_MS = 5000;
+            var zadnjiDotik = -Infinity;
+            var znana = [];
+            // Dotik povezave (sličica videa) ne odpira okna: miks, ki se odpre ob novem videu, je vsiljen.
+            function dotik(e) {
+                if (e && e.isTrusted === false) return;
+                try { if (e && e.target && e.target.closest && e.target.closest('a[href]')) return; } catch (_) {}
+                zadnjiDotik = Date.now();
+            }
+            ['pointerdown', 'touchstart', 'keydown'].forEach(function(ime) { window.addEventListener(ime, dotik, true); });
+            window.__safeerZapriVsiljena = function(gumbi) {
+                var zdaj = Date.now(), trenutna = [], kliknjeno = false;
+                for (var i = 0; i < gumbi.length; i++) {
+                    var b = gumbi[i], el = b;
+                    try { el = (b.closest && b.closest(OKNO)) || b; } catch (_) {}
+                    var z = null;
+                    for (var j = 0; j < znana.length; j++) if (znana[j].el === el) { z = znana[j]; break; }
+                    if (!z) { z = { el: el, prvic: zdaj, zaprto: 0 }; znana.push(z); }
+                    if (trenutna.indexOf(z) === -1) trenutna.push(z);
+                    var poDotiku = z.prvic - zadnjiDotik;
+                    if (poDotiku >= 0 && poDotiku <= UPORABNIKOVO_MS) continue;
+                    if (kliknjeno || zdaj - z.zaprto < PONOVNO_MS) continue;
+                    z.zaprto = zdaj;
+                    kliknjeno = true;   // najvec en klik (en korak nazaj) na obhod
+                    try { b.click(); } catch (_) {}
+                }
+                znana = trenutna;
+            };
+        })();
+    """
+
+    private const val YOUTUBE_FREEDOM_MOBILE_JS = YT_VSILJENA_OKNA_JS + """
         (function initYouTubeFreedomAgent() {
             // Samo na YouTubu. Prej se je pomocnik zagnal na vsaki strani in tam po nepotrebnem
             // odpiral povezave do Googlovih streznikov ter vrtel nadzorno zanko.
@@ -558,9 +599,8 @@ object UserScriptManager {
                             'button[aria-label*="Fermer"], button[aria-label*="Chiudi"], ' +
                             '.bottom-sheet-layout-close-button, .header-close-button, .panel-header-close-button'
                         );
-                        for (var pcb = 0; pcb < playlistCloseBtns.length; pcb++) {
-                            try { playlistCloseBtns[pcb].click(); } catch(_) {}
-                        }
+                        // Ne vsak gumb: okno, ki ga je odprl uporabnik (Deli), ostane; vsiljeno zapremo z enim klikom.
+                        if (window.__safeerZapriVsiljena) window.__safeerZapriVsiljena(playlistCloseBtns);
 
                         // 🚫 Odstrani zatemnitev in zameglitev videa
                         var backdrops = document.querySelectorAll('.engagement-panel-backdrop, ytm-bottom-sheet-renderer.backdrop');
