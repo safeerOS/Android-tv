@@ -19,9 +19,13 @@ object SpanjePravila {
     const val OBRAZEC_TV_MS = 10 * 60_000L
     const val OBRAZEC_DOTIK_MS = 30 * 60_000L
 
-    /** Cez koliko ms po odhodu z zaslona zaspi tudi aktivni zavihek; null = ne zaspi (namerni zvok v ozadju). */
-    fun zamikAktivnega(naDotik: Boolean, maloRama: Boolean, zvokVOzadju: Boolean): Long? = when {
-        zvokVOzadju -> null
+    /**
+     * Cez koliko ms po odhodu z zaslona zaspi tudi aktivni zavihek; null = ne zaspi: namerni zvok v ozadju ali
+     * predanoGlasbi (video strani igra naprej v GlasbaStoritev; spanje bi stran ob vrnitvi nalozilo znova, nov video
+     * pa brez dotika ne zaigra).
+     */
+    fun zamikAktivnega(naDotik: Boolean, maloRama: Boolean, zvokVOzadju: Boolean, predanoGlasbi: Boolean = false): Long? = when {
+        zvokVOzadju || predanoGlasbi -> null
         naDotik -> if (maloRama) DOTIK_MALO_RAMA_MS else DOTIK_MS
         else -> if (maloRama) TV_MALO_RAMA_MS else TV_MS
     }

@@ -13,6 +13,10 @@ fun main() {
     check(SpanjePravila.zamikAktivnega(naDotik = true, maloRama = true, zvokVOzadju = false) == 20_000L)
     // Vir iz Medijev z zvokom v ozadju: ne zaspi (glasba igra naprej).
     check(SpanjePravila.zamikAktivnega(naDotik = false, maloRama = true, zvokVOzadju = true) == null)
+    // Video YouTube je predan glasbi v ozadju (OnePlus 9, 20. 12. 2026): stran ne sme zaspati, sicer se ob vrnitvi
+    // nalozi znova in nov video brez dotika ne zaigra (NotAllowedError, t=0).
+    check(SpanjePravila.zamikAktivnega(naDotik = true, maloRama = true, zvokVOzadju = false, predanoGlasbi = true) == null)
+    check(SpanjePravila.zamikAktivnega(naDotik = true, maloRama = false, zvokVOzadju = false, predanoGlasbi = true) == null)
 
     // Zavihek, ki predvaja, ne zaspi nikoli.
     check(!SpanjePravila.zaspi(predvaja = true, umazanObrazec = false, odlozenoMs = Long.MAX_VALUE, naDotik = false))

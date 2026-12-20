@@ -1274,7 +1274,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 mainHandler.removeCallbacks(spanjeAktivnega)
                 // TV 3. 11. 2026: po Domov je aktivni zavihek spal sele po 10 min (270 MB + 65 MB izrisovalnika);
                 // zdaj na TV po 30 s. Stran, ki igra v ozadju (vir iz Medijev), ne zaspi.
-                SpanjePravila.zamikAktivnega(ChromiumEngineView.naDotik(this), malo_rama(), zvokVOzadju)
+                SpanjePravila.zamikAktivnega(ChromiumEngineView.naDotik(this), malo_rama(), zvokVOzadju,
+                    predanoGlasbi = si.safeer.tv.os.GlasbaStoritev.predanoIzBrskalnika != null)
                     ?.let { mainHandler.postDelayed(spanjeAktivnega, it) }
             } catch (_: Exception) {}
         }
