@@ -20,6 +20,12 @@ on:
         description: 'Stevilka bete (prazno = navadna gradnja)'
         required: false
         default: ''
+      telefon_hitro:
+        # Samo za preizkusne kroge na veji (20. 12. 2026): APK telefona takoj, vzporedno s preizkusi (~12 min namesto ~35).
+        # Ne nadomesti posla apk (ta se vedno caka na preizkuse); izdaja gre samo iz posla apk.
+        description: 'Takoj tudi APK telefona za preizkus na napravi (true/prazno)'
+        required: false
+        default: ''
       mobile_ref:
         # Veja Mobile-android za preverbo Link Core (prazno = privzeta veja main). Uporabi, ko je uskladitev se na veji in ne v Mobile main.
         description: 'Veja Mobile-android za preverbo Link Core (prazno = main)'
@@ -166,3 +172,29 @@ jobs:
           name: nepodpisan-apk
           path: build/outputs/apk/*/release/*.apk
           retention-days: 7
+
+  # Preizkusni krog na veji: samo APK telefona, brez cakanja na preizkuse (vhod telefon_hitro). Ni za izdajo.
+  apk-telefon-hitro:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.telefon_hitro == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+      - name: Nepodpisan APK telefona (preizkus, ne izdaja)
+        env:
+          TMDB_KLJUC: ${{ secrets.TMDB_KLJUC }}
+        run: ./gradlew --no-daemon assembleTelefonRelease
+      - name: Shrani za preizkus na napravi
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telefon-apk-preizkus
+          path: build/outputs/apk/telefon/release/*.apk
+          retention-days: 3
