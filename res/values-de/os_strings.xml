@@ -785,6 +785,7 @@
     <string name="os_komplet_prenasam">Paket wird heruntergeladen …</string>
     <string name="os_komplet_prenasam_paket">Herunterladen: %1$s</string>
     <string name="os_komplet_napaka_paket">Download fehlgeschlagen: %1$s</string>
+    <string name="os_komplet_ni_na_voljo">Diese App ist noch nicht zum Download verfügbar.</string>
     <string name="os_komplet_namesceno">Installiert</string>
     <string name="os_komplet_manjka">Fehlt: %1$s</string>
     <string name="os_zapri_neuporabljeno">Nicht verwendete Apps schließen</string>

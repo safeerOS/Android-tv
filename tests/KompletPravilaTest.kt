@@ -86,6 +86,11 @@ fun main() {
     vrata.izstopi()
     preveri("po izstopu spet prosto", vrata.vstopi())
 
+    // Lastnik 20. 12. 2026 (klik na Safeer Store na TV): paketa ni v razlicice.json -> jasno »ni na voljo«, ne »poskusi pozneje«.
+    preveriEnako("ni v razlicice.json", KompletPravila.Napaka.NI_NA_VOLJO, KompletPravila.napaka(niNaVoljo = true, trenutenPaket = ""))
+    preveriEnako("prenos paketa padel", KompletPravila.Napaka.PAKET, KompletPravila.napaka(niNaVoljo = false, trenutenPaket = "si.safeer.tv"))
+    preveriEnako("razlicice.json nedosegljiv", KompletPravila.Napaka.SPLOSNA, KompletPravila.napaka(niNaVoljo = false, trenutenPaket = ""))
+
     if (napak == 0) {
         println("KompletPravilaTest: OK")
     } else {

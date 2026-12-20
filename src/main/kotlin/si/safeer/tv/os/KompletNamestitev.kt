@@ -97,6 +97,7 @@ object KompletNamestitev {
         Thread({
             val mapa = File(a.cacheDir, "namestitve").apply { mkdirs() }
             var trenutenPaket = ""
+            var niNaVoljo = false
             try {
                 mapa.listFiles()?.forEach { it.delete() }
                 
@@ -104,7 +105,7 @@ object KompletNamestitev {
                     ?: throw IllegalStateException("pokvarjen vnos v razlicice.json")
                 // Paketa, ki ga razlicice.json nima, ne namescamo (S2); ce ni nobenega, je to napaka, ne tiha praznina.
                 val naVoljo = paketi.filter { it in vnosi }
-                if (naVoljo.isEmpty()) throw IllegalStateException("razlicice.json nima nobenega od $paketi")
+                if (naVoljo.isEmpty()) { niNaVoljo = true; throw IllegalStateException("razlicice.json nima nobenega od $paketi") }
 
                 val prenesene = mutableListOf<Pair<String, File>>()
                 for (paket in naVoljo) {
@@ -170,10 +171,14 @@ object KompletNamestitev {
                 glavna.post {
                     if (a.isFinishing || a.isDestroyed) return@post
                     if (okno.isShowing) okno.dismiss()
-                    if (!prekinjeno) {
-                        val msg = if (trenutenPaket.isNotEmpty()) a.getString(R.string.os_komplet_napaka_paket, trenutenPaket) 
-                                  else a.getString(R.string.os_posodobitev_napaka)
-                        Toast.makeText(a, msg, Toast.LENGTH_LONG).show()
+                    if (!prekinjeno) when (KompletPravila.napaka(niNaVoljo, trenutenPaket)) {
+                        // Okno, ne Toast: na TV se kratko sporocilo hitro spregleda, ponovni klik pa ne pomaga.
+                        // obKoncu ob zaprtju okna lahko zakljuci dejavnost (BrskalnikManjkaActivity: finish) -> takrat Toast, ki to prezivi.
+                        KompletPravila.Napaka.NI_NA_VOLJO -> if (a.isFinishing || a.isDestroyed) Toast.makeText(a, R.string.os_komplet_ni_na_voljo, Toast.LENGTH_LONG).show()
+                            else AlertDialog.Builder(a).setTitle(R.string.os_komplet_naslov)
+                                .setMessage(R.string.os_komplet_ni_na_voljo).setPositiveButton(android.R.string.ok, null).show()
+                        KompletPravila.Napaka.PAKET -> Toast.makeText(a, a.getString(R.string.os_komplet_napaka_paket, trenutenPaket), Toast.LENGTH_LONG).show()
+                        KompletPravila.Napaka.SPLOSNA -> Toast.makeText(a, R.string.os_posodobitev_napaka, Toast.LENGTH_LONG).show()
                     }
                 }
             }

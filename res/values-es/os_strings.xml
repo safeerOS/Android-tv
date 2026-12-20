@@ -785,6 +785,7 @@
     <string name="os_komplet_prenasam">Descargando paquete …</string>
     <string name="os_komplet_prenasam_paket">Descargando: %1$s</string>
     <string name="os_komplet_napaka_paket">Descarga fallida: %1$s</string>
+    <string name="os_komplet_ni_na_voljo">Esta aplicación aún no está disponible para descargar.</string>
     <string name="os_komplet_namesceno">Instalado</string>
     <string name="os_komplet_manjka">Falta: %1$s</string>
     <string name="os_zapri_neuporabljeno">Zapri aplikacije, ki jih ne uporabljam</string>

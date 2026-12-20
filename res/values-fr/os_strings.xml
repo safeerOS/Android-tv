@@ -785,6 +785,7 @@
     <string name="os_komplet_prenasam">Téléchargement du pack …</string>
     <string name="os_komplet_prenasam_paket">Téléchargement : %1$s</string>
     <string name="os_komplet_napaka_paket">Échec du téléchargement : %1$s</string>
+    <string name="os_komplet_ni_na_voljo">Cette application n\'est pas encore disponible au téléchargement.</string>
     <string name="os_komplet_namesceno">Installé</string>
     <string name="os_komplet_manjka">Manquant : %1$s</string>
     <string name="os_zapri_neuporabljeno">Zapri aplikacije, ki jih ne uporabljam</string>

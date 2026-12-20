@@ -793,6 +793,7 @@
     <string name="os_komplet_prenasam">Downloading bundle …</string>
     <string name="os_komplet_prenasam_paket">Downloading: %1$s</string>
     <string name="os_komplet_napaka_paket">Download failed: %1$s</string>
+    <string name="os_komplet_ni_na_voljo">This app is not available for download yet.</string>
     <string name="os_komplet_namesceno">Installed</string>
     <string name="os_komplet_manjka">Missing: %1$s</string>
     <string name="os_zapri_neuporabljeno">Close unused apps</string>

@@ -55,6 +55,18 @@ object KompletPravila {
     /** Besedilo polozaja v vrsti: »2/3«. Paketa, ki ga v vrsti ni, ne oznacimo. */
     fun polozaj(vrsta: List<String>, paket: String): String = vrsta.indexOf(paket).let { if (it < 0) "" else "${it + 1}/${vrsta.size}" }
 
+    enum class Napaka { NI_NA_VOLJO, PAKET, SPLOSNA }
+
+    /**
+     * Sporocilo ob neuspehu (lastnik 20. 12. 2026, klik na Safeer Store na TV): paketa ni v razlicice.json -> »ni na voljo«
+     * (ponovni poskus ne pomaga); padel prenos paketa -> ime paketa; sicer splosno »poskusi pozneje«.
+     */
+    fun napaka(niNaVoljo: Boolean, trenutenPaket: String): Napaka = when {
+        niNaVoljo -> Napaka.NI_NA_VOLJO
+        trenutenPaket.isNotEmpty() -> Napaka.PAKET
+        else -> Napaka.SPLOSNA
+    }
+
     /** Ena komplet-namestitev naenkrat: drugi klic med prvim se zavrne (ne brise datotek prvega). Vrne true, ce je klicatelj dobil vrsto. */
     class Vrata { private val v = java.util.concurrent.atomic.AtomicBoolean(false); fun vstopi() = v.compareAndSet(false, true); fun izstopi() = v.set(false) }
 }
