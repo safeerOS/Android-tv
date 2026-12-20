@@ -48,4 +48,8 @@ object PredajaGlasbiPravila {
     /** Sekunde, na katere stran skoci; null = brez skoka (ni READY, pod 0,5 s ali v zivo - stran obdrzi svoj cas). */
     fun mestoZaStran(stanje: Int, pozicijaMs: Long, vZivo: Boolean): Double? =
         if (stanje == READY && pozicijaMs >= 500 && !vZivo) pozicijaMs / 1000.0 else null
+
+    /** Skok strani prek predvajalnika YouTube (`mp`): neposreden video.currentTime na m.youtube zamrzne MSE predvajanje. */
+    fun skokJs(mesto: Double?): String =
+        mesto?.let { "if(mp&&typeof mp.seekTo==='function'){try{mp.seekTo($it,true);}catch(e3){}}" } ?: ""
 }

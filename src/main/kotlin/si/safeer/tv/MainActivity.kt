@@ -1189,13 +1189,13 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         }
         // Nase utisanje je za skripte YouTube »uporabnikova pavza« (_safeer_user_paused, _safeer_app_bg): pobrisemo ju in
         // za 2,5 s utisamo njihov poslusalec pavze; play() ponovimo, dokler ga izrisovalnik ne sprejme.
-        val skok = mesto?.let { "v.currentTime=$it;" } ?: ""
+        val skok = PredajaGlasbiPravila.skokJs(mesto)
         val js = "(function(){window._safeer_app_bg=false;try{sessionStorage.removeItem('safeer_app_bg');}catch(e){}" +
             "window.__safeerPrevzemDo=Date.now()+2500;var v=document.querySelector('video');if(!v)return 'brez';" +
+            "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
             "v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;$skok" +
             (if (igra) "function poskusi(n){var r;try{r=v.play();}catch(e){}if(r&&r.then)r.then(function(){},function(){" +
                 "if(n>0)setTimeout(function(){poskusi(n-1);},250);});}poskusi(8);" +
-                "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
                 "if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e2){}}" else "") +
             "return 'ok';})()"
         // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).

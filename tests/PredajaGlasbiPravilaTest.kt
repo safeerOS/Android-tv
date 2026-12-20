@@ -56,5 +56,12 @@ fun main() {
     check(PredajaGlasbiPravila.mestoZaStran(3, 300L, false) == null) { "pod 0,5 s: ne" }
     check(PredajaGlasbiPravila.mestoZaStran(3, 90_000L, true) == null) { "v zivo: ne" }
 
+    // Skok strani: prek predvajalnika YouTube (mp.seekTo). Neposreden v.currentTime na m.youtube zamrzne
+    // predvajanje (OnePlus 9 in brskalnik, 20. 12. 2026: play() uspe, cas stoji, zvok po ~10 s ugasne).
+    val skok = PredajaGlasbiPravila.skokJs(154.2)
+    check("mp.seekTo(154.2,true)" in skok) { "skok prek predvajalnika: $skok" }
+    check("currentTime" !in skok) { "brez neposrednega currentTime: $skok" }
+    check(PredajaGlasbiPravila.skokJs(null) == "") { "brez mesta: brez skoka" }
+
     println("PredajaGlasbiPravilaTest: vse OK")
 }
