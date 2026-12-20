@@ -1154,10 +1154,30 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         val mesto = if (t != null) "v.currentTime=${p.currentPosition / 1000.0};" else ""
         val igra = if (t != null) p.isPlaying else true
         si.safeer.tv.os.GlasbaStoritev.ustavi(this)
-        activeWebView()?.evaluateJavascript(
-            "(function(){var v=document.querySelector('video');if(!v)return;v.muted=false;v.volume=1;$mesto" +
-                (if (igra) "var r=v.play();if(r&&r.catch)r.catch(function(){});" else "") + "})()", null
-        )
+        val wv = activeWebView() ?: return
+        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026: stran je ostala ustavljena na pravem mestu);
+        // za ta en klic gesto spustimo kot TabManager ob preklopu zavihka, nato nastavitev vrnemo.
+        val gesta = wv.settings.mediaPlaybackRequiresUserGesture
+        if (igra) wv.settings.mediaPlaybackRequiresUserGesture = false
+        // Nastavitev gre do izrisovalnika po svoji poti: skript zato malo pozneje (vrstni red ni zagotovljen).
+        mainHandler.postDelayed({
+            try {
+                wv.evaluateJavascript(
+                    "(function(){var v=document.querySelector('video');if(!v)return 'brez videa';v.muted=false;v.volume=1;$mesto" +
+                        (if (igra) "var r=v.play();if(r&&r.catch)r.catch(function(e){window.__safeerPrevzem=String(e&&e.name);});" else "") +
+                        "return 'ok';})()"
+                ) {
+                    wv.settings.mediaPlaybackRequiresUserGesture = gesta
+                    mainHandler.postDelayed({
+                        try {
+                            wv.evaluateJavascript("(function(){var v=document.querySelector('video');return (v?(v.paused?'ustavljen':'igra'):'brez')+' '+(window.__safeerPrevzem||'');})()") {
+                                android.util.Log.i("SafeerBrskalnik", "glasba v ozadju: stran prevzela nazaj: $it")
+                            }
+                        } catch (_: Exception) {}
+                    }, 1_500L)
+                }
+            } catch (_: Exception) {}
+        }, 150L)
     }
 
     override fun onPause() {
