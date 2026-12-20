@@ -1089,7 +1089,80 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
     private val medijskaSeja by lazy { si.safeer.tv.tv.BrskalnikMedijskaSeja(this) }
 
+    /** Zadnje prebrano predvajanje videa YouTube (PredajaGlasbiPravila); null = ne igra. */
+    private var ytStanje: PredajaGlasbiPravila.Stanje? = null
+
+    /** Na telefonu in tablici vsaki 2 s: ali video YouTube igra in kje (za predajo glasbi ob odhodu z zaslona). */
+    private val branjePredvajanja = object : Runnable {
+        override fun run() {
+            val wv = activeWebView()
+            val url = wv?.url
+            if (wv == null || url == null || si.safeer.tv.os.YoutubeZvokPravila.videoId(url) == null) ytStanje = null
+            else wv.evaluateJavascript(
+                // Med oglasom (ad-showing) ne predajamo: currentTime bi bil cas oglasa.
+                "(function(){var o=document.querySelector('.html5-video-player.ad-showing,.ad-interrupting');if(o)return -1;" +
+                    "var v=document.querySelector('video');return (v&&!v.paused&&!v.ended&&v.readyState>=2)?v.currentTime:-1;})()"
+            ) { ytStanje = PredajaGlasbiPravila.izOdgovora(it, url, android.os.SystemClock.elapsedRealtime()) }
+            mainHandler.postDelayed(this, 2_000L)
+        }
+    }
+
+    /**
+     * Lastnik 20. 12. 2026: glasba naj igra v ozadju. Video YouTube, ki igra, prevzame GlasbaStoritev od istega mesta;
+     * klic iz onPause, ko je aktivnost se vidna (storitve v ospredju iz ozadja Android ne dovoli). Stran se nato utisa kot doslej.
+     */
+    private fun predajGlasbiCeIgra() {
+        val st = ytStanje ?: return
+        ytStanje = null
+        if (isChangingConfigurations || !::tabManager.isInitialized) return
+        // Izbira datoteke in deljen zaslon nista odhod: stran ostane, kot je.
+        if (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) return
+        val wv = activeWebView() ?: return
+        if (wv.cakaIzbiroDatotek) return
+        val url = wv.url
+        val zdaj = android.os.SystemClock.elapsedRealtime()
+        if (!PredajaGlasbiPravila.predaj(ChromiumEngineView.naDotik(this), zvokVOzadju && nacinAplikacije != null,
+                url != null && si.safeer.tv.os.YoutubeZvokPravila.videoId(url) != null, st, url, zdaj)) return
+        val naslov = wv.title?.removeSuffix(" - YouTube")?.takeIf { it.isNotBlank() } ?: url!!
+        val sk = si.safeer.tv.os.SpletniVir.enota(url!!, naslov, "", "", false)
+        try {
+            si.safeer.tv.os.GlasbaStoritev.zacetnoMesto = sk.id to PredajaGlasbiPravila.mesto(st, zdaj)
+            si.safeer.tv.os.GlasbaStoritev.predvajajSplet(this, sk)
+            predanId = sk.id
+            android.util.Log.i("SafeerBrskalnik", "glasba v ozadju: video YouTube prevzame GlasbaStoritev")
+        } catch (e: Exception) {
+            si.safeer.tv.os.GlasbaStoritev.zacetnoMesto = null
+            android.util.Log.w("SafeerBrskalnik", "glasba v ozadju: predaja ni uspela (${e.javaClass.simpleName})")
+        }
+    }
+
+    /** Id posnetka, ki ga je ob zadnjem odhodu prevzela GlasbaStoritev; ob vrnitvi ga stran vzame nazaj. */
+    private var predanId: String? = null
+
+    /**
+     * Vrnitev v brskalnik po predaji: storitev ustavimo in stran nadaljuje na njenem mestu (brez dvojnega zvoka; tudi
+     * kratka prekinitev, npr. sistemsko okno, se tako konca kot prej). Ce storitev igra kaj drugega, je ne motimo.
+     */
+    private fun prevzemiOdGlasbe() {
+        val id = predanId ?: return
+        predanId = null
+        // Storitev ne tece (uporabnik jo je ustavil v obvestilu): stran ostane ustavljena.
+        val p = si.safeer.tv.os.GlasbaStoritev.predvajalnik ?: return
+        val t = si.safeer.tv.os.GlasbaStoritev.trenutna()
+        if (t != null && t.id != id) return
+        // t == null: storitev se nalaga tok (kratka prekinitev) - ustavimo jo, stran nadaljuje, kjer je bila.
+        val mesto = if (t != null) "v.currentTime=${p.currentPosition / 1000.0};" else ""
+        val igra = if (t != null) p.isPlaying else true
+        si.safeer.tv.os.GlasbaStoritev.ustavi(this)
+        activeWebView()?.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');if(!v)return;v.muted=false;v.volume=1;$mesto" +
+                (if (igra) "var r=v.play();if(r&&r.catch)r.catch(function(){});" else "") + "})()", null
+        )
+    }
+
     override fun onPause() {
+        mainHandler.removeCallbacks(branjePredvajanja)
+        predajGlasbiCeIgra()
         medijskaSeja.izklopi()
         mainHandler.removeCallbacks(spletStanje)
         // Vlecenje z daljincem ne sme obviseti v strani, ko aktivnost odide (pregled 30. 10. 2026).
@@ -1120,6 +1193,11 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         svezaDejavnost = false
         si.safeer.tv.os.Posodobitve.ponudiCeJeCas(this)   // nova razlicica brskalnika s safeer.si: tiha pasica
         resumeBackgroundMedia()
+        prevzemiOdGlasbe()
+        if (ChromiumEngineView.naDotik(this)) {
+            mainHandler.removeCallbacks(branjePredvajanja)
+            mainHandler.postDelayed(branjePredvajanja, 500L)
+        }
     }
 
     override fun onStart() {
