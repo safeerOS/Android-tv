@@ -49,6 +49,16 @@ object PredajaGlasbiPravila {
     fun mestoZaStran(stanje: Int, pozicijaMs: Long, vZivo: Boolean): Double? =
         if (stanje == READY && pozicijaMs >= 500 && !vZivo) pozicijaMs / 1000.0 else null
 
+    /** Kako dolgo po vrnitvi stran poskusa zaigrati (in je gesta spuscena); YouTube po dolgem skoku zamenja <video>. */
+    const val NADALJUJ_MS = 8_000L
+
+    /**
+     * Nadaljevanje po vrnitvi: vsak poskus vzame TRENUTNI <video> (YouTube ga po dolgem skoku zamenja; OnePlus 9,
+     * 20. 12. 2026: stari je ostal na t=0, readyState=0), ob prvem srecanju odstrani nase utisanje (pozneje uporabnikovega ne povozi) in ga pozene (koncanega ne); neha, ko video dvakrat
+     * zapored igra, ali po NADALJUJ_MS. Preizkus: tests/predaja_nadaljuj_test.js.
+     */
+    const val NADALJUJ_JS = """(function(){var k=Date.now()+8000,zad=null,ok=0;function korak(){var x=document.querySelector('video');if(x&&!x.ended){if(x!==zad){zad=x;ok=0;x._safeer_user_paused=false;if(x.muted)x.muted=false;if(x.volume<1)x.volume=1;}if(!x.paused&&x.readyState>=3){if(++ok>=2)return;}else{ok=0;try{var r=x.play();if(r&&r.catch)r.catch(function(){});}catch(e){}var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e2){}}}}if(Date.now()<k)setTimeout(korak,500);}korak();})();"""
+
     /** Skok strani prek predvajalnika YouTube (`mp`): neposreden video.currentTime na m.youtube zamrzne MSE predvajanje. */
     fun skokJs(mesto: Double?): String =
         mesto?.let { "if(mp&&typeof mp.seekTo==='function'){try{mp.seekTo($it,true);}catch(e3){}}" } ?: ""

@@ -1173,8 +1173,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         val mesto = if (t != null) PredajaGlasbiPravila.mestoZaStran(stanje, p.currentPosition, vZivo) else null
         si.safeer.tv.os.GlasbaStoritev.ustavi(this)   // pobrise tudi predanoIzBrskalnika in neporabljeno zacetnoMesto
         val wv = activeWebView() ?: return
-        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026: stran je ostala ustavljena na pravem mestu): gesto
-        // spustimo kot TabManager ob preklopu zavihka in jo vrnemo po 2,5 s (tudi ce skript ne steče).
+        // Na dotik play() brez dotika zavrne (OnePlus 9, 20. 12. 2026): gesto spustimo kot TabManager ob preklopu zavihka,
+        // dokler stran poskusa zaigrati (YouTube po dolgem skoku ustvari nov <video>, ki mora nastati brez zaklepa), nato vrnemo.
         if (igra) {
             // Izvirno vrednost hranimo, dokler vracanje ni koncano: druga vrnitev v 2,5 s ne sme shraniti ze spuscene.
             val gesta = gestaPredPrevzemom ?: wv.settings.mediaPlaybackRequiresUserGesture
@@ -1185,18 +1185,17 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
                 try { wv.settings.mediaPlaybackRequiresUserGesture = gesta } catch (_: Exception) {}
                 gestaPredPrevzemom = null
             }
-            mainHandler.postDelayed(vrniGesto, 2_500L)
+            mainHandler.postDelayed(vrniGesto, PredajaGlasbiPravila.NADALJUJ_MS + 500L)
         }
         // Nase utisanje je za skripte YouTube »uporabnikova pavza« (_safeer_user_paused, _safeer_app_bg): pobrisemo ju in
-        // za 2,5 s utisamo njihov poslusalec pavze; play() ponovimo, dokler ga izrisovalnik ne sprejme.
+        // med nadaljevanjem utisamo njihov poslusalec pavze; NADALJUJ_JS pozene trenutni <video>.
         val skok = PredajaGlasbiPravila.skokJs(mesto)
         val js = "(function(){window._safeer_app_bg=false;try{sessionStorage.removeItem('safeer_app_bg');}catch(e){}" +
-            "window.__safeerPrevzemDo=Date.now()+2500;var v=document.querySelector('video');if(!v)return 'brez';" +
+            "window.__safeerPrevzemDo=Date.now()+${PredajaGlasbiPravila.NADALJUJ_MS + 500L};var v=document.querySelector('video');" +
             "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
-            "v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;$skok" +
-            (if (igra) "function poskusi(n){var r;try{r=v.play();}catch(e){}if(r&&r.then)r.then(function(){},function(){" +
-                "if(n>0)setTimeout(function(){poskusi(n-1);},250);});}poskusi(8);" +
-                "if(mp&&typeof mp.playVideo==='function'){try{mp.playVideo();}catch(e2){}}" else "") +
+            // Brez videa ob +150 ms (YouTube gradi predvajalnik) zanka NADALJUJ_JS vseeno tece in ga pocaka.
+            "if(v){v._safeer_user_paused=${!igra};v.muted=false;v.volume=1;}$skok" +
+            (if (igra) PredajaGlasbiPravila.NADALJUJ_JS else "") +
             "return 'ok';})()"
         // Nastavitev gre do izrisovalnika po svoji poti: skript malo pozneje (vrstni red ni zagotovljen).
         mainHandler.postDelayed({ try { wv.evaluateJavascript("try{" + PredajaDiag.JS + "}catch(e){}" + js, null) } catch (_: Exception) {} }, 150L)
