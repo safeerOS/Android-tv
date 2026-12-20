@@ -49,7 +49,7 @@ object PredajaGlasbiPravila {
     fun mestoZaStran(stanje: Int, pozicijaMs: Long, vZivo: Boolean): Double? =
         if (stanje == READY && pozicijaMs >= 500 && !vZivo) pozicijaMs / 1000.0 else null
 
-    /** Kako dolgo po vrnitvi stran poskusa zaigrati (in je gesta spuscena); YouTube po dolgem skoku zamenja <video>. */
+    /** Kako dolgo po vrnitvi stran poskusa zaigrati (YouTube lahko predvajalnik med tem se gradi). */
     const val NADALJUJ_MS = 8_000L
 
     /**
