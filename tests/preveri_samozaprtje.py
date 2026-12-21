@@ -34,5 +34,6 @@ preveri("med predvajanjem zvoka se aplikacija ne zapre", "!igraZvok &&" in s and
 z = p[p.find("private fun zapriPakete"):p.find("private fun vpnPaketi")]
 preveri("prosnja gre pred izlocitvijo aplikacij VPN (brskalnik ima Scit)",
         0 <= z.find("Samozaprtje.prosi(") < z.find("vpnPaketi(c)"))
+preveri("samozaprtje samo na televizorju (na telefonu in tablici velja prejsnja pot)", "tv && AdbLokalnoPravila.zapreSeSama(it, lastnikLinka)" in z and "val tv = Naprava.jeTelevizor(c)" in z)
 preveri("dnevnik uporabi preverjen zapis", p.count("zapisZapiranja(") >= 3 and "zaprto v ozadju:" not in p)
 raise SystemExit(1 if napak else 0)

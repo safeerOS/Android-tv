@@ -110,7 +110,9 @@ object Pomnilnik {
     private fun zapriPakete(c: Context, vsi: List<String>, vOspredju: Set<String>, ime: String?, nadaljuj: () -> Boolean = { true }): List<String> {
         // Pred izlocitvijo VPN: brskalnik ima Scit in je bil zato vedno »zasciten«, tudi ko Scit vodi Safeer OS (TV 21. 12. 2026).
         val lastnikLinka = Sosed.lastnikLinka(c)
-        val (nase, paketi) = vsi.partition { AdbLokalnoPravila.zapreSeSama(it, lastnikLinka) }
+        // Samo TV: na telefonu in tablici velja prejsnja pot (pregled izdaje 21. 12. 2026).
+        val tv = Naprava.jeTelevizor(c)
+        val (nase, paketi) = vsi.partition { tv && AdbLokalnoPravila.zapreSeSama(it, lastnikLinka) }
         for (p in nase) if (p !in vOspredju && nadaljuj()) Samozaprtje.prosi(c, p)
         if (paketi.isEmpty()) return emptyList()
         if (AdbLokalno.soglasje(c)) {
