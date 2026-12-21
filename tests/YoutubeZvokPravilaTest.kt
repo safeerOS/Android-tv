@@ -121,5 +121,36 @@ fun main() {
     // Iztek: tok se uporablja do 30 min pred iztekom.
     val tok = YoutubeZvokPravila.Tok("u", "audio/mp4", 140, 1, ZDAJ + 1800, false)
     preveri(YoutubeZvokPravila.velja(tok, ZDAJ) && !YoutubeZvokPravila.velja(tok, ZDAJ + 1), "iztek")
+
+    // Seznam HLS (21. 12. 2026): v seji, v kateri YouTube neposredni naslov zavrne s 403, tece samo HLS.
+    val hls = "https://manifest.googlevideo.com/api/manifest/hls_variant/expire/${ZDAJ + 6 * 3600}/ei/x/ip/203.0.113.7/id/abc/sig/AJ/file/index.m3u8"
+    fun sHls(url: String, oblike: List<JSONObject> = emptyList(), drm: Boolean = false, vZivo: Boolean = false): String {
+        val d = JSONObject(odgovor(oblike = oblike, drm = drm))
+        d.getJSONObject("streamingData").put("hlsManifestUrl", url)
+        if (vZivo) d.put("videoDetails", JSONObject().put("isLive", true))
+        return d.toString()
+    }
+    i = izberi(sHls(hls, listOf(oblika(140, naslov(140), "audio/mp4"))))
+    preveri(i.razlog == YoutubeZvokPravila.Razlog.OK && i.tok?.itag == 140 && i.hls?.url == hls && i.hls?.poteceS == ZDAJ + 6 * 3600, "HLS ob neposrednem $i")
+    i = izberi(sHls(hls))
+    preveri(i.tok == null && i.hls?.url == hls, "samo HLS: tok za zvocnik ostane prazen")
+    preveri(izberi(sHls(hls, drm = true)).let { it.razlog == YoutubeZvokPravila.Razlog.DRM && it.hls == null }, "HLS z DRM ne")
+    preveri(izberi(sHls(hls, vZivo = true)).hls == null, "prenos v zivo ostane na strani")
+    preveri(izberi(odgovor(oblike = listOf(oblika(140, naslov(140), "audio/mp4")))).hls == null, "brez HLS")
+    listOf(hls.replace("https://", "http://"), hls.replace("manifest.googlevideo.com", "evil.example"),
+        hls.replace("manifest.googlevideo.com", "googlevideo.com.evil.example"),
+        hls.replace("/expire/${ZDAJ + 6 * 3600}", ""), hls.replace("/expire/${ZDAJ + 6 * 3600}", "/expire/${ZDAJ + 600}"))
+        .forEach { preveri(izberi(sHls(it)).hls == null, "HLS zavrnjen: $it") }
+
+    // Glasba dobi samo zvocno sled seznama, da TV ne prenasa slike: privzeta sled, najvisja kakovost.
+    fun sled(skupina: String, ime: String, privzeta: Boolean, gostitelj: String = "manifest.googlevideo.com") =
+        "#EXT-X-MEDIA:URI=\"https://$gostitelj/api/manifest/hls_playlist/$ime/index.m3u8\",TYPE=AUDIO,GROUP-ID=\"$skupina\",NAME=\"Default\",DEFAULT=${if (privzeta) "YES" else "NO"},AUTOSELECT=YES"
+    fun seznam(vararg v: String) = (listOf("#EXTM3U", "#EXT-X-INDEPENDENT-SEGMENTS") + v +
+        listOf("#EXT-X-STREAM-INF:BANDWIDTH=349137,AUDIO=\"233\"", "https://manifest.googlevideo.com/api/manifest/hls_playlist/slika/index.m3u8")).joinToString("\n")
+    fun zvocna(s: String) = YoutubeZvokPravila.zvocnaSled(s)
+    preveri(zvocna(seznam(sled("233", "nizka", true), sled("234", "visoka", true)))!!.contains("/visoka/"), "najvisja kakovost")
+    preveri(zvocna(seznam(sled("234", "sinhro", false), sled("233", "izvirna", true)))!!.contains("/izvirna/"), "privzeta sled pred kakovostjo")
+    preveri(zvocna(seznam(sled("234", "tuja", true, "evil.example"))) == null, "tuj gostitelj")
+    preveri(zvocna(seznam()) == null && zvocna("<html>") == null, "brez zvocne sledi")
     println("YoutubeZvokPravilaTest: OK")
 }

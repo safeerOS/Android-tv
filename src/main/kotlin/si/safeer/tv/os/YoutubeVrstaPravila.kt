@@ -10,7 +10,7 @@ package si.safeer.tv.os
  * Spletna stran ([SpletniIgralec]) je rezerva; ce v [ROK_ZASTOJA_MS] ne zacne igrati, gre vrsta naprej z obvestilom.
  */
 object YoutubeVrstaPravila {
-    enum class Pot { MEDIA3_ZVOK, SPLETNA_STRAN }
+    enum class Pot { MEDIA3, SPLETNA_STRAN }
 
     /** Toliko casa ima stran (vgradni predvajalnik ali polna stran) od nalaganja, da zacne igrati. */
     const val ROK_ZASTOJA_MS = 15_000L
@@ -23,10 +23,9 @@ object YoutubeVrstaPravila {
      * ([GlasbaStoritev.naZvocnikVVrsti]); posnetek, za katerega YouTube nedavno ni dal toka (DRM, ni na voljo), gre
      * naravnost na spletno stran - ne cakamo se enkrat na isti »ne«.
      */
-    fun pot(jeYoutube: Boolean, video: Boolean, naZvocniku: Boolean, znanoNe: Boolean): Pot =
-        // Zunanji pregled 3. 11. 2026: film iz vrste je sel v Media3 kot itag 140/251 (zvok brez slike) - video gre
-        // naravnost na stran (kot kotVrsta).
-        if (jeYoutube && !video && !naZvocniku && !znanoNe) Pot.MEDIA3_ZVOK else Pot.SPLETNA_STRAN
+    // Lastnik 21. 12. 2026: »Player ... da predvaja neposredni tok« - tudi video; sliko da seznam HLS (prej samo zvok, zato stran).
+    fun pot(jeYoutube: Boolean, naZvocniku: Boolean, znanoNe: Boolean): Pot =
+        if (jeYoutube && !naZvocniku && !znanoNe) Pot.MEDIA3 else Pot.SPLETNA_STRAN
 
     /**
      * Stran obvisi: od nalaganja je minil rok, predvajanje ni nikoli steklo (polozaj 0, medij ni pripravljen), uporabnik
@@ -156,6 +155,28 @@ object YoutubeVrstaPravila {
     fun tokZavrnjen(http: Int, jeYoutube: Boolean): Boolean = jeYoutube && (http == 403 || http == 410)
 
     /**
+     * Neglasbeni deli skladbe (zacetek in konec v s, baza SponsorBlock) -> preskoki v ms, urejeni in zdruzeni. Bazo pise
+     * skupnost: ce bi od posnetka ostalo manj kot desetina ali dolzine ne poznamo, se ne preskoci nic.
+     */
+    fun preskoki(deli: List<Pair<Double, Double>>, trajanjeMs: Long): List<Pair<Long, Long>> {
+        val ven = ArrayList<Pair<Long, Long>>()
+        val urejeni = deli.map { (it.first * 1000).toLong() to minOf((it.second * 1000).toLong(), trajanjeMs) }
+            .filter { it.first < it.second }.sortedBy { it.first }
+        for ((od, konec) in urejeni) {
+            val zadnji = ven.lastOrNull()
+            if (zadnji != null && od <= zadnji.second) ven[ven.lastIndex] = zadnji.first to maxOf(zadnji.second, konec)
+            else ven.add(od to konec)
+        }
+        return if (ven.sumOf { it.second - it.first } > trajanjeMs * 9 / 10) emptyList() else ven
+    }
+
+    /** Seznam HLS, ki ga predvajalnik ne razume (3000-3999) ali ne dekodira (4000-4999), igra stran; izpad povezave (2000-2999) se ponovi. */
+    fun hlsNeGre(koda: Int, bilHls: Boolean): Boolean = bilHls && koda in 3000..4999
+
+    /** Skladba gre na stran sele, ko sta zavrnjena HLS in neposredni naslov; [video] ima samo HLS (neposredni je le zvok). */
+    fun obeZavrnjeni(hls: Boolean, neposredni: Boolean, video: Boolean): Boolean = hls && (neposredni || video)
+
+    /**
      * Lastnik 21. 12. 2026 (TV, glasba): vgradni predvajalnik (youtube.com/embed) se je sredi skladbe ustavil sam (44 s, 46 s),
      * polna stran je isti skladbi odigrala do konca. Zato je polna stran prva, vgradni predvajalnik pa rezerva v istem pogledu,
      * enkrat na skladbo; nato samo zvok ([rezervaZvok]) in sele potem naslednja ([naprejPoZastoju]).
@@ -259,11 +280,10 @@ object YoutubeVrstaPravila {
     fun kotVrsta(jeYoutube: Boolean, video: Boolean): Boolean = jeYoutube && !video
 
     /**
-     * Posamezen posnetek (nadaljuj, deljena povezava, predlogi): glasba z YouTuba gre najprej v Media3 (vrsta z enim
+     * Posamezen posnetek (nadaljuj, deljena povezava, predlogi), tudi video: z YouTuba gre najprej v Media3 (vrsta z enim
      * posnetkom), stran ostane rezerva. [dovoliPrevzem] false je ze rezerva po napaki Media3 - takrat stran, brez zanke.
      */
-    fun posameznoPrekMedia3(jeYoutube: Boolean, video: Boolean, dovoliPrevzem: Boolean): Boolean =
-        dovoliPrevzem && kotVrsta(jeYoutube, video)
+    fun posameznoPrekMedia3(jeYoutube: Boolean, dovoliPrevzem: Boolean): Boolean = dovoliPrevzem && jeYoutube
 }
 
 /**

@@ -29,6 +29,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$SRC/si/safeer/tv/os/ZapiskiShramba.kt" \
     "$SRC/si/safeer/tv/os/VarnaSlika.kt" \
     "$SRC/si/safeer/tv/os/TokIzbira.kt" \
+    "$SRC/si/safeer/tv/os/ZastojFilma.kt" \
     "$SRC/si/safeer/tv/os/ObvestilaTokov.kt" \
     "$SRC/si/safeer/tv/os/SeznamiPravila.kt" \
     "$SRC/si/safeer/tv/os/ZacasniPravila.kt" \
@@ -263,6 +264,7 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/ZaslonKonecPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/ZaslonVhod.kt" \
     "$TEST_DIR/ZaslonVhodTest.kt" \
+    "$TEST_DIR/ZastojFilmaTest.kt" \
     "$SRC/si/safeer/tv/os/SosedZaupanje.kt" \
     "$TEST_DIR/SosedZaupanjeTest.kt" \
     "$SRC/si/safeer/tv/os/ZaslonOstanek.kt" \
@@ -514,6 +516,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.JsonGlobinaPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.PredvajajNaTvPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonKonecPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaslonVhodTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZastojFilmaTestKt
 # Slepi pregled 18. 11. 2026, S1: sosed zaupan samo z enakim podpisom
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SosedZaupanjeTestKt
 # Slepi pregled 18. 11. 2026, N5: ostanek toka je omejen

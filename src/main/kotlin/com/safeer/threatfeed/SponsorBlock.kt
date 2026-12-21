@@ -32,6 +32,8 @@ object SponsorBlock {
     const val API = "https://sponsor.ajay.app/api/skipSegments"
     /** Skipped automatically; other categories (intro, outro, music...) stay untouched. */
     val CATEGORIES = listOf("sponsor", "selfpromo", "interaction")
+    /** Parts of a music video that are not music; asked for only by the music player, never by the page runtime. */
+    val MUSIC_CATEGORIES = listOf("music_offtopic")
     private const val MAX_CACHE = 64
     private val videoIdPattern = Regex("[A-Za-z0-9_-]{11}")
 
@@ -61,14 +63,14 @@ object SponsorBlock {
         return digest.joinToString("") { "%02x".format(it) }.substring(0, 4)
     }
 
-    fun apiUrl(videoId: String): String {
-        val categories = CATEGORIES.joinToString(",", "[", "]") { "\"$it\"" }
+    fun apiUrl(videoId: String, wanted: List<String> = CATEGORIES): String {
+        val categories = wanted.joinToString(",", "[", "]") { "\"$it\"" }
         return API + "/" + hashPrefix(videoId) + "?categories=" + URLEncoder.encode(categories, "UTF-8") +
             "&actionTypes=" + URLEncoder.encode("[\"skip\"]", "UTF-8")
     }
 
     /** Segments of [videoId] from the API body of its hash prefix; malformed input gives an empty list. */
-    fun parse(body: String?, videoId: String): List<SponsorSegment> {
+    fun parse(body: String?, videoId: String, wanted: List<String> = CATEGORIES): List<SponsorSegment> {
         if (body.isNullOrBlank()) return emptyList()
         val root = try { LenientJson.parse(body) } catch (e: IllegalArgumentException) { return emptyList() }
         val videos = root as? List<*> ?: return emptyList()
@@ -81,7 +83,7 @@ object SponsorBlock {
                 val segment = item as? Map<*, *> ?: continue
                 if ((segment["actionType"] as? String ?: "skip") != "skip") continue
                 val category = segment["category"] as? String ?: continue
-                if (category !in CATEGORIES) continue
+                if (category !in wanted) continue
                 val bounds = segment["segment"] as? List<*> ?: continue
                 val start = (bounds.getOrNull(0) as? Double) ?: continue
                 val end = (bounds.getOrNull(1) as? Double) ?: continue
@@ -94,12 +96,13 @@ object SponsorBlock {
     }
 
     /** Blocking lookup with a cache (also of "no segments"); network errors give an empty list and are not cached. */
-    fun segmentsFor(videoId: String): List<SponsorSegment> {
+    fun segmentsFor(videoId: String, wanted: List<String> = CATEGORIES): List<SponsorSegment> {
         if (!videoIdPattern.matches(videoId)) return emptyList()
-        synchronized(cache) { cache[videoId]?.let { return it } }
+        val key = videoId + wanted
+        synchronized(cache) { cache[key]?.let { return it } }
         val segments = try {
-            val body = fetcher.fetch(apiUrl(videoId))
-            val parsed = parse(body, videoId)
+            val body = fetcher.fetch(apiUrl(videoId, wanted))
+            val parsed = parse(body, videoId, wanted)
             lastError = when {
                 body == null -> "HTTP 404 (za to predpono ni odsekov)"
                 parsed.isEmpty() && !body.contains(videoId) -> "v odgovoru (${body.length} B) ni tega videa"
@@ -113,7 +116,7 @@ object SponsorBlock {
             lastError = "${e.javaClass.simpleName}: ${e.message}"
             return emptyList()
         }
-        synchronized(cache) { cache[videoId] = segments }
+        synchronized(cache) { cache[key] = segments }
         return segments
     }
 

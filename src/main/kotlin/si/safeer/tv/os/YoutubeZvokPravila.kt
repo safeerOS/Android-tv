@@ -117,7 +117,10 @@ object YoutubeZvokPravila {
     data class Tok(val url: String, val mime: String, val itag: Int, val bajtov: Long, val poteceS: Long, val ipV6: Boolean,
                    /** Trajanje iz approxDurationMs (0 = ni znano): zaslon in konec skladbe ne cakata na oceno zvocnika. */
                    val trajanjeMs: Long = 0L)
-    data class Izid(val razlog: Razlog, val tok: Tok? = null, val opis: String = "")
+    /** Seznam HLS istega posnetka (zvok in slika, brez DRM); [poteceS] je v poti naslova. */
+    data class Hls(val url: String, val poteceS: Long)
+    /** [tok] = neposredni naslov (zvocnik v omrezju, predpomnilnik USB), [hls] = seznam za predvajalnik te naprave. */
+    data class Izid(val razlog: Razlog, val tok: Tok? = null, val opis: String = "", val hls: Hls? = null)
 
     /**
      * Izbere zvocni tok iz odgovora player: AAC (140), sicer Opus (251); izvirna zvocna sled (ne sinhronizacija), brez
@@ -133,7 +136,9 @@ object YoutubeZvokPravila {
         }
         val sd = d.optJSONObject("streamingData") ?: return Izid(Razlog.BREZ_TOKA, opis = "ni streamingData")
         if (sd.has("drmFamilies") || (sd.optJSONArray("licenseInfos")?.length() ?: 0) > 0) return Izid(Razlog.DRM)
-        val af = sd.optJSONArray("adaptiveFormats") ?: return Izid(Razlog.BREZ_TOKA, opis = "ni adaptiveFormats")
+        val hls = if (d.optJSONObject("videoDetails")?.optBoolean("isLive") == true) null
+            else hlsSeznam(sd.optString("hlsManifestUrl"), zdajS)
+        val af = sd.optJSONArray("adaptiveFormats") ?: return Izid(Razlog.BREZ_TOKA, opis = "ni adaptiveFormats", hls = hls)
         val oblike = (0 until af.length()).mapNotNull { af.optJSONObject(it) }
         if (oblike.any { it.has("drmFamilies") }) return Izid(Razlog.DRM)
         for (itag in ITAGI) {
@@ -149,12 +154,38 @@ object YoutubeZvokPravila {
                 if (poteka - zdajS < REZERVA_IZTEKA_S) continue
                 return Izid(Razlog.OK, Tok(url, mimeZvoka(f.optString("mimeType"), itag),
                     itag, f.optString("contentLength").toLongOrNull() ?: -1L, poteka, q["ip"].orEmpty().contains(':'),
-                    f.optString("approxDurationMs").toLongOrNull() ?: 0L))
+                    f.optString("approxDurationMs").toLongOrNull() ?: 0L), hls = hls)
             }
         }
         // Samo signatureCipher (zahteva JavaScript strani) ali SABR brez naslovov.
-        return Izid(Razlog.BREZ_TOKA, opis = if (oblike.any { it.has("signatureCipher") }) "signatureCipher" else "brez naslova")
+        return Izid(Razlog.BREZ_TOKA, opis = if (oblike.any { it.has("signatureCipher") }) "signatureCipher" else "brez naslova", hls = hls)
     }
+
+    private val POTECE = Regex("/expire/(\\d{1,12})/")
+
+    /**
+     * Seznam HLS (21. 12. 2026): YouTube v nekaterih anonimnih sejah neposredni naslov zavrne s 403 (tudi sredi pesmi), protokol
+     * SABR brez potrdila ustavi po ~70 s, HLS pa je tekel v vseh izmerjenih sejah. Samo https na manifest.googlevideo.com.
+     */
+    private fun hlsSeznam(url: String, zdajS: Long): Hls? {
+        if (!jeSeznam(url)) return null
+        val potece = POTECE.find(url)?.groupValues?.get(1)?.toLongOrNull() ?: return null
+        return Hls(url, potece).takeIf { velja(it, zdajS) }
+    }
+
+    private fun jeSeznam(url: String): Boolean = jeGooglevideo(url) && try { URI(url).host.equals("manifest.googlevideo.com", true) } catch (_: Exception) { false }
+
+    /**
+     * Naslov zvocne sledi iz glavnega seznama: glasba ne prenasa slike. Najprej privzeta (izvirna) sled, nato najvisja
+     * kakovost (YouTube skupini 233 in 234 stopnjuje po stevilki).
+     */
+    fun zvocnaSled(seznam: String): String? = seznam.lineSequence()
+        .filter { it.startsWith("#EXT-X-MEDIA:") && "TYPE=AUDIO" in it }
+        .mapNotNull { v ->
+            val url = Regex("URI=\"([^\"]+)\"").find(v)?.groupValues?.get(1)?.takeIf { jeSeznam(it) } ?: return@mapNotNull null
+            Triple(url, "DEFAULT=YES" in v, Regex("GROUP-ID=\"(\\d{1,6})\"").find(v)?.groupValues?.get(1)?.toInt() ?: 0)
+        }
+        .maxWithOrNull(compareBy({ it.second }, { it.third }))?.first
 
     private val MIME = Regex("^audio/[a-z0-9.+-]{1,40}$")
 
@@ -179,4 +210,5 @@ object YoutubeZvokPravila {
 
     /** Tok je se uporaben (do [REZERVA_IZTEKA_S] pred iztekom). */
     fun velja(t: Tok, zdajS: Long): Boolean = t.poteceS - zdajS >= REZERVA_IZTEKA_S
+    fun velja(h: Hls, zdajS: Long): Boolean = h.poteceS - zdajS >= REZERVA_IZTEKA_S
 }

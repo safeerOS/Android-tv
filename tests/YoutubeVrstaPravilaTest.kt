@@ -10,10 +10,10 @@ fun main() {
     println("Preizkus poti posnetkov YouTube v vrsti (naloga 113)")
     val P = YoutubeVrstaPravila
     // (a) posnetek zalozbe (vgradnja zavrnjena) ne gre vec na stran: Media3 ne potrebuje vgradnje.
-    preveriEnako("YouTube na tej napravi: Media3", YoutubeVrstaPravila.Pot.MEDIA3_ZVOK, P.pot(jeYoutube = true, video = false, naZvocniku = false, znanoNe = false))
-    preveriEnako("YouTube na zvocniku: obstojeca pot zvocnika", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, video = false, naZvocniku = true, znanoNe = false))
-    preveriEnako("YouTube, nedavno brez toka (DRM): spletna stran", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, video = false, naZvocniku = false, znanoNe = true))
-    preveriEnako("ni YouTube: spletna stran", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = false, video = false, naZvocniku = false, znanoNe = false))
+    preveriEnako("YouTube na tej napravi: Media3", YoutubeVrstaPravila.Pot.MEDIA3, P.pot(jeYoutube = true, naZvocniku = false, znanoNe = false))
+    preveriEnako("YouTube na zvocniku: obstojeca pot zvocnika", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, naZvocniku = true, znanoNe = false))
+    preveriEnako("YouTube, nedavno brez toka (DRM): spletna stran", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, naZvocniku = false, znanoNe = true))
+    preveriEnako("ni YouTube: spletna stran", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = false, naZvocniku = false, znanoNe = false))
     // (b) logcat 27. 10. 2026: stran m.youtube.com obvisi (state=6, position=0) - po roku je zastoj, ne vecno nalaganje.
     preveriEnako("15 s brez zacetka: zastoj", true, P.zastoj(15_000L, 0L, pripravljeno = false, zelja = true))
     preveriEnako("2 min brez zacetka: zastoj", true, P.zastoj(120_000L, 0L, pripravljeno = false, zelja = true))
@@ -120,16 +120,30 @@ fun main() {
     preveriEnako("glasba YouTube s police: vrsta", true, P.kotVrsta(jeYoutube = true, video = false))
     preveriEnako("video YouTube: ostane na strani", false, P.kotVrsta(jeYoutube = true, video = true))
     preveriEnako("ni YouTube: dosedanja pot", false, P.kotVrsta(jeYoutube = false, video = false))
-    preveriEnako("posamezna glasba YouTube: najprej Media3", true, P.posameznoPrekMedia3(true, false, dovoliPrevzem = true))
-    preveriEnako("rezerva po napaki Media3: stran, brez zanke", false, P.posameznoPrekMedia3(true, false, dovoliPrevzem = false))
-    preveriEnako("posamezen video: stran", false, P.posameznoPrekMedia3(true, true, dovoliPrevzem = true))
+    preveriEnako("posamezna glasba YouTube: najprej Media3", true, P.posameznoPrekMedia3(true, dovoliPrevzem = true))
+    preveriEnako("rezerva po napaki Media3: stran, brez zanke", false, P.posameznoPrekMedia3(true, dovoliPrevzem = false))
+    preveriEnako("posamezen video: neposredni tok (HLS), stran je rezerva", true, P.posameznoPrekMedia3(true, dovoliPrevzem = true))
     // Lastnik 27. 10. 13:48: tok zavrnjen (403) pri vsaki skladbi - preskakovanje brez zvoka in brez konca
     preveriEnako("403 glasba YouTube: spletna stran", true, P.tokZavrnjen(403, jeYoutube = true))
     preveriEnako("410 glasba YouTube: spletna stran", true, P.tokZavrnjen(410, jeYoutube = true))
+    // Lastnik 21. 12. 2026: »izpustimo neglasbeni del«. Uvod in konec skladbe iz baze SponsorBlock.
+    preveriEnako("uvod in odjava", listOf(0L to 4013L, 222313L to 252241L), P.preskoki(listOf(0.0 to 4.013, 222.313 to 252.241), 252241L))
+    preveriEnako("prekrivanje se zdruzi", listOf(1000L to 9000L), P.preskoki(listOf(5.0 to 9.0, 1.0 to 6.0), 100000L))
+    preveriEnako("konec cez dolzino posnetka", listOf(90000L to 100000L), P.preskoki(listOf(90.0 to 130.0), 100000L))
+    preveriEnako("zacetek za koncem posnetka: nic", emptyList<Any>(), P.preskoki(listOf(120.0 to 130.0), 100000L))
+    preveriEnako("ves posnetek oznacen: nic se ne preskoci", emptyList<Any>(), P.preskoki(listOf(0.0 to 99.9), 100000L))
+    preveriEnako("neznana dolzina: nic", emptyList<Any>(), P.preskoki(listOf(0.0 to 4.0), 0L))
     preveriEnako("404: ne (druga napaka)", false, P.tokZavrnjen(404, jeYoutube = true))
     preveriEnako("403 ni YouTube: ne", false, P.tokZavrnjen(403, jeYoutube = false))
+    preveriEnako("zavrnjen samo neposredni naslov: se HLS", false, P.obeZavrnjeni(hls = false, neposredni = true, video = false))
+    preveriEnako("glasba, zavrnjen samo HLS: se neposredni naslov", false, P.obeZavrnjeni(hls = true, neposredni = false, video = false))
+    preveriEnako("video ima samo HLS: po zavrnitvi stran", true, P.obeZavrnjeni(hls = true, neposredni = false, video = true))
+    preveriEnako("HLS: neberljiv seznam ali dekodirnik -> stran", listOf(true, true), listOf(3002, 4001).map { P.hlsNeGre(it, bilHls = true) })
+    preveriEnako("HLS: izpad povezave ni razlog za stran (ponovitev)", listOf(false, false), listOf(2001, 2004).map { P.hlsNeGre(it, bilHls = true) })
+    preveriEnako("neposredni tok: dosedanja pot", false, P.hlsNeGre(3003, bilHls = false))
+    preveriEnako("zavrnjeno oboje: stran, brez zanke", true, P.obeZavrnjeni(hls = true, neposredni = true, video = false))
     // Zunanji pregled 3. 11. 2026: film iz vrste ne gre v Media3 kot zvok (itag 140/251), 403 odpre stran vedno.
-    preveriEnako("video YouTube iz vrste: spletna stran (slika)", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, video = true, naZvocniku = false, znanoNe = false))
+    preveriEnako("video YouTube iz vrste: neposredni tok s sliko (HLS)", YoutubeVrstaPravila.Pot.MEDIA3, P.pot(jeYoutube = true, naZvocniku = false, znanoNe = false))
     preveriEnako("403 pri posnetku YouTube: spletna stran", true, P.tokZavrnjen(403, jeYoutube = true))
     // Lastnik 21. 12. 2026 (TV): vgrajeni predvajalnik se je sredi skladbe ustavil sam (44 s, 46 s), polna stran je skladbo
     // odigrala do konca - polna stran je prva, vgrajeni predvajalnik je rezerva, nato samo zvok.

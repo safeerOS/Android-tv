@@ -237,7 +237,7 @@ class GlasbaStoritev : Service() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 igraZadnje = predvajalnik?.let { teceLokalno(it) } ?: isPlaying
-                if (isPlaying) { zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
+                if (isPlaying) { zacelo = true; trenutna()?.let { YoutubeZvok.tokUspel(it, jeHls(it)) }; koncnaNapaka = null; zapomniNedavnoEnkrat(); zaporedneNapake = 0 }
                 if (isPlaying) stekloZa = trenutna()?.id   // preklop toka pomocnika (MagnetPravila.preklopiNaTv)
                 // Naloga 75: pregled kanalov dodatkov v ozadju ne tece med predvajanjem.
                 if (isPlaying) PregledKanalov.ustavi("predvajanje")
@@ -275,6 +275,13 @@ class GlasbaStoritev : Service() {
                 // Naloga 95: kanal v zivo, ki mu streznik zapre povezavo, se poveze znova (zaslon predvajanja ostane).
                 if (playbackState == Player.STATE_ENDED) { if (!ponoviVZivo(p, "konec toka")) poKoncu() } else osvezi()
                 if (playbackState == Player.STATE_READY) preveriTrajanje(p)
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> if (zacelo && trenutna()?.video == true && !enaVZivo) preveriZastojFilma(p, izbir)
+                    else -> zastojFilma.konec(android.os.SystemClock.elapsedRealtime())
+                }
+            }
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) zastojFilma.previjanje()
             }
             override fun onPlayerError(error: PlaybackException) {
                 // Pokvarjena skladba ne sme ustaviti vsega: naprej na naslednjo, ce obstaja. Uporabnik
@@ -325,12 +332,20 @@ class GlasbaStoritev : Service() {
                 // Lastnik 27. 10. 2026 13:48: YouTube je zavrnil tok (403) - skladba gre na spletno stran, ne naslednja.
                 val vVrsti = spletnaVrsta.getOrNull(spletniIndeks)
                 if (vVrsti != null && enota?.id == vVrsti.id &&
-                    YoutubeVrstaPravila.tokZavrnjen(httpKoda(error), YoutubeZvok.jeYoutube(vVrsti))) {
-                    Log.i("SafeerOsMedia", "youtube: tok zavrnjen (http=${httpKoda(error)}), spletna stran")
-                    YoutubeZvok.tokZavrnjen(vVrsti)
+                    (YoutubeVrstaPravila.tokZavrnjen(httpKoda(error), YoutubeZvok.jeYoutube(vVrsti)) ||
+                        YoutubeZvok.jeYoutube(vVrsti) && YoutubeVrstaPravila.hlsNeGre(error.errorCode, jeHls(enota)))) {
+                    Log.i("SafeerOsMedia", "youtube: tok zavrnjen (koda=${error.errorCode}, http=${httpKoda(error)}, hls=${jeHls(enota)})")
+                    val bilHls = jeHls(enota)
+                    YoutubeZvok.tokZavrnjen(vVrsti, bilHls)
                     // Pregled TV 242 (B1): sredi skladbe stran nadaljuje na istem mestu (ob zacetku null = od 0).
                     // zacetekPoskusa velja za prvo skladbo vrste: ce je ze kaj igralo, ga ne uporabimo (zastarel za pozneje).
                     zacetekSpleta = YoutubeVrstaPravila.mestoZaStran(p.currentPosition, if (zacelo) 0L else zacetekPoskusa)?.let { vVrsti.id to it }
+                    if (!YoutubeZvok.znanoNeDoma(vVrsti)) {
+                        // Druga pot (HLS ali neposredni naslov) vzame mesto ob nalaganju, stran (ce poti ni) iz zacetekSpleta.
+                        zacetnoMesto = zacetekSpleta
+                        zacniEnoto(vVrsti, ++zetonVrste)
+                        return
+                    }
                     zacniSplet(vVrsti.copy(zvok = "", mime = ""), true)
                     return
                 }
@@ -375,28 +390,12 @@ class GlasbaStoritev : Service() {
                         return
                     }
                     // Film iz dodatka ima rezervne tokove (naslednji najboljsi): poskusimo jih po vrsti, brez vprasanj.
-                    val naslednji = rezerve.firstOrNull()
-                    if (naslednji != null) {
-                        val ostale = rezerve.drop(1)
-                        SpletniVir.zapomniGlaveToka(naslednji.first.zvok, naslednji.second)
-                        val trajalo = android.os.SystemClock.uptimeMillis() - poskusOd
-                        // Mesto ostane: tok, ki odpove sredi filma (povezava potece), nadaljuje naslednji od tam, ne od zacetka.
-                        val mesto = maxOf(p.currentPosition, zacetekPoskusa)
-                        if (mesto > 5_000) zacetnoMesto = naslednji.first.id to mesto
-                        Log.i("SafeerOsMedia", "tok odpovedal: koda=${error.errorCode}, po $trajalo ms, mesto=$mesto, rezerv=${ostale.size}")
-                        DiagnostikaPredvajanja.poskus(this@GlasbaStoritev, "tok", enota?.zvok,
-                            "${error.errorCodeName}${httpKoda(error).takeIf { it > 0 }?.let { ", HTTP $it" } ?: ""}, po $trajalo ms")
-                        // Mrtva povezava odpove v trenutku ([hitraNapaka]): preklop je neopazen, zato brez obvestila. Povemo
-                        // le, kadar je uporabnik ze cakal ali gledal (sicer bi ob vsakem filmu bral, da "vir ne dela").
-                        if (trajalo > 2_500) obvesti(getString(R.string.os_media_drug_vir))
-                        predvajaj(this@GlasbaStoritev, listOf(naslednji.first), 0)
-                        rezerve = ostale
-                        return
-                    }
+                    if (naRezervo(p, 0, "napaka ${error.errorCode}",
+                            "${error.errorCodeName}${httpKoda(error).takeIf { it > 0 }?.let { ", HTTP $it" } ?: ""}")) return
                     // Lastnik 20. 11. 2026 (Druga mamica, Usenet): tok je odpovedal SREDI filma (del datoteke ni na voljo), rezerv ni bilo -
                     // koncna napaka. Zdaj izbira gre samodejno na naslednji vir in nadaljuje na istem mestu.
                     val sredi = obOdpovediSredi
-                    val mestoSredi = maxOf(p.currentPosition, zacetekPoskusa)
+                    val mestoSredi = p.currentPosition   // samo ce je zacelo: po previjanju nazaj zacetek poskusa ne velja
                     if (sredi != null && zacelo && mestoSredi > 5_000) {
                         obOdpovediSredi = null
                         obOdpovedi = null
@@ -715,10 +714,12 @@ class GlasbaStoritev : Service() {
      */
     private fun zacniEnoto(sk: Jamendo.Skladba, moj: Int) {
         val spletna = sk.copy(zvok = "", mime = "")
-        if (YoutubeVrstaPravila.pot(YoutubeZvok.jeYoutube(sk), sk.video, Zvocniki.aktivni != null, YoutubeZvok.znanoNe(sk)) != YoutubeVrstaPravila.Pot.MEDIA3_ZVOK ||
+        // Stran bere mesto iz zacetekSpleta; ostanek za Media3 bi naslednjo izbiro iste skladbe zacel sredi.
+        fun naStran() { if (zacetnoMesto?.first == sk.id) zacetnoMesto = null; zacniSplet(spletna, true) }
+        if (YoutubeVrstaPravila.pot(YoutubeZvok.jeYoutube(sk), Zvocniki.aktivni != null, YoutubeZvok.znanoNeDoma(sk)) != YoutubeVrstaPravila.Pot.MEDIA3 ||
             // Cela skladba na USB (naloga 89) ima prednost - zacniSplet jo igra brez omrezja.
             (!sk.video && !sk.radio && PredpomnilnikZvoka.celota(spletna) != null)) {
-            zacniSplet(spletna, true); return
+            naStran(); return
         }
         // Zaslon ze kaze naslov, medtem ko YouTube vprasamo za tok (obicajno < 1 s, iz priprave takoj).
         val izbrano = ++izbir
@@ -727,25 +728,116 @@ class GlasbaStoritev : Service() {
         exo?.let { predvajalnik = it }
         vrsta = listOf(sk); osvezi()
         Thread {
-            val tok = try { YoutubeZvok.razresi(this, sk) } catch (e: Exception) {
+            val vir = try { YoutubeZvok.razresiDoma(sk, slika = sk.video, neposredno = PredpomnilnikZvoka.zdaj() != null) } catch (e: Exception) {
                 Log.i("SafeerOsMedia", "youtube: toka ni (${(e as? YoutubeZvok.NiToka)?.razlog ?: e.javaClass.simpleName}), spletna stran")
                 null
             }
             android.os.Handler(mainLooper).post {
                 // Uporabnik je medtem izbral kaj drugega (vrsta ali posamezna skladba): ta izid ne velja vec.
                 if (moj != zetonVrste || primerek !== this || izbrano != izbir) return@post
-                if (tok == null) { zacniSplet(spletna, true); return@post }
+                if (vir == null) { naStran(); return@post }
                 zaporedniZastoji = 0
-                igrajYoutubeZvok(sk, tok)
+                igrajYoutube(sk, vir, sk.video)
             }
         }.apply { name = "Safeer-youtube-zvok-vrsta"; start() }
     }
 
-    private fun igrajYoutubeZvok(sk: Jamendo.Skladba, tok: YoutubeZvokPravila.Tok) {
-        Log.i("SafeerOsMedia", "stopnja=1 uspeh=Media3 youtube itag=${tok.itag}")
+    private fun jeHls(sk: Jamendo.Skladba) = sk.mime == androidx.media3.common.MimeTypes.APPLICATION_M3U8
+
+    private fun igrajYoutube(sk: Jamendo.Skladba, vir: YoutubeZvok.Vir, slika: Boolean) {
+        Log.i("SafeerOsMedia", "stopnja=1 uspeh=Media3 youtube mime=${vir.mime} slika=$slika")
+        zacetekSpleta = null
         // Tok zahtevamo z istim User-Agent, s katerim smo naslov dobili (kot posrednik zvocnika).
-        SpletniVir.zapomniGlaveToka(tok.url, mapOf("User-Agent" to YoutubeZvokPravila.UA))
-        nalozi(listOf(sk.copy(zvok = tok.url, mime = tok.mime, video = false)), 0, null)
+        SpletniVir.zapomniGlaveToka(vir.url, mapOf("User-Agent" to YoutubeZvokPravila.UA))
+        nalozi(listOf(sk.copy(zvok = vir.url, mime = vir.mime, video = slika)), 0, null)
+        preskociNeglasbeno(sk)
+    }
+
+    /** Preskoki trenutne skladbe; ob novi vsebini se preklicejo ([nalozi]), ker veljajo za mesto v vrsti predvajalnika. */
+    private val preskoki = ArrayList<androidx.media3.exoplayer.PlayerMessage>()
+
+    /**
+     * Lastnik 21. 12. 2026: »izpustimo neglasbeni del«. Uvod, govor in odjava v posnetkih YouTube po bazi SponsorBlock
+     * (posljejo se samo prvi 4 znaki zgoscene vrednosti ID-ja); velja stikalo SponsorBlock. Brez odgovora skladba tece cela.
+     */
+    private fun preskociNeglasbeno(sk: Jamendo.Skladba) {
+        val id = YoutubeZvok.videoId(sk) ?: return
+        if (!si.safeer.tv.SponsorBlockSettings.isEnabled(this)) return
+        val izbrano = izbir
+        Thread {
+            val deli = com.safeer.threatfeed.SponsorBlock.segmentsFor(id, com.safeer.threatfeed.SponsorBlock.MUSIC_CATEGORIES)
+            if (deli.isNotEmpty()) glavnaNit.post { nastaviPreskoke(deli.map { it.start to it.end }, izbrano) }
+        }.apply { name = "Safeer-neglasbeno"; isDaemon = true }.start()
+    }
+
+    private fun nastaviPreskoke(deli: List<Pair<Double, Double>>, izbrano: Int) {
+        val p = exo ?: return
+        if (primerek !== this || izbrano != izbir) return
+        val trajanje = p.duration
+        if (trajanje <= 0L) {       // dolzina je znana sele, ko je seznam odprt
+            if (p.playbackState == Player.STATE_BUFFERING) glavnaNit.postDelayed({ nastaviPreskoke(deli, izbrano) }, 500L)
+            return
+        }
+        for ((od, konec) in YoutubeVrstaPravila.preskoki(deli, trajanje)) {
+            val preskoci = {
+                if (izbrano == izbir && p.currentPosition < konec) {
+                    Log.i("SafeerOsMedia", "neglasbeni del: ${od / 1000}-${konec / 1000} s")
+                    p.seekTo(konec)
+                }
+            }
+            if (p.currentPosition in od until konec) preskoci()
+            // Sporocilo ostane: po vrnitvi na zacetek se uvod spet preskoci.
+            preskoki += p.createMessage { _, _ -> preskoci() }.setPosition(0, od).setLooper(mainLooper).setDeleteAfterDelivery(false).send()
+        }
+    }
+
+    private val zastojFilma = ZastojFilma()
+
+    /** Vsako sekundo, dokler film caka na podatke; dovolj dolgo cakanje pomeni pocasen vir, ne napake. */
+    private fun preveriZastojFilma(p: ExoPlayer, izbrano: Int) {
+        if (primerek !== this || izbrano != izbir || p.playbackState != Player.STATE_BUFFERING) return
+        val zdaj = android.os.SystemClock.elapsedRealtime()
+        val enota = trenutna()
+        if (enota?.video != true || enaVZivo || menjanoPocasen) return
+        // Torrent prek pomocnika: polnjenje je pri roju obicajno, drug roj ni hitrejsi.
+        if (SprotnaPomoc.jeSprotniTok(enota) || SprotnaPomoc.jeKrajevniVir(enota.zvok)) return
+        glavnaNit.removeCallbacksAndMessages(zastojFilma)
+        if (!p.playWhenReady) zastojFilma.konec(zdaj, premor = true)
+        else {
+            zastojFilma.zacetek(zdaj)
+            val i = ZastojFilma.rezerva(enota.zvok, rezerve.map { it.first.zvok })
+            if (i < 0) return
+            if (zastojFilma.menjaj(zdaj) && naRezervo(p, i, "vir je prepocasen", "prepocasen vir")) {
+                menjanoPocasen = true
+                // Pocasen tok se vedno dela: ostane zadnja rezerva.
+                rezerve = rezerve + (enota to SpletniVir.glaveToka(enota.zvok))
+                return
+            }
+        }
+        glavnaNit.postAtTime({ preveriZastojFilma(p, izbrano) }, zastojFilma, android.os.SystemClock.uptimeMillis() + 1_000L)
+    }
+
+    /** Rezervni tok filma [i] nadaljuje na istem mestu; false = rezerv ni. */
+    private fun naRezervo(p: ExoPlayer, i: Int, zakaj: String, diagnostika: String): Boolean {
+        val naslednji = rezerve.getOrNull(i) ?: return false
+        val ostale = rezerve.filterIndexed { n, _ -> n != i }
+        val stari = trenutna()?.zvok
+        SpletniVir.zapomniGlaveToka(naslednji.first.zvok, naslednji.second)
+        val trajalo = android.os.SystemClock.uptimeMillis() - poskusOd
+        // Mesto ostane: tok, ki odpove sredi filma (povezava potece), nadaljuje naslednji od tam, ne od zacetka.
+        // Po zacetku velja samo polozaj predvajalnika: sicer bi po previjanju nazaj skocil na mesto »Nadaljuj«.
+        val mesto = if (zacelo) p.currentPosition else maxOf(p.currentPosition, zacetekPoskusa)
+        if (mesto > 5_000) zacetnoMesto = naslednji.first.id to mesto
+        Log.i("SafeerOsMedia", "tok odpovedal: $zakaj, po $trajalo ms, mesto=$mesto, rezerv=${ostale.size}")
+        DiagnostikaPredvajanja.poskus(this, "tok", stari, "$diagnostika, po $trajalo ms")
+        // Mrtva povezava odpove v trenutku ([hitraNapaka]): preklop je neopazen, zato brez obvestila. Povemo
+        // le, kadar je uporabnik ze cakal ali gledal (sicer bi ob vsakem filmu bral, da "vir ne dela").
+        if (trajalo > 2_500) obvesti(getString(R.string.os_media_drug_vir))
+        val menjano = menjanoPocasen
+        predvajaj(this, listOf(naslednji.first), 0)
+        rezerve = ostale
+        menjanoPocasen = menjano
+        return true
     }
 
     /** Napake predvajalnika zapored (lastnik 27. 10. 2026: preskakovanje brez konca); nic, ko kaj zaigra. */
@@ -764,21 +856,21 @@ class GlasbaStoritev : Service() {
     private fun zastojSpletneStrani(s: SpletniIgralec, sk: Jamendo.Skladba) {
         if (spletni !== s) return
         // Lastnik 21. 12. 2026: ne polna stran ne vgradni predvajalnik ne igrata - ista skladba kot zvok, z istega mesta.
-        if (YoutubeVrstaPravila.rezervaZvok(zvokIzVidea(sk), YoutubeZvok.znanoNe(sk), zvokPoskusen == sk.id)) {
+        if (YoutubeVrstaPravila.rezervaZvok(zvokIzVidea(sk), YoutubeZvok.znanoNeDoma(sk), zvokPoskusen == sk.id)) {
             zvokPoskusen = sk.id
             val cakajoce = zacetekSpleta?.takeIf { it.first == sk.id }?.second ?: 0L
             zacetekSpleta = null
             val od = s.nadaljujSek(cakajoce)
             Thread {
-                val tok = try { YoutubeZvok.razresi(this, sk) } catch (e: Exception) {
+                val vir = try { YoutubeZvok.razresiDoma(sk, slika = false, neposredno = false) } catch (e: Exception) {
                     Log.i("SafeerOsMedia", "youtube: rezerva zvok ne gre (${(e as? YoutubeZvok.NiToka)?.razlog ?: e.javaClass.simpleName})")
                     null
                 }
                 android.os.Handler(mainLooper).post {
                     if (spletni !== s || primerek !== this) return@post
-                    if (tok == null) { zastojSpletneStrani(s, sk); return@post }
+                    if (vir == null) { zastojSpletneStrani(s, sk); return@post }
                     val igraj = s.zeliIgrati && Zvocniki.aktivni == null
-                    igrajYoutubeZvok(sk, tok)
+                    igrajYoutube(sk, vir, false)
                     exo?.let { if (od > 0) it.seekTo(od * 1000L); it.playWhenReady = igraj }
                 }
             }.apply { name = "Safeer-youtube-zvok-rezerva"; start() }
@@ -875,6 +967,7 @@ class GlasbaStoritev : Service() {
     private fun nalozi(seznam: List<Jamendo.Skladba>, od: Int, s: DatotekeActivity.Streznik?) {
         val p = exo ?: return
         val mojaIzbira = ++izbir
+        preskoki.forEach { it.cancel() }; preskoki.clear(); zastojFilma.pocisti()
         koncajSplet()
         predvajalnik = p
         vrsta = seznam
@@ -974,7 +1067,8 @@ class GlasbaStoritev : Service() {
         // Tok z vec zvocnimi sledmi: film v anglescini, slovenski film v slovenscini (TokIzbira.jezikiSledi).
         if (prva != null && prva.video) {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                .setPreferredAudioLanguages(*TokIzbira.jezikiSledi(prva.language).toTypedArray()).build()
+                // YouTube: brez zelje po jeziku velja privzeta sled seznama (izvirnik), ne sinhronizacija v anglescino.
+                .setPreferredAudioLanguages(*(if (YoutubeZvok.jeYoutube(prva)) emptyList() else TokIzbira.jezikiSledi(prva.language)).toTypedArray()).build()
         }
         val zvocnik = Zvocniki.aktivni
         val samodejno = naslednjaSamodejno
@@ -1337,7 +1431,7 @@ class GlasbaStoritev : Service() {
                 if (isPlaying) { NedelujoceSkladbe.pozabi(this@GlasbaStoritev, sk.id); zaporedniZastoji = 0; zvokPoskusen = "" }
                 // Nadaljevanje po zvocniku: na mesto, kjer je zvocnik nehal - ko stran zares igra (prej bi skok izgubila).
                 val zacetek = zacetekSpleta
-                if (isPlaying && zacetek != null && zacetek.first == sk.id) { zacetekSpleta = null; s.seekTo(zacetek.second) }
+                if (isPlaying && zacetek != null && zacetek.first == sk.id) { zacetekSpleta = null; zacetnoMesto = null; s.seekTo(zacetek.second) }
                 osvezi()
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = osvezi()
@@ -1974,7 +2068,7 @@ class GlasbaStoritev : Service() {
 
         fun predvajajSplet(ctx: Context, sk: Jamendo.Skladba, dovoliPrevzem: Boolean = true) {
             // Glasba z YouTuba: najprej zvok prek Media3 (vrsta, zacniEnoto), stran samo kot rezerva (YoutubeVrstaPravila).
-            if (YoutubeVrstaPravila.posameznoPrekMedia3(YoutubeZvok.jeYoutube(sk), sk.video, dovoliPrevzem) && SpletniVir.jeEnota(sk)) {
+            if (YoutubeVrstaPravila.posameznoPrekMedia3(YoutubeZvok.jeYoutube(sk), dovoliPrevzem) && SpletniVir.jeEnota(sk)) {
                 predvajajVrsto(ctx, listOf(sk), 0); return
             }
             koncajDaljinec()
@@ -2039,6 +2133,9 @@ class GlasbaStoritev : Service() {
          */
         @Volatile var obOdpovedi: (() -> Unit)? = null
 
+        /** Film je zaradi pocasnosti ze zamenjal vir: ce je pocasna domaca povezava, ne porabimo vseh rezerv. */
+        @Volatile private var menjanoPocasen = false
+
         /** Kot [obOdpovedi], a ko je tok odpovedal po zacetku (sredi filma): izbira poskusi drug vir od podanega mesta (ms). */
         @Volatile var obOdpovediSredi: ((Long) -> Unit)? = null
 
@@ -2049,6 +2146,7 @@ class GlasbaStoritev : Service() {
             if (seznam.size == 1) zapustiVrsto(seznam[0].id) else { spletnaVrsta = emptyList(); zetonVrste++ }
             cakajocaVrsta = null
             rezerve = emptyList()
+            menjanoPocasen = false
             obOdpovedi = null
             obOdpovediSredi = null
             cakajoci = Triple(seznam, od, streznik)

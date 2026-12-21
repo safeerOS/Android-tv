@@ -330,6 +330,8 @@ class PredvajanjeActivity : OsActivity() {
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             val sk = GlasbaStoritev.trenutna()
             if (sk != null && SpletniVir.jeEnota(sk) && sk.zvok.isNotBlank()) {
+                // YouTube: izpad povezave in drugo pot resuje storitev; stran odpremo sele ob njeni koncni napaki.
+                if (!(!YoutubeZvok.jeYoutube(sk) || GlasbaStoritev.koncnaNapaka?.id == sk.id)) return
                 SpletniIgralec.zadnja = java.lang.ref.WeakReference(this@PredvajanjeActivity)
                 GlasbaStoritev.predvajajSplet(this@PredvajanjeActivity, sk.copy(zvok = ""), dovoliPrevzem = false)
             } else if (sk != null && SprotnaPomoc.jeSprotniTok(sk) && izvirnikSprotnega != null) {

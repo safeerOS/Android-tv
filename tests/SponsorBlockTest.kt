@@ -97,6 +97,17 @@ fun main() {
             check(SponsorBlock.segmentsFor("bbbbbbbbbbb").isEmpty() && requests.get() == 2) { "404 is cached" }
             check(SponsorBlock.segmentsFor("not a video id").isEmpty() && requests.get() == 2)
         }
+        test("non-music parts of a song: own category and own cache entry, the browser list stays unchanged") {
+            SponsorBlock.clearCache()
+            val urls = ArrayList<String>()
+            val prej = SponsorBlock.fetcher
+            SponsorBlock.fetcher = SponsorFetcher { url -> urls.add(java.net.URLDecoder.decode(url, "UTF-8"))
+                """[{"videoID":"$VIDEO","segments":[{"category":"music_offtopic","actionType":"skip","segment":[0.0,4.0]},{"category":"sponsor","actionType":"skip","segment":[10.0,20.0]}]}]""" }
+            check(SponsorBlock.segmentsFor(VIDEO).map { it.category } == listOf("sponsor"))
+            check(SponsorBlock.segmentsFor(VIDEO, SponsorBlock.MUSIC_CATEGORIES) == listOf(SponsorSegment(0.0, 4.0, "music_offtopic")))
+            check(urls.size == 2 && !urls[0].contains("music_offtopic") && urls[1].contains("[\"music_offtopic\"]")) { urls.toString() }
+            SponsorBlock.fetcher = prej
+        }
         test("async lookup answers on the background thread; a server error keeps nothing in the cache") {
             SponsorBlock.clearCache()
             val done = CountDownLatch(1)
