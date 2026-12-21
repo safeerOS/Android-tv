@@ -90,6 +90,8 @@ class ZaslonOdjemalec(
     fun opisToka(): String = (if (hevc) "HEVC" else "H.264") + (if (qp > 0) " q$qp" else "")
     // Stanje dekodiranja; bere in pise ga samo nit toka.
     private val info = MediaCodec.BufferInfo()
+    /** Dekodirane slike enega praznjenja (samo v [izprazni], pod njegovim zaklepom). */
+    private val pripravljene = ArrayList<Int>()
     private var slik = 0
     private var zastojev = 0
     /** Pise izhodna nit (pod zaklepom izprazni), bere nit toka brez zaklepa (preveriZastoj). */
@@ -113,6 +115,8 @@ class ZaslonOdjemalec(
     @Volatile private var izhod: OutputStream? = null
     /** Nit, ki prazni izhod dekoderja (samo cele slike H.264); dokler zivi, ga bralna nit ne prazni ([ZaslonVhod]). */
     @Volatile private var izhodnaNit: Thread? = null
+    /** false = branje se je koncalo: nit vnosa ne caka vec na dekoder, ki se bo sprostil. */
+    @Volatile private var vnosTece = true
     private var zvocnik: AudioTrack? = null
 
     /** Rocni zamik zvoka (ms, + = zvok kasneje); nastavi ga zaslon iz shranjene izbire za ta zaslon. */
@@ -747,22 +751,6 @@ class ZaslonOdjemalec(
         return false
     }
 
-    /** Izris z zamikom (sinhro): ista statistika kot spodnja pot v izprazni, izris ob System.nanoTime + zamik. */
-    private fun izrisiZZamikom(kodek: MediaCodec, i: Int, zdajSlika: Long, zamikMs: Long) {
-        if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-            najvecVDekoderju = maxOf(najvecVDekoderju, (slikNoter - slikVen).toInt())
-            slikVen++
-            vsotaZakasnitev += zadnjaZakasnitev
-        }
-        if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-            casPrvaPrikazana.compareAndSet(false, true)) cas("prva_slika_prikazana", "velikost=${info.size} zamik_ms=$zamikMs")
-        kodek.releaseOutputBuffer(i, System.nanoTime() + zamikMs * 1_000_000L)
-        slik++
-        imaSliko = true
-        if (zadnjaSlika != 0L && zdajSlika - zadnjaSlika > ZASTOJ_MS) zastojev++
-        zadnjaSlika = zdajSlika
-    }
-
     /**
      * Pretok so okvirji: en bajt vrste, stirje bajti dolzine, vsebina. Slika gre v dekoder (prej jo
      * razrezemo na enote NAL), zvok pa naravnost v AudioTrack. Zvok pisemo neblokirajoce: ce bi cakal,
@@ -793,21 +781,36 @@ class ZaslonOdjemalec(
                 while (tece) izprazni(kodek, IZHOD_CAKAJ_US)
             } catch (_: Throwable) { }   // dekoder je ustavljen: seja se konca drugje
         }, "safeer-zaslon-izris").also { it.isDaemon = true; it.start() } else null
+        // Vnos v dekoder ima svojo nit: poln dekoder ne ustavi branja z omrezja (in z njim zvoka).
+        val vrsta = VrstaSlik()
+        val napakaVnosa = java.util.concurrent.atomic.AtomicReference<Throwable>()
+        vnosTece = true
+        val vnosnaNit = if (izhodnaNit != null) Thread({
+            try {
+                while (tece && vnosTece) {
+                    val s = vrsta.vzemi() ?: break
+                    zigSlike = s.zig
+                    vDekoder(kodek, s.podatki)
+                }
+            } catch (e: Throwable) {
+                if (tece && vnosTece) napakaVnosa.set(e)
+            }
+        }, "safeer-zaslon-dekoder").also { it.isDaemon = true; it.start() } else null
         try {
         while (tece) {
             podatkovni.readFully(glava)
-            val vrsta = glava[0].toInt() and 0xff
+            val vrstaOkvirja = glava[0].toInt() and 0xff
             val dolzina = ((glava[1].toInt() and 0xff) shl 24) or ((glava[2].toInt() and 0xff) shl 16) or
                 ((glava[3].toInt() and 0xff) shl 8) or (glava[4].toInt() and 0xff)
             if (dolzina <= 0 || dolzina > NAJVECJI_OKVIR) break
             val telo = ByteArray(dolzina)
             podatkovni.readFully(telo)
-            if (vrsta == OKVIR_ZIG) {
+            if (vrstaOkvirja == OKVIR_ZIG) {
                 bajtov += dolzina + glava.size
                 obZigu(telo)
                 continue
             }
-            if (vrsta == OKVIR_ZVOK) {
+            if (vrstaOkvirja == OKVIR_ZVOK) {
                 val zigZvoka = vzemiZig(OKVIR_ZVOK, dolzina)
                 // Zvok gre prek vrste (ostanek write ostane, Z2); spodnja obstojeca veja ostane samo brez AudioTracka.
                 if (zvocnik != null) {
@@ -818,13 +821,13 @@ class ZaslonOdjemalec(
                 }
             }
             bajtov += dolzina + glava.size
-            if (vrsta == OKVIR_ZVOK) {
+            if (vrstaOkvirja == OKVIR_ZVOK) {
                 imelZvok = true
                 // Sem pride samo brez AudioTracka (zgornja veja ima zvocnik != null): pisati ni kam.
                 casPonudi(telo, dolzina)
                 continue
             }
-            if (vrsta == OKVIR_OBVESTILO) {
+            if (vrstaOkvirja == OKVIR_OBVESTILO) {
                 val obvestilo = try { JSONObject(String(telo, Charsets.UTF_8)) } catch (_: Throwable) { null }
                 val konec = obvestilo?.optString("konec").orEmpty()
                 if (konec.isNotEmpty()) {
@@ -839,23 +842,15 @@ class ZaslonOdjemalec(
                 if (obvestilo != null) try { naObvestilo(obvestilo) } catch (_: Throwable) { }
                 continue
             }
-            if (vrsta != OKVIR_SLIKA) continue
+            if (vrstaOkvirja != OKVIR_SLIKA) continue
             // Z "au" zig velja za ves okvir (cela slika). Brez "au" ga ZigEnote da prvi rezini slike z meje tega
             // okvirja, ko gre v dekoder: zadnja enota caka na naslednjo zacetno kodo (N3).
             val zigS = vzemiZig(OKVIR_SLIKA, dolzina)
-            zigSlike = if (celeSlike) zigS?.zigMs else null
             preveriZastoj()
-            if (celeSlike && !hevc) {
-                // Okvir je cela slika: nastavitve (SPS, PPS) posebej, vse ostalo v ENEM medpomnilniku. Enota za
-                // enoto dekoder (izmerjeno: Qualcomm na Tab A9+) sliko zadrzi, dokler ne pride naslednja - ne ve,
-                // da je slika ze cela (pri mirnem zaslonu ~50 ms, pri gibanju en interval slike).
-                var od = zacetekNal(telo, 0)
-                while (od >= 0 && (vrstaNal(telo, od) == 7 || vrstaNal(telo, od) == 8)) {
-                    val naslednji = zacetekNal(telo, od + 3)
-                    posljiNal(kodek, telo, od, if (naslednji > 0) naslednji else telo.size)
-                    od = naslednji
-                }
-                if (od >= 0) posljiNal(kodek, telo, od, telo.size)
+            if (vnosnaNit != null) {
+                napakaVnosa.get()?.let { throw it }
+                if (!vrsta.dodaj(VrstaSlik.Slika(telo, zigS?.zigMs, vsebujeKljucno(telo, 0, telo.size)), SystemClock.elapsedRealtime()))
+                    zahtevajKljucni(ZaslonKljucniOkvir.Razlog.IZGUBA_PAKETA)
                 // Izris vodi izhodna nit (spodaj): sliko pokaze takoj, ko jo dekoder naredi.
                 val zdajC = SystemClock.elapsedRealtime()
                 if (zdajC - zadnjePorocilo >= 1000) {
@@ -868,6 +863,7 @@ class ZaslonOdjemalec(
                 }
                 continue
             }
+            zigSlike = if (celeSlike) zigS?.zigMs else null
             val prejOstanek = ostanek.size
             ostanek = ZaslonOstanek.dodaj(ostanek, telo)
             val meja = ostanek.size - telo.size
@@ -908,43 +904,73 @@ class ZaslonOdjemalec(
             }
         }
         } finally {
+            vnosTece = false
+            vrsta.zapri()
+            vnosnaNit?.interrupt()
+            // Dekoder se sprosti po vrnitvi: nit ga dotlej ne sme vec uporabljati.
+            try { vnosnaNit?.join(KONEC_VNOSA_MS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
             izhodnaNit?.interrupt()
             izhodnaNit = null
         }
+    }
+
+    /**
+     * Cela slika H.264: nastavitve (SPS, PPS) posebej, vse ostalo v ENEM medpomnilniku. Enota za enoto dekoder
+     * (izmerjeno: Qualcomm na Tab A9+) sliko zadrzi, dokler ne pride naslednja - ne ve, da je slika ze cela (pri
+     * mirnem zaslonu ~50 ms, pri gibanju en interval slike).
+     */
+    private fun vDekoder(kodek: MediaCodec, telo: ByteArray) {
+        var od = zacetekNal(telo, 0)
+        while (od >= 0 && (vrstaNal(telo, od) == 7 || vrstaNal(telo, od) == 8)) {
+            val naslednji = zacetekNal(telo, od + 3)
+            posljiNal(kodek, telo, od, if (naslednji > 0) naslednji else telo.size)
+            od = naslednji
+        }
+        if (od >= 0) posljiNal(kodek, telo, od, telo.size)
     }
 
     /** Vse, kar je dekoder ze naredil, takoj na zaslon. */
     @Synchronized
     private fun izprazni(kodek: MediaCodec, prvicCakajUs: Long = 0L) {
         var cakaj = prvicCakajUs
-        while (true) {
-            val i = kodek.dequeueOutputBuffer(info, cakaj)
-            cakaj = 0L
-            if (i < 0) break
-            val zdajSlika = SystemClock.elapsedRealtime()
-            zadnjaZakasnitev = zdajSlika - info.presentationTimeUs / 1000
-            // Kljucna slika po zahtevi gre na zaslon: uspeh za Presojevalca.
-            preveriKljucniIzris(info.presentationTimeUs)
-            // Samodejni zamik slike (sinhro): izris ob casu, ko zvok dohiti; brez zamika obstojeca pot spodaj.
+        pripravljene.clear()
+        try {
+            while (true) {
+                val i = kodek.dequeueOutputBuffer(info, cakaj)
+                cakaj = 0L
+                if (i < 0) break
+                val zdajSlika = SystemClock.elapsedRealtime()
+                zadnjaZakasnitev = zdajSlika - info.presentationTimeUs / 1000
+                // Kljucna slika po zahtevi gre na zaslon: uspeh za Presojevalca.
+                preveriKljucniIzris(info.presentationTimeUs)
+                if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                    // Koliko slik je bilo v dekoderju, ko je ta prisla ven (vkljucno z njo): 1 = brez zadrzevanja.
+                    najvecVDekoderju = maxOf(najvecVDekoderju, (slikNoter - slikVen).toInt())
+                    slikVen++
+                    vsotaZakasnitev += zadnjaZakasnitev
+                }
+                // Meritev: prva prava slika (ne nastavitve), poslana na zaslon z render=true.
+                if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
+                    casPrvaPrikazana.compareAndSet(false, true)) cas("prva_slika_prikazana", "velikost=${info.size}")
+                pripravljene.add(i)
+                slik++
+                imaSliko = true
+                if (zadnjaSlika != 0L && zdajSlika - zadnjaSlika > ZASTOJ_MS) zastojev++
+                zadnjaSlika = zdajSlika
+            }
+        } finally {
+            // Tudi ob napaki dekoderja sredi zanke: nevrnjeni medpomnilniki bi ga ustavili.
+            // Sunek (vec dekodiranih slik hkrati): na zaslon gredo samo zadnje, sicer bi se zaostanek vlekel sliko za sliko.
+            val izpusceni = ZaslonVhod.izpusti(pripravljene.size)
             val zamik = zamikSlikeMs
-            if (zamik > 0L) {
-                izrisiZZamikom(kodek, i, zdajSlika, zamik)
-                continue
+            pripravljene.forEachIndexed { n, i ->
+                when {
+                    n < izpusceni -> kodek.releaseOutputBuffer(i, false)
+                    // Samodejni zamik slike (sinhro): izris ob casu, ko zvok dohiti.
+                    zamik > 0L -> kodek.releaseOutputBuffer(i, System.nanoTime() + zamik * 1_000_000L)
+                    else -> kodek.releaseOutputBuffer(i, true)
+                }
             }
-            if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                // Koliko slik je bilo v dekoderju, ko je ta prisla ven (vkljucno z njo): 1 = brez zadrzevanja.
-                najvecVDekoderju = maxOf(najvecVDekoderju, (slikNoter - slikVen).toInt())
-                slikVen++
-                vsotaZakasnitev += zadnjaZakasnitev
-            }
-            // Meritev: prva prava slika (ne nastavitve), poslana na zaslon z render=true.
-            val casPrava = info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
-            kodek.releaseOutputBuffer(i, true)
-            if (casPrava && casPrvaPrikazana.compareAndSet(false, true)) cas("prva_slika_prikazana", "velikost=${info.size}")
-            slik++
-            imaSliko = true
-            if (zadnjaSlika != 0L && zdajSlika - zadnjaSlika > ZASTOJ_MS) zastojev++
-            zadnjaSlika = zdajSlika
         }
     }
 
@@ -1005,7 +1031,7 @@ class ZaslonOdjemalec(
      * izpustimo: pri dolgi skupini slik (kljucna slika na 10 s) bi izpuscena enota pokvarila sliko do naslednje kljucne.
      */
     private fun vhodniMedpomnilnik(kodek: MediaCodec): Int {
-        return ZaslonVhod.cakaj({ tece }, { kodek.dequeueInputBuffer(10_000) },
+        return ZaslonVhod.cakaj({ tece && vnosTece }, { kodek.dequeueInputBuffer(10_000) },
             { izhodnaNit?.isAlive == true }, { izprazni(kodek) })
     }
 
@@ -1045,6 +1071,8 @@ class ZaslonOdjemalec(
     private companion object {
         /** Izhodna nit caka na dekodirano sliko najvec toliko (mikrosekunde), nato preveri, ali seja se tece. */
         const val IZHOD_CAKAJ_US = 50_000L
+        /** Konec seje: najdaljse cakanje na nit vnosa (dequeueInputBuffer caka najvec 10 ms). */
+        const val KONEC_VNOSA_MS = 500L
         /** Najdaljsa tisina povezave, preden jo razglasimo za prekinjeno. */
         const val TISINA_MS = 10_000
         /** Presledek med zaporednima slikama, ki ga oko pri 60 slikah na sekundo ze zazna kot zatik. */
