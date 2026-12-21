@@ -44,8 +44,9 @@ object TokIzbira {
     private val EAC3 = Regex("\\bddp|dd\\+|e-?ac-?3|atmos")
     private val ATMOS = Regex("\\batmos\\b")
     private val AC3 = Regex("\\bdd[ .]?[257]|\\bac-?3\\b|dolby digital")
-    // Slab posnetek ali izdaja z vzzganim zigom spletne strani (lastnik 17. 12. 2026: CinemaCity.rip): za cisto izdajo.
+    // Slab posnetek ali izdaja z vzzganim zigom spletne strani ali stavnice (lastnik 17. 12.: CinemaCity.rip, 21. 12. 2026: 1xBet): za cisto izdajo.
     private val SLAB = Regex("\\b(cam|hdcam|camrip|ts|hdts|telesync|tc|telecine|scr|screener|cinema ?city)\\b")
+    private val STAVNICA = Regex("(?<![a-z0-9])(1x[ .-]?bet|melbet|mostbet)(?![a-z0-9])")
     private val VELIKOST = Regex("(\\d+(?:[.,]\\d+)?)\\s*(gb|gib|mb|mib)")
     private val SEJALCI = Regex("(?:\uD83D\uDC64|seed(?:er)?s?\\s*[:=]?)\\s*(\\d{1,6})")
 
@@ -150,6 +151,10 @@ object TokIzbira {
     /** Koliko sejalcev navaja opis torrenta ("👤 123", "Seeders: 12"); -1 = opis tega ne pove. */
     fun sejalci(besedilo: String): Int = SEJALCI.find(besedilo.lowercase())?.groupValues?.get(1)?.toIntOrNull() ?: -1
 
+    /** Opis toka z oznako stavnice, ce jo pove samo ime datoteke. Drugega iz imena ne beremo (».ts« bi pomenil kino). */
+    fun sStavnico(besedilo: String, datoteka: String): String =
+        STAVNICA.find(datoteka.lowercase())?.let { "$besedilo ${it.value}" } ?: besedilo
+
     fun opisi(besedilo: String): Opis {
         val t = besedilo.lowercase()
         val visina = when {
@@ -163,7 +168,7 @@ object TokIzbira {
             if (m.groupValues[2].startsWith("m")) n / 1024.0 else n
         } ?: 0.0
         val hevc = HEVC.containsMatchIn(t); val hdr = HDR.containsMatchIn(t); val dv = DV.containsMatchIn(t)
-        return Opis(visina, hevc, AV1.containsMatchIn(t), hdr, dv, zvok, SLAB.containsMatchIn(t), gb,
+        return Opis(visina, hevc, AV1.containsMatchIn(t), hdr, dv, zvok, SLAB.containsMatchIn(t) || STAVNICA.containsMatchIn(t), gb,
             ATMOS.containsMatchIn(t), desetbitni = hevc && (BIT10.containsMatchIn(t) || hdr || dv))
     }
 

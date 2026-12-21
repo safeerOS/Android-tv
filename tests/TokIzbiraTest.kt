@@ -21,6 +21,16 @@ fun main() {
     check(zaTelefon.first() == tokovi[2]) { zaTelefon.first() }
     check(zaTelefon.indexOf(tokovi[3]) < zaTelefon.indexOf(tokovi[0])) { "720p z zvokom pred 4K brez zvoka" }
     check(zaTelefon.indexOf(tokovi[4]) > zaTelefon.indexOf(tokovi[2]))
+    // Stavnica, vzgana v sliko (lastnik 21. 12. 2026: reklama pred filmom in napis 1xBet): cista izdaja ima prednost, tudi nizja.
+    for (stavnica in listOf("1XBET", "_1xBet_", "MELBET", "Mostbet")) {
+        val znamka = "Torrent 1080p [2.0 GB] FILM.2026.1080p.WEB-DL.$stavnica.mkv"
+        check(TokIzbira.opisi(znamka).slabPosnetek) { stavnica }
+        check(TokIzbira.uredi(listOf(znamka, "Torrent 720p [1.2 GB] FILM.2026.720p.WEB-DL.AAC.H.264.mkv"), { it }, telefon).last() == znamka) { stavnica }
+    }
+    // Stavnica je lahko samo v imenu datoteke; koncnica .ts v njem ne sme pomeniti posnetka iz kina.
+    check(TokIzbira.opisi(TokIzbira.sStavnico("Film 1080p", "FILM.2026.1XBET.ts")).slabPosnetek)
+    check(!TokIzbira.opisi(TokIzbira.sStavnico("Film 1080p", "FILM.2026.ts")).slabPosnetek)
+    check(!TokIzbira.opisi("Torrent 1080p Alphabet.2026.1080p.WEB-DL.mkv").slabPosnetek)
     // Izdaja z vzzganim zigom spletne strani (lastnik 17. 12. 2026, CinemaCity.rip) je za cisto izdajo, a ostane na voljo.
     val zig = "Torrent 1080p [2.0 GB] FILM.2026.1080p.WEB-DL.DD5.1.CinemaCity.mkv"
     val cisto = "Torrent 720p [1.2 GB] FILM.2026.720p.WEB-DL.DD5.1.mkv"

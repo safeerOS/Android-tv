@@ -9576,7 +9576,7 @@ class GlasbaActivity : OsActivity() {
 
     /** Izdaje Usenet v vrstnem redu samodejne izbire (kakovost za to napravo, hitrost povezave, [UsenetPravila.zaSamodejno]). */
     private fun usenetKandidati(sk: Jamendo.Skladba, tokovi: List<Stremio.Tok>): List<Stremio.Tok> {
-        val opis = { t: Stremio.Tok -> t.ime + " " + t.opis }
+        val opis = { t: Stremio.Tok -> TokIzbira.sStavnico(t.ime + " " + t.opis, t.imeDatoteke) }
         val zelen = if (sk.video) TokIzbira.zeleniJezik(sk.language) else ""
         val hitrost = HitrostPovezave.hitrost(this)
         val minut = KakovostPravila.minut(sk.season > 0 || sk.episode > 0)
@@ -10088,7 +10088,7 @@ class GlasbaActivity : OsActivity() {
                 if (!sk.video && !rocno) {
                     val naprej = seznam.drop(k).take(40)
                     val niti = naprej.map { x -> iskanjeDelavec.submit<List<Stremio.Tok>> { tokoviZa(x) } }
-                    val opis = { t: Stremio.Tok -> t.ime + " " + t.opis }
+                    val opis = { t: Stremio.Tok -> TokIzbira.sStavnico(t.ime + " " + t.opis, t.imeDatoteke) }
                     // Neposredna povezava ni roj (sejalci ne stejejo); Webtor prenasa iz roja.
                     fun najboljsi(t: List<Stremio.Tok>) = TokIzbira.uredi(t.filter { it.vrsta == "url" }, opis, zmoznostiNaprave, { it.url },
                         roj = { it.vir == WebtorPravila.VIR }, dodatek = { it.dodatek }).firstOrNull()
@@ -12028,7 +12028,7 @@ class GlasbaActivity : OsActivity() {
                 else -> razresiSplet(SpletniVir.enota(t.url, naslov, "", sk.slika, true))
             }
         }
-        val opis = { t: Stremio.Tok -> t.ime + " " + t.opis }
+        val opis = { t: Stremio.Tok -> TokIzbira.sStavnico(t.ime + " " + t.opis, t.imeDatoteke) }
         // Rok veljavnosti povezave steje pri vrstnem redu (TokIzbira.veljaSe): potekla povezava je zadnja.
         val zdajS = System.currentTimeMillis() / 1000
         // Jezik zvoka (lastnik, 10. 10. 2026): film v anglescini, slovenski film v slovenscini - sinhronizacija v tujem
