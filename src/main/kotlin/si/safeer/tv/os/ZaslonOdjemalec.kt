@@ -111,6 +111,8 @@ class ZaslonOdjemalec(
     private var nit: Thread? = null
     @Volatile private var vticnica: Socket? = null
     @Volatile private var izhod: OutputStream? = null
+    /** Nit, ki prazni izhod dekoderja (samo cele slike H.264); dokler zivi, ga bralna nit ne prazni ([ZaslonVhod]). */
+    @Volatile private var izhodnaNit: Thread? = null
     private var zvocnik: AudioTrack? = null
 
     /** Rocni zamik zvoka (ms, + = zvok kasneje); nastavi ga zaslon iz shranjene izbire za ta zaslon. */
@@ -786,7 +788,7 @@ class ZaslonOdjemalec(
         zacetekSejeMs = SystemClock.elapsedRealtime()
         // Cele slike (H.264): izhod dekoderja prazni svoja nit, ki na dekoder caka - sicer slika, ki se dekodira
         // dlje od trenutka branja, pride na zaslon sele ob naslednjem okvirju z omrezja (izmerjeno ~50 ms).
-        val izhodnaNit = if (celeSlike && !hevc) Thread({
+        izhodnaNit = if (celeSlike && !hevc) Thread({
             try {
                 while (tece) izprazni(kodek, IZHOD_CAKAJ_US)
             } catch (_: Throwable) { }   // dekoder je ustavljen: seja se konca drugje
@@ -907,6 +909,7 @@ class ZaslonOdjemalec(
         }
         } finally {
             izhodnaNit?.interrupt()
+            izhodnaNit = null
         }
     }
 
@@ -1002,12 +1005,8 @@ class ZaslonOdjemalec(
      * izpustimo: pri dolgi skupini slik (kljucna slika na 10 s) bi izpuscena enota pokvarila sliko do naslednje kljucne.
      */
     private fun vhodniMedpomnilnik(kodek: MediaCodec): Int {
-        while (tece) {
-            val i = kodek.dequeueInputBuffer(10_000)
-            if (i >= 0) return i
-            izprazni(kodek)
-        }
-        return -1
+        return ZaslonVhod.cakaj({ tece }, { kodek.dequeueInputBuffer(10_000) },
+            { izhodnaNit?.isAlive == true }, { izprazni(kodek) })
     }
 
     private fun vrstaNal(b: ByteArray, zacetek: Int): Int {
