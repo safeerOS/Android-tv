@@ -131,8 +131,36 @@ fun main() {
     // Zunanji pregled 3. 11. 2026: film iz vrste ne gre v Media3 kot zvok (itag 140/251), 403 odpre stran vedno.
     preveriEnako("video YouTube iz vrste: spletna stran (slika)", YoutubeVrstaPravila.Pot.SPLETNA_STRAN, P.pot(jeYoutube = true, video = true, naZvocniku = false, znanoNe = false))
     preveriEnako("403 pri posnetku YouTube: spletna stran", true, P.tokZavrnjen(403, jeYoutube = true))
-    preveriEnako("vgradni okvir brez polozaja: polna stran watch", true, P.poZastojuPolnaStran(vgradno = true))
-    preveriEnako("polna stran brez polozaja: naprej kot doslej", false, P.poZastojuPolnaStran(vgradno = false))
+    // Lastnik 21. 12. 2026 (TV): vgrajeni predvajalnik se je sredi skladbe ustavil sam (44 s, 46 s), polna stran je skladbo
+    // odigrala do konca - polna stran je prva, vgrajeni predvajalnik je rezerva, nato samo zvok.
+    preveriEnako("polna stran obstane: rezerva je vgrajeni predvajalnik", true, P.poZastojuVgradna(vgradnaPoskusena = false, imaVgradno = true))
+    preveriEnako("vgrajeni je ze poskusen: brez zanke", false, P.poZastojuVgradna(vgradnaPoskusena = true, imaVgradno = true))
+    preveriEnako("stran brez vgrajenega predvajalnika: naprej", false, P.poZastojuVgradna(vgradnaPoskusena = false, imaVgradno = false))
+    preveriEnako("strani ne gresta: samo zvok", true, P.rezervaZvok(smeKotZvok = true, znanoNe = false, zePoskusena = false))
+    preveriEnako("zvok je ze poskusen: brez zanke", false, P.rezervaZvok(smeKotZvok = true, znanoNe = false, zePoskusena = true))
+    preveriEnako("film ne gre kot zvok", false, P.rezervaZvok(smeKotZvok = false, znanoNe = false, zePoskusena = false))
+    preveriEnako("znano, da toka ni: naprej", false, P.rezervaZvok(smeKotZvok = true, znanoNe = true, zePoskusena = false))
+    fun izginotje(vararg porocila: Pair<Long, Long>, zelja: Boolean = true) = YoutubeVrstaPravila.Izginotje().apply {
+        porocila.forEach { (zdaj, t) -> porocilo(t, zelja, zdaj) } }
+    izginotje(1_000L to 5_000L, 2_000L to 0L).let {
+        preveriEnako("izginil 2 s: se ne", false, it.velja(4_000L, zvokIgra = false))
+        preveriEnako("medij je sredi skladbe izginil 3 s: ukrepaj", true, it.velja(5_000L, zvokIgra = false))
+        preveriEnako("stanje je izginilo, zvok pa igra: ne", false, it.velja(60_000L, zvokIgra = true))
+        it.novDokument(); it.porocilo(0L, true, 6_000L)
+        preveriEnako("nova stran se se nalaga: poln rok, ne 3 s", false, it.velja(14_000L, zvokIgra = false))
+        preveriEnako("zadnje mesto ostane po menjavi strani", 5_000L, it.zadnjeMesto)
+        it.porocilo(6_000L, true, 15_000L); it.porocilo(0L, true, 16_000L)
+        preveriEnako("tudi rezerva se je ustavila", true, it.velja(19_000L, zvokIgra = false))
+    }
+    preveriEnako("nikoli ni igral: velja obicajni rok", false, izginotje(1_000L to 0L).velja(60_000L, zvokIgra = false))
+    preveriEnako("medij je spet tu: ne", false, izginotje(1_000L to 5_000L, 2_000L to 0L, 3_000L to 6_000L).velja(60_000L, zvokIgra = false))
+    izginotje(1_000L to 5_000L, 2_000L to 0L).let {
+        it.porocilo(0L, false, 3_000L); it.porocilo(0L, true, 90_000L)
+        preveriEnako("po dolgi pavzi: rok tece znova", false, it.velja(91_000L, zvokIgra = false))
+    }
+    preveriEnako("rezerva po zavrnjenem toku: mesto zvoka, ne 0", 120, P.nadaljujSek(zadnjeMestoMs = 0L, zvokMs = 0L, cakajoceMs = 120_000L))
+    preveriEnako("nadaljuj od javljenega mesta, ne od vsote zvoka", 46, P.nadaljujSek(zadnjeMestoMs = 46_400L, zvokMs = 90_000L))
+    preveriEnako("mesto ni znano: vsota zvoka", 44, P.nadaljujSek(zadnjeMestoMs = 0L, zvokMs = 44_700L))
     preveriEnako("stran v ozadju stoji: premor", true, P.ozadjeStoji(zelja = true, igralObOdhodu = true, polozajObOdhodu = 61_000, polozajZdaj = 61_000, odOdhodaMs = 6_000))
     preveriEnako("stran v ozadju igra: naprej", false, P.ozadjeStoji(zelja = true, igralObOdhodu = true, polozajObOdhodu = 61_000, polozajZdaj = 66_500, odOdhodaMs = 6_000))
     preveriEnako("se nalaga ob odhodu: ni premora", false, P.ozadjeStoji(zelja = true, igralObOdhodu = false, polozajObOdhodu = 0, polozajZdaj = 0, odOdhodaMs = 9_000))
@@ -186,10 +214,6 @@ fun main() {
     preveriEnako("zvok manj kot 5 s: od zacetka", 0, P.nadaljujOdSek(4_999L))
     preveriEnako("negativno (napaka): od zacetka", 0, P.nadaljujOdSek(-7L))
     preveriEnako("meja 4 h", 14400, P.nadaljujOdSek(30L * 3600_000L))
-    preveriEnako("YouTube povezava dobi &t", "https://m.youtube.com/watch?v=Ehv6uhIGXdI&t=45s", P.povezavaOd("https://m.youtube.com/watch?v=Ehv6uhIGXdI", 45))
-    preveriEnako("sek 0: nespremenjeno", "https://m.youtube.com/watch?v=abc", P.povezavaOd("https://m.youtube.com/watch?v=abc", 0))
-    preveriEnako("ze ima t=: nespremenjeno", "https://m.youtube.com/watch?v=abc&t=9s", P.povezavaOd("https://m.youtube.com/watch?v=abc&t=9s", 45))
-    preveriEnako("druga stran: nespremenjeno", "https://primer.si/video.m3u8", P.povezavaOd("https://primer.si/video.m3u8", 45))
     println(if (napak == 0) "VSE OK" else "NAPAK: $napak")
     if (napak > 0) kotlin.system.exitProcess(1)
 }

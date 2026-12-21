@@ -735,13 +735,17 @@ class GlasbaStoritev : Service() {
                 // Uporabnik je medtem izbral kaj drugega (vrsta ali posamezna skladba): ta izid ne velja vec.
                 if (moj != zetonVrste || primerek !== this || izbrano != izbir) return@post
                 if (tok == null) { zacniSplet(spletna, true); return@post }
-                Log.i("SafeerOsMedia", "stopnja=1 uspeh=Media3 youtube itag=${tok.itag}")
-                // Tok zahtevamo z istim User-Agent, s katerim smo naslov dobili (kot posrednik zvocnika).
-                SpletniVir.zapomniGlaveToka(tok.url, mapOf("User-Agent" to YoutubeZvokPravila.UA))
                 zaporedniZastoji = 0
-                nalozi(listOf(sk.copy(zvok = tok.url, mime = tok.mime, video = false)), 0, null)
+                igrajYoutubeZvok(sk, tok)
             }
         }.apply { name = "Safeer-youtube-zvok-vrsta"; start() }
+    }
+
+    private fun igrajYoutubeZvok(sk: Jamendo.Skladba, tok: YoutubeZvokPravila.Tok) {
+        Log.i("SafeerOsMedia", "stopnja=1 uspeh=Media3 youtube itag=${tok.itag}")
+        // Tok zahtevamo z istim User-Agent, s katerim smo naslov dobili (kot posrednik zvocnika).
+        SpletniVir.zapomniGlaveToka(tok.url, mapOf("User-Agent" to YoutubeZvokPravila.UA))
+        nalozi(listOf(sk.copy(zvok = tok.url, mime = tok.mime, video = false)), 0, null)
     }
 
     /** Napake predvajalnika zapored (lastnik 27. 10. 2026: preskakovanje brez konca); nic, ko kaj zaigra. */
@@ -750,12 +754,36 @@ class GlasbaStoritev : Service() {
     /** Naloga 113: koliko spletnih strani je zapored obstalo (rok brez predvajanja); nic, ko kaj zaigra. */
     private var zaporedniZastoji = 0
 
+    /** Skladba, pri kateri je bila rezerva »samo zvok« po zastoju strani ze poskusena (brez zanke stran - zvok - stran). */
+    private var zvokPoskusen = ""
+
     /**
      * Naloga 113: spletna stran posnetka v roku ni zacela igrati. Uporabnik izve, katera skladba ne gre in da gre vrsta
      * naprej; razlog ni trajen (stran lahko drugic dela), zato ga ne zapisemo kot trajnega.
      */
     private fun zastojSpletneStrani(s: SpletniIgralec, sk: Jamendo.Skladba) {
         if (spletni !== s) return
+        // Lastnik 21. 12. 2026: ne polna stran ne vgradni predvajalnik ne igrata - ista skladba kot zvok, z istega mesta.
+        if (YoutubeVrstaPravila.rezervaZvok(zvokIzVidea(sk), YoutubeZvok.znanoNe(sk), zvokPoskusen == sk.id)) {
+            zvokPoskusen = sk.id
+            val cakajoce = zacetekSpleta?.takeIf { it.first == sk.id }?.second ?: 0L
+            zacetekSpleta = null
+            val od = s.nadaljujSek(cakajoce)
+            Thread {
+                val tok = try { YoutubeZvok.razresi(this, sk) } catch (e: Exception) {
+                    Log.i("SafeerOsMedia", "youtube: rezerva zvok ne gre (${(e as? YoutubeZvok.NiToka)?.razlog ?: e.javaClass.simpleName})")
+                    null
+                }
+                android.os.Handler(mainLooper).post {
+                    if (spletni !== s || primerek !== this) return@post
+                    if (tok == null) { zastojSpletneStrani(s, sk); return@post }
+                    val igraj = s.zeliIgrati && Zvocniki.aktivni == null
+                    igrajYoutubeZvok(sk, tok)
+                    exo?.let { if (od > 0) it.seekTo(od * 1000L); it.playWhenReady = igraj }
+                }
+            }.apply { name = "Safeer-youtube-zvok-rezerva"; start() }
+            return
+        }
         val imaNaslednjo = spletnaVrsta.size > spletniIndeks + 1
         val naprej = YoutubeVrstaPravila.naprejPoZastoju(zaporedniZastoji, imaNaslednjo)
         zaporedniZastoji++
@@ -1306,7 +1334,7 @@ class GlasbaStoritev : Service() {
         s.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Naloga 109: skladba igra - star zapis, da ne deluje, ne velja vec.
-                if (isPlaying) { NedelujoceSkladbe.pozabi(this@GlasbaStoritev, sk.id); zaporedniZastoji = 0 }
+                if (isPlaying) { NedelujoceSkladbe.pozabi(this@GlasbaStoritev, sk.id); zaporedniZastoji = 0; zvokPoskusen = "" }
                 // Nadaljevanje po zvocniku: na mesto, kjer je zvocnik nehal - ko stran zares igra (prej bi skok izgubila).
                 val zacetek = zacetekSpleta
                 if (isPlaying && zacetek != null && zacetek.first == sk.id) { zacetekSpleta = null; s.seekTo(zacetek.second) }

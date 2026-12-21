@@ -47,7 +47,20 @@ preveri("nativno predvajanje: pogled ostane samo za LahkaStran", "obNativnemPred
 preveri("pool: obNativnem po LahkiPoolPravila (tudi najet pogled)", "LahkiPoolPravila.obdrziObNativnem(" in pool and "izrisovalnikPoPredvajanju = true; return" not in pool)
 preveri("pool: med polnim pogonom ne najema", "LahkiPoolPravila.smeNajeti(" in pool)
 preveri("SpletniIgralec: po unicenju koncaj izrisovalnik", "LahkiWebViewPool.poUnicenju(" in s)
-preveri("SpletniIgralec: vgradni zastoj nalozi polno stran", "YoutubeVrstaPravila.poZastojuPolnaStran(vgradno)" in s)
+i = s.find("if (samodejnoNalozi) {")
+zagon = s[i:s.find("private fun preveriVgradno", i)]
+preveri("SpletniIgralec: skladba se zacne na polni strani", "pogled.loadUrl(sk.povezava)" in zagon and "loadDataWithBaseURL" not in zagon)
+preveri("SpletniIgralec: zastoj polne strani odpre vgrajeni predvajalnik", "YoutubeVrstaPravila.poZastojuVgradna(" in s)
+preveri("SpletniIgralec: napaka vgrajenega ne vrne na polno stran (zanka)", re.search(r"private fun preveriVgradno\(\) \{(?:(?!loadUrl).)*?javiZastoj\(\)(?:(?!loadUrl).)*?override fun getState", s, re.S) is not None)
+preveri("SpletniIgralec: medij, ki sredi skladbe izgine", "izginotje.velja(" in s and "izginotje.porocilo(" in s)
+preveri("SpletniIgralec: nova stran ponastavi izginotje", re.search(r"izginotje\.novDokument\(\).*?pogled\.loadDataWithBaseURL", s, re.S) is not None)
+preveri("SpletniIgralec: izginotje samo pri YouTubu in ne ob koncu skladbe", "vgradna != null && koncano == 0 && izginotje.velja(" in s)
+preveri("rezerva zvok: nadaljuje na mestu po 403 in ga porabi", "cakajoce" in g and "zacetekSpleta = null" in g[g.find("private fun zastojSpletneStrani("):g.find("private fun naZvocnikVVrsti")])
+preveri("rezerva zvok: ko stran igra, je spet na voljo", re.search(r"if \(isPlaying\) \{ NedelujoceSkladbe\.pozabi\([^\n]*zvokPoskusen = \"\"", g) is not None)
+i = g.find("private fun zastojSpletneStrani(")
+z = g[i:g.find("private fun naZvocnikVVrsti", i)]
+preveri("rezerva zvok: igra po uporabnikovi zelji, ne po stanju ustavljene strani", "val igraj = s.zeliIgrati" in z)
+preveri("zastoj strani: samo zvok pred oznako NI_TOKA in preskokom", 0 <= z.find("YoutubeVrstaPravila.rezervaZvok(") < z.find("NedelujoceSkladbe.zapomni("))
 preveri("SpletniIgralec: uradni ukaz IFrame API", "event:'command'" in s and "enablejsapi=1" in (OS / "SpletniIgralec.kt").read_text(encoding="utf-8"))
 preveri("SpletniIgralec: straza ozadja", "YoutubeVrstaPravila.ozadjeStoji(" in s)
 # Neodvisni pregled 4. 11. 2026

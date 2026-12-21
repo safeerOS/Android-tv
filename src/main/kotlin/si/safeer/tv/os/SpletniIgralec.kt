@@ -182,22 +182,39 @@ open class SpletniIgralec protected constructor(
     private fun preveriZastoj() {
         if (zastojJavljen || obZastoju == null || nalozenoOd == 0L) return
         val zdaj = SystemClock.uptimeMillis()
-        if (!YoutubeVrstaPravila.zastoj(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno.igra(zdaj),
+        val od = nadaljujSek()
+        val vgradna = vgradnaStran(sk.povezava, od)
+        val izginil = vgradna != null && koncano == 0 && izginotje.velja(zdaj, zvokIgra())
+        if (!izginil && !YoutubeVrstaPravila.zastoj(zdaj - nalozenoOd, polozaj, pripravljeno, zelja, nepreverjeno.igra(zdaj),
                 nepreverjeno.dolgIgra(zdaj), nepreverjeno.trajanjeDolgo(), nepreverjeno.tekMs(), zvokIgra())) return
-        if (YoutubeVrstaPravila.poZastojuPolnaStran(vgradno)) {
-            // Pregled 3. 11. 2026: okvir v roku ni dal polozaja - polna stran watch?v= v isti pogled (nov rok).
-            vgradno = false
+        Log.i("SafeerOsMedia", "spletni igralec: ${if (vgradno) "vgradni predvajalnik" else "stran"} " +
+            "${if (izginil) "se je ustavila sama" else "ne igra"} pri $od s (zvok=${zvokIgra()}, znak=${nepreverjeno.igra(zdaj)})")
+        if (vgradna != null && YoutubeVrstaPravila.poZastojuVgradna(vgradno, imaVgradno = true)) {
+            // Vgradni predvajalnik tece v okvirju nase prazne strani (kot na vsaki spletni strani, ki vgradi
+            // posnetek): okvir ve, kdo ga vgrajuje, zato ga izdajatelj ne zavrne.
+            vgradno = true
             nalozenoOd = SystemClock.uptimeMillis()
-            Log.i("SafeerOsMedia", "vgradni predvajalnik brez polozaja v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s, polna stran (zvok=${zvokIgra()}, znak=${nepreverjeno.igra(zdaj)})")
-            val od = YoutubeVrstaPravila.nadaljujOdSek(zvokMs)
-            if (od > 0) Log.i("SafeerOsMedia", "polna stran nadaljuje od $od s (zvok je ze igral)")
-            pogled.loadUrl(YoutubeVrstaPravila.povezavaOd(sk.povezava, od))
+            izginotje.novDokument(); polozaj = 0L; pripravljeno = false
+            pogled.loadDataWithBaseURL(VGRADNA_OSNOVA, vgradna, "text/html", "utf-8", null)
             return
         }
+        javiZastoj()
+    }
+
+    private fun javiZastoj() {
+        if (zastojJavljen) return
         zastojJavljen = true
-        Log.i("SafeerOsMedia", "spletni igralec: stran ne zacne igrati v ${YoutubeVrstaPravila.ROK_ZASTOJA_MS / 1000} s - zastoj")
+        Log.i("SafeerOsMedia", "spletni igralec: zastoj")
         obZastoju?.invoke()
     }
+
+    private val izginotje = YoutubeVrstaPravila.Izginotje()
+
+    /** Uporabnikova zelja, ne stanje strani: ustavljena stran javi pavzo, rezerva pa mora igrati naprej. */
+    val zeliIgrati: Boolean get() = zelja
+
+    /** Mesto (s), od koder naj skladbo nadaljuje rezerva. */
+    fun nadaljujSek(cakajoceMs: Long = 0L): Int = YoutubeVrstaPravila.nadaljujSek(izginotje.zadnjeMesto, zvokMs, cakajoceMs)
 
     private val tik = object : Runnable {
         override fun run() {
@@ -215,6 +232,7 @@ open class SpletniIgralec protected constructor(
                 // N-E: samo znak, da okvir drugega izvora igra (brez vrednosti) - preklice zastoj, nic drugega.
                 if (o.optInt("u") == 1) nepreverjeno.znak(o.optDouble("ut", -1.0), o.optDouble("ud", 0.0), o.optDouble("uc", -1.0),
                     SystemClock.uptimeMillis())
+                izginotje.porocilo((o.optDouble("t", 0.0) * 1000).toLong(), zelja, SystemClock.uptimeMillis())
                 if (o.has("t")) {
                     pripravljeno = o.optInt("r") >= 2
                     polozaj = (o.optDouble("t", 0.0) * 1000).toLong()
@@ -237,33 +255,24 @@ open class SpletniIgralec protected constructor(
         }
     }
 
-    /** Stran igra v vgradnem predvajalniku izdajatelja (hitrejsi zacetek); ob napaki se vrnemo na polno stran. */
+    /** Igra vgradni predvajalnik izdajatelja - rezerva, ko polna stran obstane ([YoutubeVrstaPravila.poZastojuVgradna]). */
     private var vgradno = false
 
     init {
         ura.postDelayed(tik, 1_500)
         if (samodejnoNalozi) {
             nalozenoOd = SystemClock.uptimeMillis()
-            val vgradna = vgradnaStran(sk.povezava)
-            if (vgradna != null) {
-                vgradno = true
-                // Vgradni predvajalnik tece v okvirju nase prazne strani (kot na vsaki spletni strani, ki vgradi
-                // posnetek): okvir ve, kdo ga vgrajuje, zato ga izdajatelj ne zavrne.
-                pogled.loadDataWithBaseURL(VGRADNA_OSNOVA, vgradna, "text/html", "utf-8", null)
-            } else pogled.loadUrl(sk.povezava)
+            pogled.loadUrl(sk.povezava)
         }
     }
 
-    /** Lastnik posnetka vgradnje ne dovoli (ali predvajalnik javi napako): nalozimo polno stran posnetka. */
+    /** Lastnik posnetka vgradnje ne dovoli (ali predvajalnik javi napako): polna stran je ze obstala, zato naprej. */
     private fun preveriVgradno() {
         if (!vgradno || sproscen) return
         pogled.evaluateJavascript("(function(){return !!window.__safeerNapaka;})()") { r ->
             if (sproscen || !vgradno || r != "true") return@evaluateJavascript
-            vgradno = false
-            Log.i("SafeerOsMedia", "vgradni predvajalnik ni dovoljen, polna stran")
-            // Polna stran dobi svoj rok (naloga 113).
-            nalozenoOd = SystemClock.uptimeMillis()
-            pogled.loadUrl(sk.povezava)
+            Log.i("SafeerOsMedia", "vgradni predvajalnik ni dovoljen")
+            javiZastoj()
         }
     }
 
@@ -390,9 +399,9 @@ open class SpletniIgralec protected constructor(
 
         /**
          * Prazna stran z vgradnim predvajalnikom za stran posnetka (YouTube): samo predvajalnik, brez cele mobilne
-         * strani - zacne nekajkrat hitreje. Za druge strani null (nalozimo stran posnetka).
+         * strani; zacne pri [odSek]. Za druge strani null.
          */
-        internal fun vgradnaStran(stran: String): String? {
+        internal fun vgradnaStran(stran: String, odSek: Int = 0): String? {
             val u = try { java.net.URL(stran) } catch (_: Exception) { return null }
             val g = u.host.lowercase().removePrefix("www.").removePrefix("m.").removePrefix("music.")
             val id = when {
@@ -404,7 +413,7 @@ open class SpletniIgralec protected constructor(
             return "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<meta name=\"referrer\" content=\"strict-origin-when-cross-origin\"></head>" +
                 "<body style=\"margin:0;background:#000;overflow:hidden\">" +
-                "<iframe src=\"https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0&enablejsapi=1&origin=https%3A%2F%2Fsafeer.si\" " +
+                "<iframe src=\"https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0&enablejsapi=1&start=$odSek&origin=https%3A%2F%2Fsafeer.si\" " +
                 "allow=\"autoplay; encrypted-media; fullscreen\" referrerpolicy=\"strict-origin-when-cross-origin\" " +
                 "style=\"position:fixed;inset:0;width:100vw;height:100vh;border:0\"></iframe></body></html>"
         }

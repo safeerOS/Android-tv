@@ -156,11 +156,43 @@ object YoutubeVrstaPravila {
     fun tokZavrnjen(http: Int, jeYoutube: Boolean): Boolean = jeYoutube && (http == 403 || http == 410)
 
     /**
-     * Zunanji pregled 3. 11. 2026: vgradni predvajalnik (okvir youtube.com/embed) v roku ni dal polozaja - nalozimo polno
-     * stran watch?v= v isti pogled (en dokument, en predvajalnik), ne istega okvirja znova in ne naslednje skladbe.
-     * Zastoj polne strani gre naprej kot doslej ([zastoj], [naprejPoZastoju]).
+     * Lastnik 21. 12. 2026 (TV, glasba): vgradni predvajalnik (youtube.com/embed) se je sredi skladbe ustavil sam (44 s, 46 s),
+     * polna stran je isti skladbi odigrala do konca. Zato je polna stran prva, vgradni predvajalnik pa rezerva v istem pogledu,
+     * enkrat na skladbo; nato samo zvok ([rezervaZvok]) in sele potem naslednja ([naprejPoZastoju]).
      */
-    fun poZastojuPolnaStran(vgradno: Boolean): Boolean = vgradno
+    fun poZastojuVgradna(vgradnaPoskusena: Boolean, imaVgradno: Boolean): Boolean = imaVgradno && !vgradnaPoskusena
+
+    /** Nobena stran ne igra: posnetek YouTube, ki ni film ([GlasbaStoritev.zvokIzVidea]), gre enkrat v Media3 kot zvok. */
+    fun rezervaZvok(smeKotZvok: Boolean, znanoNe: Boolean, zePoskusena: Boolean): Boolean = smeKotZvok && !znanoNe && !zePoskusena
+
+    const val ROK_IZGINIL_MS = 3_000L
+
+    /**
+     * Medij je v tem dokumentu ze igral, nato ga na strani ni vec: ne cakamo [ROK_ZASTOJA_MS]. Zvok sistema pomeni, da manjka
+     * samo porocilo okvirja, ne skladba. Nov dokument dobi poln rok nalaganja, [zadnjeMesto] pa ostane za nadaljevanje.
+     */
+    class Izginotje {
+        var zadnjeMesto = 0L
+            private set
+        private var igral = false
+        private var od = 0L
+
+        fun novDokument() { igral = false; od = 0L }
+
+        fun porocilo(polozajMs: Long, zelja: Boolean, zdaj: Long) {
+            if (polozajMs > 0L) { zadnjeMesto = polozajMs; igral = true }
+            if (polozajMs > 0L || !zelja) od = 0L else if (igral && od == 0L) od = zdaj
+        }
+
+        fun velja(zdaj: Long, zvokIgra: Boolean): Boolean = od > 0L && !zvokIgra && zdaj - od >= ROK_IZGINIL_MS
+    }
+
+    /**
+     * Zacetek rezerve (s): zadnje mesto, ki ga je stran javila; ce ga ni, vsota zvoka ([nadaljujOdSek]). [cakajoceMs] = mesto,
+     * na katero stran se ni prisla (tok zavrnjen sredi skladbe).
+     */
+    fun nadaljujSek(zadnjeMestoMs: Long, zvokMs: Long, cakajoceMs: Long = 0L): Int =
+        nadaljujOdSek(maxOf(if (zadnjeMestoMs > 0L) zadnjeMestoMs else zvokMs, cakajoceMs))
 
     /**
      * 13. 12. 2026 (TV, 16:52 in 17:01): vgrajeni predvajalnik je skladbo ustavil sredi predvajanja (zvok ~45 s), stran pa ni javila
@@ -172,10 +204,6 @@ object YoutubeVrstaPravila {
         val s = (aktivniMs.coerceAtLeast(0L) / 1000L).coerceAtMost(4 * 3600L).toInt()
         return if (s < 5) 0 else s
     }
-
-    /** Povezava strani YouTube s pozicijo; druge povezave ostanejo nespremenjene. */
-    fun povezavaOd(url: String, sek: Int): String =
-        if (sek <= 0 || !url.contains("youtube.com/watch") || Regex("[?&]t=").containsMatchIn(url)) url else "$url&t=${sek}s"
 
     /** Toliko casa po odhodu z zaslona predvajanja mora polozaj strani narasti, sicer stran v ozadju stoji. */
     const val ROK_OZADJA_MS = 5_000L
