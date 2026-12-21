@@ -95,5 +95,15 @@ fun main() {
     preveri("brez soglasja izklopljeno", P.stanjeVrstice(false, true) == P.VRSTICA_IZKLOP)
     preveri("soglasje in potrjen kljuc: vklopljeno", P.stanjeVrstice(true, false) == P.VRSTICA_VKLOP)
     preveri("soglasje, kljuc preklican: potrebna potrditev", P.stanjeVrstice(true, true) == P.VRSTICA_POTRDI)
+    // 21. 12. 2026: TV aplikaciji dovoli zapreti samo sebe (killBackgroundProcesses tujih zavrne) - nase se zaprejo same.
+    preveri("brskalnik se zapre sam, ko Link vodi Safeer OS", P.zapreSeSama("si.safeer.tv", "si.safeer.os"))
+    preveri("brskalnik, ki vodi Link in Scit, ostane", !P.zapreSeSama("si.safeer.tv", "si.safeer.tv"))
+    preveri("tuja aplikacija in zaganjalnik nista samozaprtje", !P.zapreSeSama("com.streamnexus.tv", null) && !P.zapreSeSama("si.safeer.os", "si.safeer.tv"))
+    preveri("skrita aplikacija brez dela se zapre", P.smemSeZapreti(0, 400, 1_500L))
+    preveri("vidna aplikacija ostane", !P.smemSeZapreti(1, 400, 1_500L))
+    preveri("storitev (predvajanje, prenos, Link) ostane", !P.smemSeZapreti(0, 125, 1_500L) && !P.smemSeZapreti(0, 399, 1_500L))
+    preveri("zastarela prosnja ne zapre pravkar odprte aplikacije", !P.smemSeZapreti(0, 400, P.PROSNJA_VELJA_MS + 1) && !P.smemSeZapreti(0, 400, -1L))
+    // 21. 12. 2026: dnevnik je pisal »zaprto«, TV pa je zapiranje zavrnil (StreamNexus je tekel naprej).
+    preveri("brez potrditve sistema dnevnik ne trdi »zaprto«", "zaprto" !in P.zapisZapiranja(false) && P.zapisZapiranja(true) == "zaprto")
     if (napak == 0) println("AdbLokalnoPravilaTest: OK") else { println("Napak: $napak"); kotlin.system.exitProcess(1) }
 }

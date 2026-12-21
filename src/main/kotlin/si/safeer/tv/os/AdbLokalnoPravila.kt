@@ -92,6 +92,24 @@ object AdbLokalnoPravila {
     fun smemoNadaljevati(odhodiObZacetku: Long, odhodiZdaj: Long, vnosiObZacetku: Long = 0L, vnosiZdaj: Long = 0L): Boolean =
         odhodiZdaj == odhodiObZacetku && vnosiZdaj == vnosiObZacetku
 
+    /**
+     * Nase aplikacije, ki se na prosnjo Safeer OS zaprejo same ([Samozaprtje]). TV 21. 12. 2026 (services.jar, Android 11,
+     * varnostni popravek 2025-10): killBackgroundProcesses aplikaciji dovoli zapreti samo sebe, tuje zavrne z »Invalid
+     * packageName«. Tista, ki vodi Link in Scit naprave ([lastnikLinka]), ostane.
+     */
+    fun zapreSeSama(paket: String, lastnikLinka: String?): Boolean = paket in SAMOZAPRTJE && paket != lastnikLinka
+    private val SAMOZAPRTJE = setOf("si.safeer.tv", "si.safeer.player")
+
+    /** Android 14+ prosnjo zamrznjeni aplikaciji dostavi sele ob odprtju: starejsa od tega ne velja vec. */
+    const val PROSNJA_VELJA_MS = 10_000L
+
+    /** [pomembnost] procesa: 400 (IMPORTANCE_CACHED) ali vec pomeni brez storitve, torej brez predvajanja, prenosa in Linka. */
+    fun smemSeZapreti(vidnihDejavnosti: Int, pomembnost: Int, starostMs: Long): Boolean =
+        vidnihDejavnosti == 0 && pomembnost >= 400 && starostMs in 0..PROSNJA_VELJA_MS
+
+    /** Za dnevnik: »zaprto« samo, kadar je zapiranje potrdil adb; sicer je bila poslana le zahteva, ki jo sistem lahko zavrne. */
+    fun zapisZapiranja(potrjeno: Boolean): String = if (potrjeno) "zaprto" else "zahteva za zapiranje (nepotrjena)"
+
     fun ukazZapri(paket: String): String? = if (IME_PAKETA.matches(paket) && paket.length <= 255) "shell:am force-stop $paket" else null
 
     /** Glava sporocila ADB (24 bajtov, little-endian) + podatki. */

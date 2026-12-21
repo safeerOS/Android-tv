@@ -102,12 +102,16 @@ object Pomnilnik {
     }
 
     /**
-     * Zapre [paketi]. Lastnik 1. 11. 2026: na TV (Android 11) killBackgroundProcesses tujih aplikacij ne zapre - z
+     * Zapre [vsi]; nase aplikacije se zaprejo same in jih ni v vrnjenem seznamu. Lastnik 1. 11. 2026: na TV (Android 11) killBackgroundProcesses tujih aplikacij ne zapre - z
      * uporabnikovim soglasjem gre zapiranje prek lastnega adb ([AdbLokalno], am force-stop), sicer kot doslej.
      * Nikoli na glavni niti (omrezje).
      */
     @android.annotation.SuppressLint("MissingPermission")
-    private fun zapriPakete(c: Context, paketi: List<String>, vOspredju: Set<String>, ime: String?, nadaljuj: () -> Boolean = { true }): List<String> {
+    private fun zapriPakete(c: Context, vsi: List<String>, vOspredju: Set<String>, ime: String?, nadaljuj: () -> Boolean = { true }): List<String> {
+        // Pred izlocitvijo VPN: brskalnik ima Scit in je bil zato vedno »zasciten«, tudi ko Scit vodi Safeer OS (TV 21. 12. 2026).
+        val lastnikLinka = Sosed.lastnikLinka(c)
+        val (nase, paketi) = vsi.partition { AdbLokalnoPravila.zapreSeSama(it, lastnikLinka) }
+        for (p in nase) if (p !in vOspredju && nadaljuj()) Samozaprtje.prosi(c, p)
         if (paketi.isEmpty()) return emptyList()
         if (AdbLokalno.soglasje(c)) {
             // Sistemskih aplikacij televizorja ne zapiramo na silo (killBackgroundProcesses jih prej tudi ni).
@@ -163,7 +167,7 @@ object Pomnilnik {
         if (!smemo(c)) return 0
         val seznam = kandidati(c)
         val zaprti = zapriPakete(c, seznam, emptySet(), tipkovnica(c))
-        Log.i(TAG, "sprosceno: ${zaprti.size} od ${seznam.size} aplikacij v ozadju")
+        Log.i(TAG, "${AdbLokalnoPravila.zapisZapiranja(AdbLokalno.soglasje(c))}: ${zaprti.size} od ${seznam.size} aplikacij v ozadju")
         return zaprti.size
     }
 
@@ -173,7 +177,7 @@ object Pomnilnik {
         if (!smemo(c) || !stanje(c).malo) return
         if (!OsPravila.smemoZapreti(paket, c.packageName, null, false)) return
         Thread { zapriPakete(c, listOf(paket), emptySet(), tipkovnica(c))
-            Log.i(TAG, "telefonska aplikacija zaprta po vrnitvi domov (malo pomnilnika): $paket") }.start()
+            Log.i(TAG, "telefonska aplikacija po vrnitvi domov (malo pomnilnika), ${AdbLokalnoPravila.zapisZapiranja(AdbLokalno.soglasje(c))}: $paket") }.start()
     }
 
     /** Zvok ob trenutku menjave (pred zamikom): po 3 s ze igra NOVA aplikacija (film) in prejsnja se ne bi nikoli zaprla. */
@@ -186,6 +190,9 @@ object Pomnilnik {
     @android.annotation.SuppressLint("MissingPermission")   // dovoljenje preveri smemo(); brskalnik ga nima
     fun zapriObMenjavi(c: Context, prejsnja: String, nova: String?, casMs: Long, predvaja: Boolean,
                        vrnilSe: () -> Boolean = { false }, odhodiObMenjavi: Long = -1L) {
+        // Pregled 21. 12. 2026: menjava je tudi izbirnik datotek ali okno dovoljenj, na katerega nasa aplikacija caka.
+        // Nase se zato zaprejo samo ob vrnitvi domov ([pocistiOzadje]).
+        if (AdbLokalnoPravila.zapreSeSama(prejsnja, Sosed.lastnikLinka(c))) return
         val odhodiOd = if (odhodiObMenjavi >= 0) odhodiObMenjavi else odhodi
         if (!smemo(c)) return
         val vklopljeno = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("zapri_neuporabljeno", true)
@@ -211,7 +218,7 @@ object Pomnilnik {
                     !vrnilSe() && AdbLokalnoPravila.smemoNadaljevati(odhodiOd, odhodi)
                 }
                 val po = stanje(c)
-                Log.i(TAG, "zapiranje ob menjavi ($prejsnja -> $nova, ${casMs / 1000} s, zaprto=${zaprti.isNotEmpty()}), RAM pred: ${pred.prostoMb}MB, po: ${po.prostoMb}MB")
+                Log.i(TAG, "zapiranje ob menjavi ($prejsnja -> $nova, ${casMs / 1000} s, ${AdbLokalnoPravila.zapisZapiranja(AdbLokalno.soglasje(c))}=${zaprti.isNotEmpty()}), RAM pred: ${pred.prostoMb}MB, po: ${po.prostoMb}MB")
             }.start()
         }
     }
@@ -300,7 +307,7 @@ object Pomnilnik {
             }
             val pocisceno = zapriPakete(c, zaZapreti, foregroundPackages.toSet(), ime, nadaljuj)
             val po = stanje(c)
-            if (pocisceno.isNotEmpty()) Log.i(TAG, "zaprto v ozadju: ${pocisceno.joinToString(", ")}, RAM pred: ${pred.prostoMb}MB, po: ${po.prostoMb}MB")
+            if (pocisceno.isNotEmpty()) Log.i(TAG, "${AdbLokalnoPravila.zapisZapiranja(AdbLokalno.soglasje(c))}, v ozadju: ${pocisceno.joinToString(", ")}, RAM pred: ${pred.prostoMb}MB, po: ${po.prostoMb}MB")
         }.start()
     }
 }
