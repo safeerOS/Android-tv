@@ -62,9 +62,9 @@ object Samozaprtje {
         val stanje = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(stanje)
         // Zvok strani v ozadju nima storitve v ospredju, zato ga pomembnost procesa ne pokaze.
-        val zvok = Pomnilnik.zvokAktiven(app)   // AudioManager.isMusicActive
-        val smem = !zvok && AdbLokalnoPravila.smemSeZapreti(vidnih, stanje.importance, SystemClock.elapsedRealtime() - poslano)
-        Log.i(TAG, "samozaprtje: ${if (smem) "zapiram se" else "ostanem"} (vidnih=$vidnih, pomembnost=${stanje.importance}, zvok=$zvok)")
+        val igraZvok = Pomnilnik.zvokAktiven(app)   // AudioManager.isMusicActive
+        val smem = !igraZvok && AdbLokalnoPravila.smemSeZapreti(vidnih, stanje.importance, SystemClock.elapsedRealtime() - poslano)
+        Log.i(TAG, "samozaprtje: ${if (smem) "zapiram se" else "ostanem"} (vidnih=$vidnih, pomembnost=${stanje.importance}, zvok=$igraZvok)")
         if (smem) android.os.Process.killProcess(android.os.Process.myPid())
     }
 }

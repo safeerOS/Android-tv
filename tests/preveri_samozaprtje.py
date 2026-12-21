@@ -30,7 +30,7 @@ preveri("pred koncem procesa odloci pravilo", re.search(r"smemSeZapreti\(", s) i
 m = p[p.find("fun zapriObMenjavi"):p.find("fun pocistiOzadje")]
 preveri("menjava v izbirnik datotek ali okno dovoljenj nase aplikacije ne zapre (samo vrnitev domov)",
         0 <= m.find("zapreSeSama(prejsnja") < m.find("zapriPakete("))
-preveri("med predvajanjem zvoka se aplikacija ne zapre", "!zvok &&" in s and "Pomnilnik.zvokAktiven(" in s)
+preveri("med predvajanjem zvoka se aplikacija ne zapre", "!igraZvok &&" in s and "Pomnilnik.zvokAktiven(" in s)
 z = p[p.find("private fun zapriPakete"):p.find("private fun vpnPaketi")]
 preveri("prosnja gre pred izlocitvijo aplikacij VPN (brskalnik ima Scit)",
         0 <= z.find("Samozaprtje.prosi(") < z.find("vpnPaketi(c)"))
