@@ -661,6 +661,7 @@ class GlasbaStoritev : Service() {
             return
         }
         spletniIndeks = i
+        zacetekSpleta = null   // neporabljeno mesto prejsnje izbire
         val moj = ++zetonVrste
         trenutniIdVrste = sk.id
         // Glasba igra na zvocniku: posnetek YouTube (in uvozena skladba, ko dobi posnetek) gre tja kot zvocni tok (lastnik,
@@ -715,7 +716,11 @@ class GlasbaStoritev : Service() {
     private fun zacniEnoto(sk: Jamendo.Skladba, moj: Int) {
         val spletna = sk.copy(zvok = "", mime = "")
         // Stran bere mesto iz zacetekSpleta; ostanek za Media3 bi naslednjo izbiro iste skladbe zacel sredi.
-        fun naStran() { if (zacetnoMesto?.first == sk.id) zacetnoMesto = null; zacniSplet(spletna, true) }
+        // Mesto torej prenesemo strani (najdba S5, 24. 12. 2026: video, predan iz brskalnika, je sicer zacel od zacetka).
+        fun naStran() {
+            zacetnoMesto?.takeIf { it.first == sk.id }?.let { if (it.second > 0L) zacetekSpleta = it; zacetnoMesto = null }
+            zacniSplet(spletna, true)
+        }
         if (YoutubeVrstaPravila.pot(YoutubeZvok.jeYoutube(sk), Zvocniki.aktivni != null, YoutubeZvok.znanoNeDoma(sk)) != YoutubeVrstaPravila.Pot.MEDIA3 ||
             // Cela skladba na USB (naloga 89) ima prednost - zacniSplet jo igra brez omrezja.
             (!sk.video && !sk.radio && PredpomnilnikZvoka.celota(spletna) != null)) {
@@ -1060,8 +1065,9 @@ class GlasbaStoritev : Service() {
         }, od.coerceIn(0, (seznam.size - 1).coerceAtLeast(0)),
             // Nadaljevanje ogleda zacne naravnost pri shranjenem mestu (prej: zacetek pri 0 in skok cez 0,9 s - pri
             // torrentu in pocasnem viru se je najprej prenesel zacetek filma, ki ga nihce ni gledal).
-            (zacetnoMesto?.takeIf { it.first == seznam.getOrNull(od)?.id }?.second ?: 0L).also { zacetekPoskusa = it })
-        zacetnoMesto = null
+            // Tok, ki ga najde stran ali predpomnilnik na USB (zacniSplet), vzame mesto, namenjeno strani.
+            (listOf(zacetnoMesto, zacetekSpleta).firstOrNull { it != null && it.first == seznam.getOrNull(od)?.id }?.second ?: 0L).also { zacetekPoskusa = it })
+        zacetnoMesto = null; zacetekSpleta = null
         poskusOd = android.os.SystemClock.uptimeMillis()
         val prva = seznam.getOrNull(od.coerceIn(0, (seznam.size - 1).coerceAtLeast(0)))
         // Tok z vec zvocnimi sledmi: film v anglescini, slovenski film v slovenscini (TokIzbira.jezikiSledi).

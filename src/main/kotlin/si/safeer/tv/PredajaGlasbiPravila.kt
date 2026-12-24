@@ -26,8 +26,10 @@ object PredajaGlasbiPravila {
         return Stanje(id, (s * 1000).toLong(), zdajMs, deli.getOrNull(1)?.trim() == "1")
     }
 
-    fun predaj(naDotik: Boolean, aplikacijaZZvokom: Boolean, st: Stanje?, trenutniId: String?, zdajMs: Long): Boolean =
-        naDotik && !aplikacijaZZvokom && st != null && trenutniId != null && st.id == trenutniId &&
+    /** [glasovniVnos]: odprta je prepoznava govora; glasba bi igrala v mikrofon (najdba S4, 24. 12. 2026). */
+    fun predaj(naDotik: Boolean, aplikacijaZZvokom: Boolean, st: Stanje?, trenutniId: String?, zdajMs: Long,
+               glasovniVnos: Boolean = false): Boolean =
+        naDotik && !aplikacijaZZvokom && !glasovniVnos && st != null && trenutniId != null && st.id == trenutniId &&
             zdajMs - st.casMs in 0..SVEZE_MS
 
     /** Mesto za nadaljevanje: zadnje prebrano + cas od branja (najvec SVEZE_MS); v zivo 0 (brez skoka v toku). */

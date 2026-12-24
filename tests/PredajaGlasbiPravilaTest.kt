@@ -36,6 +36,9 @@ fun main() {
     // Drug video: ne.
     check(!PredajaGlasbiPravila.predaj(true, false, st, "aaaaaaaaaaa", zdaj + 1_000))
 
+    // S4 (24. 12. 2026): odprta je prepoznava govora (mikrofon v naslovni vrstici) - glasba ne sme igrati ob poslusanju.
+    check(!PredajaGlasbiPravila.predaj(true, false, st, id, zdaj + 1_000, glasovniVnos = true)) { "mikrofon: brez predaje" }
+
     // Mesto: zadnje prebrano + pretekli cas, najvec SVEZE_MS; v zivo brez skoka (0).
     check(PredajaGlasbiPravila.mesto(st, zdaj + 1_500) == 14_000L) { "mesto po 1,5 s" }
     check(PredajaGlasbiPravila.mesto(st, zdaj - 5) == 12_500L) { "ura nazaj" }

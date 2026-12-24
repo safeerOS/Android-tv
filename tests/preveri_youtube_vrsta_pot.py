@@ -78,6 +78,14 @@ preveri("zavrnjen HLS se v razresiDoma ne ponovi (zanka)", re.search(r"fun razre
 preveri("zvocnik brez toka vedno znova vprasa (zapis samo s HLS mu ne pomaga)", "izidZa(id, zaZvocnik = true)" in yz and "z.tok != null || (!zaZvocnik && z.hls != null)" in yz)
 ze = g[g.index("private fun zacniEnoto("):g.index("private fun jeHls(")]
 preveri("prehod na stran pocisti mesto za Media3 (ne zacne sredi ob naslednji izbiri)", ze.count("naStran()") == 3 and "zacetnoMesto = null" in ze)
+# S5 (24. 12. 2026): video, predan iz brskalnika, je brez toka Media3 na strani zacel od zacetka (mesto je bilo zavrzeno).
+preveri("prehod na stran prenese mesto strani", re.search(r"fun naStran\(\) \{.*?zacetekSpleta = it.*?zacetnoMesto = null.*?zacniSplet\(spletna, true\)", ze, re.S) is not None)
+preveri("nova izbira ne podeduje mesta prejsnje", "zacetekSpleta = null" in g[g.index("private fun zacniElement("):g.index("private fun zacniEnoto(")])
+preveri("tok, ki ga najde stran ali USB, zacne na istem mestu", "listOf(zacetnoMesto, zacetekSpleta).firstOrNull" in g and "zacetnoMesto = null; zacetekSpleta = null" in g)
+ma = (OS.parent / "MainActivity.kt").read_text(encoding="utf-8")
+pg = ma[ma.index("private fun predajGlasbiCeIgra("):ma.index("private fun prevzemiOdGlasbe(")]
+preveri("mikrofon: predaja uposteva glasovni vnos, tudi v deljenem zaslonu", "if (!cakaGlas && (isChangingConfigurations" in pg and "zdaj, cakaGlas)" in pg)
+preveri("mikrofon: zastavica samo, ce se je prepoznava odprla, in konca z vrnitvijo", "cakaGlas = si.safeer.tv.os.GlasVnos.zacni(" in ma and "cakaGlas = false" in ma[ma.index("override fun onResume()"):ma.index("override fun onStart()")])
 preveri("neberljiv HLS: stran na istem mestu", "YoutubeVrstaPravila.hlsNeGre(" in g)
 preveri("zaslon predvajanja pri YouTubu pocaka na koncno napako storitve", re.search(r"override fun onPlayerError\(.*?jeYoutube\(sk\) \|\| GlasbaStoritev\.koncnaNapaka", koda("PredvajanjeActivity.kt"), re.S) is not None)
 preveri("zavrnitev HLS je locena od zavrnitve neposrednega naslova", "znakHls.velja(" in koda("YoutubeZvok.kt"))

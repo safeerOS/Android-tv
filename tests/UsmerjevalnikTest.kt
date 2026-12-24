@@ -1646,6 +1646,16 @@ private fun preizkusVabilaInOdhoda() {
     preveri("telefon in sredisce ostaneta", u.napravaZeZetona(zTel) == "fon-novi" && u.krog.clan("tv-hub") != null)
     preveriEnako("izziv za odslo napravo je 401", 401,
         u.odgovori(zahteva("POST", "/cast/auth/challenge", """{"device_id":"n-pc-control"}"""))?.koda)
+    // S3 (24. 12. 2026): naprava brez kljuca ni v krogu - umika ni kaj zavrniti, odhod je uspel (kot Hub na Linuxu).
+    val brezKljuca = post("/cast/devices/leave", "{}", zTel)
+    preveriEnako("odhod naprave brez kljuca uspe", 200, brezKljuca?.koda)
+    preveri("zeton naprave brez kljuca ne velja vec", u.napravaZeZetona(zTel) == null)
+    // Clan, ki se ne da umakniti (vpis na skrajni meji casa), dobi 409 - tudi, kadar ga krog pozna pod starejsim id-jem.
+    val kljucStari = b64(parKljucev().public.encoded)
+    u.krog.dodaj(KrogZaupanja.Clan("pc-stari", kljucStari, "PC", "linux", KrogZaupanja.NAJVEC_CAS, "x"))
+    preveri("clan na meji casa je v krogu", u.krog.clan("pc-stari") != null)
+    for (id in listOf("pc-stari", KrogZaupanja.idIzKljuca(kljucStari) + "-control"))
+        preveriEnako("zavrnjen umik je 409 ($id)", 409, post("/cast/devices/leave", "{}", u.zagotoviLastniZeton(id, "PC"))?.koda)
 }
 
 private fun preizkusDvojnePovezave() {

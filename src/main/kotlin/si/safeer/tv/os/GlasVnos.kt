@@ -16,13 +16,14 @@ import si.safeer.tv.R
  * z glasovnim vnosom upravljala tablico - njen vnos bo en klicatelj vec, ne nov nacin prepoznave.
  */
 object GlasVnos {
-    /** Odpre sistemsko prepoznavo; odgovor pride v onActivityResult z [zahteva] ([izid]). */
-    fun zacni(a: Activity, zahteva: Int, namig: String) {
+    /** Odpre sistemsko prepoznavo; odgovor pride v onActivityResult z [zahteva] ([izid]). Vrne false, ce je naprava nima. */
+    fun zacni(a: Activity, zahteva: Int, namig: String): Boolean {
         val namen = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, namig)
-        try { @Suppress("DEPRECATION") a.startActivityForResult(namen, zahteva) }
+        try { @Suppress("DEPRECATION") a.startActivityForResult(namen, zahteva); return true }
         catch (_: ActivityNotFoundException) { Toast.makeText(a, R.string.os_mediji_ni_glasovnega, Toast.LENGTH_LONG).show() }
+        return false
     }
 
     /** Izid prepoznave: [naIsci] dobi izgovorjeno besedilo; drugace vidno sporocilo (preklic je tih). */

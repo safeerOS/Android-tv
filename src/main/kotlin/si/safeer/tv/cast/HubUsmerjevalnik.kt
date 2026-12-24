@@ -1228,11 +1228,14 @@ class HubUsmerjevalnik(
         for (id in idji) {
             prekliciNapravo(id)
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
-            val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
+            // Naprava brez kljuca ni clan: umika ni kaj zavrniti, z odvzetimi zetoni je odsla (kot Hub na Linuxu, S3 24. 12. 2026).
+            val clan = krog.clan(id) ?: continue
+            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), clan.dodano + 0.001))) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
+        // Krog jo pozna pod starejsim id-jem, ki je ostal: tudi naprava z zetonom ni odsla.
+        if (zaostali.isNotEmpty() && krog.clan(deviceId) == null) zaostali.add(deviceId)
         return idji.filter { it !in zaostali }
     }
 

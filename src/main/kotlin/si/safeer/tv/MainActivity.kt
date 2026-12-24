@@ -806,6 +806,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     private val ZAHTEVA_IZBIRA_DATOTEK = 4712
     private val ZAHTEVA_DOVOLJENJE_IZBIRA = 4713
     private val ZAHTEVA_GLAS = 4714
+    /** Odprta je sistemska prepoznava govora (mikrofon v naslovni vrstici): onPause takrat ni odhod z glasbo. */
+    private var cakaGlas = false
     /** Kam v Safeer OS se vrnemo po zaprtju strani Link (npr. "naprave"); prazno = domaci zaslon. */
     private var linkOsVrni: String? = null
     /** Dodatka, s katerima Safeer OS odpre spletno aplikacijo cez ves zaslon. */
@@ -1125,12 +1127,13 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         generacijaBranja++
         if (!::tabManager.isInitialized || !ChromiumEngineView.naDotik(this)) return false
         val wv = activeWebView() ?: return false
-        if (isChangingConfigurations || (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) || wv.cakaIzbiroDatotek) return true
+        // Mikrofon: stran se utisa (tudi v deljenem zaslonu), glasba je ne prevzame - prepoznava bi poslusala njo.
+        if (!cakaGlas && (isChangingConfigurations || (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode) || wv.cakaIzbiroDatotek)) return true
         val st = ytStanje ?: return false
         val url = wv.url ?: return false
         val zdaj = android.os.SystemClock.elapsedRealtime()
         if (!PredajaGlasbiPravila.predaj(true, zvokVOzadju && nacinAplikacije != null, st,
-                si.safeer.tv.os.YoutubeZvokPravila.videoId(url), zdaj)) return false
+                si.safeer.tv.os.YoutubeZvokPravila.videoId(url), zdaj, cakaGlas)) return false
         ytStanje = null
         val naslov = wv.title?.removeSuffix(" - YouTube")?.takeIf { it.isNotBlank() } ?: url
         // video = false: samo tako gre YouTube v Media3 zvok (YoutubeVrstaPravila.posameznoPrekMedia3); true bi slo v
@@ -1202,6 +1205,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
 
     override fun onResume() {
         super.onResume()
+        cakaGlas = false
         medijskaSeja.vklopi()
         // onNewIntent pride pred onResume: do tu velja, da je bil brskalnik v ozadju (ZavihkiPravila.zapriOstale).
         mainHandler.post { bilVOzadju = false }
@@ -2129,7 +2133,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
             setBackgroundResource(R.drawable.splet_chrome_gumb)
             isFocusable = true; minWidth = 0; minHeight = 0
             if (ChromiumEngineView.naDotik(this@MainActivity)) isFocusableInTouchMode = false
-            setOnClickListener { si.safeer.tv.os.GlasVnos.zacni(this@MainActivity, ZAHTEVA_GLAS, getString(R.string.os_splet_glas)) }
+            setOnClickListener { cakaGlas = si.safeer.tv.os.GlasVnos.zacni(this@MainActivity, ZAHTEVA_GLAS, getString(R.string.os_splet_glas)) }
         }
         omniboxContainer.addView(btnGlas, LinearLayout.LayoutParams(dp(36), dp(36)))
         spletGlas = btnGlas
