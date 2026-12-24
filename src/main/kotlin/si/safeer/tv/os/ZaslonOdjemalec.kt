@@ -83,6 +83,8 @@ class ZaslonOdjemalec(
     @Volatile private var tece = false
     /** Kodek toka, kot ga pove racunalnik v glavi (`kodek`): HEVC ali (privzeto, starejsi Safeer) H.264. */
     @Volatile private var hevc = false
+    /** Tok nosi polni barvni razpon (glava `full_range`); samo ce smo oglasili zmoznost "full-range". */
+    @Volatile private var polniRazpon = false
     /** Kvantizator toka, kot ga pove racunalnik v glavi (`qp`); 0, ce ga ne pove (starejsi Safeer). */
     @Volatile private var qp = 0
 
@@ -310,6 +312,7 @@ class ZaslonOdjemalec(
             val visina = glava.optInt("h", 1080)
             val fps = glava.optInt("fps", 30)
             hevc = glava.optString("kodek") == "hevc"
+            polniRazpon = glava.optBoolean("full_range", false)
             qp = glava.optInt("qp", 0)
             // Zigi samo, ce racunalnik pove protokol okvirja 4; stari racunalnik polja nima in vse ostane kot prej.
             zigi = glava.optJSONObject("zig")?.optInt("okvir", 0) == OKVIR_ZIG
@@ -382,6 +385,7 @@ class ZaslonOdjemalec(
                 oblika.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             }
             oblika.setInteger(MediaFormat.KEY_PRIORITY, 0)   // v ospredju, ne v ozadju
+            ZaslonNacin.barve(polniRazpon, Build.VERSION.SDK_INT).forEach { (k, v) -> oblika.setInteger(k, v) }
             // Kljucni okvir pri visoki kakovosti zlahka preseze pol megabajta. Ce dekoderju tega ne
             // povemo, so vhodni medpomnilniki premajhni in prva taka slika vrze BufferOverflowException
             // (v dnevniku samo "null") - seja pade takoj po prvi sliki.
@@ -412,7 +416,7 @@ class ZaslonOdjemalec(
             kodek.configure(osnovna(), surface, null, 0)
         }
         kodek.start()
-        Log.i(TAG, "Dekoder: ${kodek.name} za ${sirina}x$visina@$fps")
+        Log.i(TAG, "Dekoder: ${kodek.name} za ${sirina}x$visina@$fps" + if (polniRazpon) " (polni razpon)" else "")
         // Meritev: ali je dekoder nastavitve nizke zakasnitve res sprejel (neznane kljuce tiho zavrze).
         try {
             val f = kodek.inputFormat

@@ -488,6 +488,8 @@ class ZaslonActivity : Activity(), LinkOdjemalec.Poslusalec {
         kazalecVSliki = false; kazalecViden = false
         if (::kazalecPogled.isInitialized) postaviKazalec()
         if (kazalecDa) zmoznosti.put("kazalec")
+        if (ZaslonNacin.oglasiPolniRazpon(packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK),
+                android.os.Build.VERSION.SDK_INT)) zmoznosti.put("full-range")
         android.util.Log.i("SafeerZaslon", if (kazalecDa) "kazalec: zmoznost oglasena (${if (kazalecDiag) "diagnostika" else ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA})"
             else if (!ZaslonNacin.kazalecKotPodatek(nacin)) "kazalec: zmoznost ni potrebna (nacin $nacin ne prenasa kazalca)"
             else "kazalec: zmoznost NI oglasena (racunalnik brez ${ZaslonKazalecOkno.ZMOZNOST_RACUNALNIKA}; diagnostika $kazalecZakaj)")

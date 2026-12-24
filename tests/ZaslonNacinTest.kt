@@ -59,5 +59,13 @@ fun main() {
     check(ZaslonNacin.napaka(Nacin.LINA, "ni_modula") == null) { "koda drugega nacina ni napaka tega" }
     check(ZaslonNacin.preveri(Nacin.DODATNI, "lina", true) == null) { "extended potrjuje dodatni zaslon" }
 
+    // Polni barvni razpon (24. 12. 2026): stara grafika (i965) ga da sama, TV oznako v toku prezre - razpon pove glava.
+    check(ZaslonNacin.barve(false, 34).isEmpty()) { "brez glave dekoder ostane kot doslej" }
+    check(ZaslonNacin.barve(true, 23).isEmpty()) { "pred Androidom 7 kljucev ni" }
+    check(ZaslonNacin.barve(true, 24) == mapOf("color-range" to 1, "color-standard" to 4, "color-transfer" to 3)) { "polni BT.601" }
+    check(ZaslonNacin.oglasiPolniRazpon(true, 24)) { "TV oglasi" }
+    check(!ZaslonNacin.oglasiPolniRazpon(false, 34)) { "telefon in tablica nista izmerjena" }
+    check(!ZaslonNacin.oglasiPolniRazpon(true, 23)) { "brez kljucev ne oglasimo" }
+
     println("ZaslonNacinTest: OK")
 }

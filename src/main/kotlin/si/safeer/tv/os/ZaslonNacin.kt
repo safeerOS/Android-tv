@@ -66,4 +66,14 @@ object ZaslonNacin {
 
     /** Na Lininem zaslonu je kazalec v sliki; zmoznosti "kazalec" tam ne oglasimo (tudi z diagnostiko ne). */
     fun kazalecKotPodatek(nacin: Nacin): Boolean = nacin != Nacin.LINA
+
+    /** Zmoznost "full-range" (racunalnik sme poslati polni razpon) oglasi samo TV: drugi dekoderji niso izmerjeni. */
+    fun oglasiPolniRazpon(televizor: Boolean, sdk: Int): Boolean = televizor && sdk >= 24
+
+    /**
+     * Kljuci MediaFormat za tok, ki mu glava pove "full_range" (24. 12. 2026: oznako v toku TV prezre): polni razpon,
+     * BT.601 (matrika graficne na racunalniku), SDR. Sicer prazno - dekoder ostane, kot je bil.
+     */
+    fun barve(polniRazpon: Boolean, sdk: Int): Map<String, Int> =
+        if (polniRazpon && sdk >= 24) mapOf("color-range" to 1, "color-standard" to 4, "color-transfer" to 3) else emptyMap()
 }
