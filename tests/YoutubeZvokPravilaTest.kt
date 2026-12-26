@@ -152,5 +152,17 @@ fun main() {
     preveri(zvocna(seznam(sled("234", "sinhro", false), sled("233", "izvirna", true)))!!.contains("/izvirna/"), "privzeta sled pred kakovostjo")
     preveri(zvocna(seznam(sled("234", "tuja", true, "evil.example"))) == null, "tuj gostitelj")
     preveri(zvocna(seznam()) == null && zvocna("<html>") == null, "brez zvocne sledi")
+    // 26. 12. 2026 (TV): posnetek s sinhronizacijami ima vse sledi DEFAULT=NO; izvirnik pove samo ime, prva pa je arabska.
+    fun sinhro(skupina: String, jezik: String, ime: String) = sled(skupina, "$jezik-$skupina", false)
+        .replace("NAME=\"Default\"", "LANGUAGE=\"$jezik\",NAME=\"$ime\"")
+    val vecjezicni = seznam(sinhro("233", "ar", "العربية - dubbed"), sinhro("233", "en", "English - original"),
+        sinhro("234", "ar", "العربية - dubbed"), sinhro("234", "bn", "bn - dubbed-auto"), sinhro("234", "en", "English - original"))
+    preveri(zvocna(vecjezicni)!!.contains("/en-234/"), "glasba: izvirna sled, ne prva sinhronizacija")
+    preveri(zvocna(seznam(sled("234", "sinhro", true), sinhro("233", "en", "English - original")))!!.contains("/en-233/"), "izvirnik pred privzeto sledjo")
+    fun izvirnik(vararg s: Pair<String?, String?>) = YoutubeZvokPravila.jezikIzvirnika(s.toList())
+    preveri(izvirnik("العربية - dubbed" to "ar", "bn - dubbed-auto" to "bn", "English - original" to "en") == "en", "video: jezik izvirnika")
+    preveri(izvirnik("العربية - dubbed-auto" to "ar", "es-US - original" to "es-US") == "es-US", "izvirnik ni nujno angleski")
+    preveri(izvirnik("Default" to null) == null && izvirnik() == null && izvirnik(null to "en", "English - original" to null) == null,
+        "brez oznake izvirnika izbira ostane nespremenjena")
     println("YoutubeZvokPravilaTest: OK")
 }

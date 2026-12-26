@@ -175,17 +175,26 @@ object YoutubeZvokPravila {
 
     private fun jeSeznam(url: String): Boolean = jeGooglevideo(url) && try { URI(url).host.equals("manifest.googlevideo.com", true) } catch (_: Exception) { false }
 
+    private const val IZVIRNIK = " - original"
+
     /**
-     * Naslov zvocne sledi iz glavnega seznama: glasba ne prenasa slike. Najprej privzeta (izvirna) sled, nato najvisja
+     * Jezik izvirne sledi med sledmi (ime, jezik) iz seznama HLS; null, ce je YouTube ne oznaci. Posnetek s sinhronizacijami
+     * ima vse sledi DEFAULT=NO, izvirnik pove samo ime (»English - original«; izmerjeno 26. 12. 2026).
+     */
+    fun jezikIzvirnika(sledi: List<Pair<String?, String?>>): String? =
+        sledi.firstOrNull { it.first?.endsWith(IZVIRNIK) == true && !it.second.isNullOrBlank() }?.second
+
+    /**
+     * Naslov zvocne sledi iz glavnega seznama: glasba ne prenasa slike. Najprej izvirna sled, nato privzeta, nato najvisja
      * kakovost (YouTube skupini 233 in 234 stopnjuje po stevilki).
      */
     fun zvocnaSled(seznam: String): String? = seznam.lineSequence()
         .filter { it.startsWith("#EXT-X-MEDIA:") && "TYPE=AUDIO" in it }
         .mapNotNull { v ->
             val url = Regex("URI=\"([^\"]+)\"").find(v)?.groupValues?.get(1)?.takeIf { jeSeznam(it) } ?: return@mapNotNull null
-            Triple(url, "DEFAULT=YES" in v, Regex("GROUP-ID=\"(\\d{1,6})\"").find(v)?.groupValues?.get(1)?.toInt() ?: 0)
+            url to Triple("$IZVIRNIK\"" in v, "DEFAULT=YES" in v, Regex("GROUP-ID=\"(\\d{1,6})\"").find(v)?.groupValues?.get(1)?.toInt() ?: 0)
         }
-        .maxWithOrNull(compareBy({ it.second }, { it.third }))?.first
+        .maxWithOrNull(compareBy({ it.second.first }, { it.second.second }, { it.second.third }))?.first
 
     private val MIME = Regex("^audio/[a-z0-9.+-]{1,40}$")
 

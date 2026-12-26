@@ -1067,7 +1067,7 @@ class GlasbaStoritev : Service() {
         // Tok z vec zvocnimi sledmi: film v anglescini, slovenski film v slovenscini (TokIzbira.jezikiSledi).
         if (prva != null && prva.video) {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                // YouTube: brez zelje po jeziku velja privzeta sled seznama (izvirnik), ne sinhronizacija v anglescino.
+                // YouTube: brez zelje po jeziku IzbiraZvocneSledi vzame izvirnik, ne sinhronizacije v anglescino.
                 .setPreferredAudioLanguages(*(if (YoutubeZvok.jeYoutube(prva)) emptyList() else TokIzbira.jezikiSledi(prva.language)).toTypedArray()).build()
         }
         val zvocnik = Zvocniki.aktivni

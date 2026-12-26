@@ -13,10 +13,11 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 
 /**
- * Izbira sledi kot v Media3, z eno razliko pri zvoku: med sledmi ISTEGA jezika dobi prednost tista, ki jo izhod te
+ * Izbira sledi kot v Media3, z dvema razlikama pri zvoku: med sledmi ISTEGA jezika dobi prednost tista, ki jo izhod te
  * naprave odda bolje ([ZvokPravila.boljsaSled]) - npr. Dolby Digital Plus 5.1, predan zvocniku, pred stereo sledjo AAC,
  * ki jo datoteka oznaci kot privzeto (izmerjeno 6. 10. 2026: taka datoteka je na televizorju z zvocnikom na eARC igrala
- * stereo). Izbira se zgodi v isti izbiri sledi (zvocni izhod se ne odpre dvakrat); rocna izbira uporabnika jo preglasi.
+ * stereo). Posnetek YouTube igra v izvirniku, ne v prvi sinhronizaciji ([YoutubeZvokPravila.jezikIzvirnika]).
+ * Izbira se zgodi v isti izbiri sledi (zvocni izhod se ne odpre dvakrat); rocna izbira uporabnika jo preglasi.
  */
 class IzbiraZvocneSledi(context: Context) : DefaultTrackSelector(context) {
     private val app = context.applicationContext
@@ -27,7 +28,8 @@ class IzbiraZvocneSledi(context: Context) : DefaultTrackSelector(context) {
         rendererMixedMimeTypeAdaptationSupports: IntArray,
         params: Parameters,
     ): Pair<ExoTrackSelection.Definition, Int>? {
-        val privzeta = super.selectAudioTrack(mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports, params)
+        val privzeta = super.selectAudioTrack(mappedTrackInfo, rendererFormatSupports, rendererMixedMimeTypeAdaptationSupports,
+            zIzvirnikom(mappedTrackInfo, params))
             ?: return null
         return try {
             val izbira = privzeta.first
@@ -58,6 +60,18 @@ class IzbiraZvocneSledi(context: Context) : DefaultTrackSelector(context) {
             Log.w("SafeerOsMedia", "zvocna sled: izbira ostane privzeta (${e.javaClass.simpleName})")
             privzeta
         }
+    }
+
+    /** Brez zelje po jeziku (YouTube, datoteka v Predvajalniku) velja sled z oznako izvirnika, ce jo vir ima. */
+    private fun zIzvirnikom(info: MappedTrackInfo, params: Parameters): Parameters {
+        if (params.preferredAudioLanguages.isNotEmpty()) return params
+        val sledi = (0 until info.rendererCount).filter { info.getRendererType(it) == C.TRACK_TYPE_AUDIO }.flatMap { r ->
+            val skupine = info.getTrackGroups(r)
+            (0 until skupine.length).flatMap { g -> (0 until skupine[g].length).map { t -> skupine[g].getFormat(t).let { it.label to it.language } } }
+        }
+        val jezik = YoutubeZvokPravila.jezikIzvirnika(sledi) ?: return params
+        Log.i("SafeerOsMedia", "zvocna sled: izvirnik ($jezik)")
+        return params.buildUpon().setPreferredAudioLanguage(jezik).build()
     }
 
     private companion object {
