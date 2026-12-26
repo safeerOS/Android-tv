@@ -41,6 +41,21 @@ object SprotnaPomocPravila {
     fun poOdgovoru(pretvorjen: Boolean?, napaka: String): PoToku =
         if (pretvorjen == true && napaka.isBlank()) PoToku.NAPREJ else PoToku.KONEC
 
+    /** Pomocnik nima domacega naslova (mobilni podatki): datoteke doma ne doseze, film s spleta bi mu porabil podatke. */
+    fun zdoma(url: String, brezOmrezja: String): Boolean =
+        try { java.net.URI(url).host == brezOmrezja } catch (_: java.net.URISyntaxException) { false }
+
+    /** DTS in TrueHD telefoni navadno ne znajo brati, ffmpeg na racunalniku ju zna: naprava brez njega pride na vrsto zadnja. */
+    fun ocenaZvoka(ocena: Long, mime: String, ffmpeg: Boolean): Long =
+        if (ocena > 1 && !ffmpeg && (mime.startsWith("audio/vnd.dts") || mime == "audio/true-hd")) 1L else ocena
+
+    /**
+     * Seznam ob datoteki, ki je ta naprava ne zna predvajati: pred preskokom na naslednjo pocaka, da odprt zaslon vprasa
+     * pomocnike ([brezPomoci] = za to datoteko ne more pomagati nihce).
+     */
+    fun cakajPomoc(imaNaslednjo: Boolean, zaslonOdprt: Boolean, sprotniTok: Boolean, napakaDekodiranja: Boolean, brezPomoci: Boolean): Boolean =
+        imaNaslednjo && zaslonOdprt && !sprotniTok && napakaDekodiranja && !brezPomoci
+
     /** Ali je z zaustavljenim tokom koncan tudi posnetek; [pretvorjen] = pomocnik je potrdil, da je pretvoril vse. */
     fun posnetekKoncan(previja: Boolean, polozajMs: Long, trajanjeMs: Long, pretvorjen: Boolean): Boolean =
         when (poToku(previja, polozajMs, trajanjeMs)) { PoToku.NAPREJ -> true; PoToku.VPRASAJ -> pretvorjen; else -> false }

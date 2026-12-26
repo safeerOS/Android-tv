@@ -6,7 +6,10 @@
 - Zvočna sled, ki jo izbereš pri filmu, ostane izbrana tudi po ogledu posnetka z YouTuba.
 
 ### Pretvarjanje na drugi napravi (Safeer Link)
-- Seznam posnetkov in seznam datotek iz mape se po pretvorjenem posnetku nadaljujeta z naslednjim.
+- Seznam predvajanja se po pretvorjenem posnetku nadaljuje z naslednjim.
+- Datoteke, ki je naprava ne zna predvajati, seznam ne preskoči več takoj: najprej poišče napravo, ki jo zna pretvoriti.
+- Film z zvokom Dolby TrueHD ali DTS, ki ga naprava ne podpira, najprej prevzame računalnik, ne telefon.
+- Telefon, ki ni v domačem omrežju, pri pretvarjanju ne pomaga več: predvajanje nanj ne čaka in ne porabi njegovih mobilnih podatkov.
 - Druga naprava dobi jezik, ki ga gledaš, tudi različico jezika (na primer latinskoameriško španščino). Računalnik s Safeerjem bo različice jezikov razlikoval od svoje naslednje posodobitve.
 - Če naprava pretvarjanje prekine, Safeer poskusi z naslednjo, nato se vrne na izvirnik na istem mestu.
 - Če se pretvarjanje prekine sredi epizode, se naslednja epizoda ne začne sama.

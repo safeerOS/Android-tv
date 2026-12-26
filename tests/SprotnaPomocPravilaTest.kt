@@ -45,6 +45,24 @@ fun main() {
     preveriEnako("neznano trajanje: konec", true, P.tokKoncan(60_000, 0))
     // 26. 12. 2026: konec toka - stanje x dogodek. Trajanje vira je lahko napacno, zato o koncu odloci pomocnik.
     val N = SprotnaPomocPravila.PoToku.NAPREJ; val K = SprotnaPomocPravila.PoToku.KONEC; val C = SprotnaPomocPravila.PoToku.CAKAJ; val V = SprotnaPomocPravila.PoToku.VPRASAJ
+    // 26. 12. 2026: oba testna telefona sta brez dekodirnika DTS in TrueHD; film s TrueHD je kljub temu najprej dobil telefon.
+    for (m in listOf("audio/true-hd", "audio/vnd.dts", "audio/vnd.dts.hd", "audio/vnd.dts.hd;profile=lbr", "audio/vnd.dts.uhd;profile=p2")) {
+        preveriEnako("$m: telefon sele za racunalnikom", 1L, P.ocenaZvoka(1_008_192_008L, m, false))
+        preveriEnako("$m: racunalnik s ffmpeg", 4_096_004L, P.ocenaZvoka(4_096_004L, m, true))
+    }
+    preveriEnako("video ali navaden zvok: ocena ostane", listOf(9L, 9L, 9L), listOf("video/avc", "audio/eac3", "").map { P.ocenaZvoka(9L, it, false) })
+    preveriEnako("kdor ne more, tudi zdaj ne more", 0L, P.ocenaZvoka(0L, "audio/true-hd", false))
+    // 26. 12. 2026 (izmerjeno na TV): telefon na mobilnih podatkih datoteke doma ne doseze - TV je nanj cakal 16 s.
+    preveriEnako("telefon zdoma", true, P.zdoma("https://192.0.2.1:39011/live/abc", "192.0.2.1"))
+    preveriEnako("telefon doma", false, P.zdoma("https://192.168.0.21:39011/live/192.0.2.1", "192.0.2.1"))
+    preveriEnako("neveljaven naslov", false, P.zdoma("https://[", "192.0.2.1"))
+    // 26. 12. 2026 (izmerjeno na TV): seznam je datoteko, ki je TV ne zna, preskocil, preden je pomocnik sploh dobil prosnjo.
+    preveriEnako("seznam: pred preskokom vprasaj pomocnika", true, P.cakajPomoc(true, true, false, true, false))
+    preveriEnako("seznam: nihce ne more pomagati -> naprej", false, P.cakajPomoc(true, true, false, true, true))
+    preveriEnako("seznam: brez zaslona predvajanja -> naprej", false, P.cakajPomoc(true, false, false, true, false))
+    preveriEnako("seznam: napaka povezave -> naprej", false, P.cakajPomoc(true, true, false, false, false))
+    preveriEnako("seznam: tok pomocnika resuje zaslon", false, P.cakajPomoc(true, true, true, true, false))
+    preveriEnako("zadnja ali edina: obicajna pot", false, P.cakajPomoc(false, true, false, true, false))
     // Kartica naslednje epizode in njen samodejni zacetek: samo, ko je posnetek res koncan.
     preveriEnako("epizoda: konec toka med previjanjem ni konec", false, P.posnetekKoncan(true, 2_590_000L, 2_600_000L, true))
     preveriEnako("epizoda: prekinjen tok sredi epizode ni konec", false, P.posnetekKoncan(false, 1_200_000L, 2_600_000L, false))

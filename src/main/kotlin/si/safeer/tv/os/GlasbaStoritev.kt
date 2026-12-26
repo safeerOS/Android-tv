@@ -293,6 +293,7 @@ class GlasbaStoritev : Service() {
                 // Pokvarjena skladba ne sme ustaviti vsega: naprej na naslednjo, ce obstaja. Uporabnik
                 // izve, kaj se je zgodilo (prej je predvajanje tiho obstalo in ni bilo jasno zakaj).
                 val ime = trenutna()?.naslov.orEmpty()
+                napakaPri = trenutna()?.id.orEmpty(); cakaPomoc = ""
                 // Naloga 93: vsaka napaka predvajalnika v dnevnik (koda, ime kode, HTTP, vzrok) - brez naslova toka.
                 Log.i("SafeerOsMedia", "napaka predvajalnika: koda=${error.errorCode} (${error.errorCodeName}), http=${httpKoda(error)}, " +
                     "vzrok=${error.cause?.javaClass?.simpleName}, v zivo=$enaVZivo, zacelo=$zacelo")
@@ -373,6 +374,12 @@ class GlasbaStoritev : Service() {
                     android.os.Handler(mainLooper).postDelayed({
                         if (exo === p && trenutna()?.id == idPon) { p.seekTo(mestoPon); p.prepare(); p.play() }
                     }, 1_000)
+                    return
+                }
+                if (enota != null && !SpletniVir.jeEnota(enota) && SprotnaPomocPravila.cakajPomoc(p.hasNextMediaItem() || vrstaNaprej, PredvajanjeActivity.odprt,
+                        SprotnaPomoc.jeSprotniTok(enota), SprotnaPomoc.jeNapakaDekodiranja(error), enota.id in brezPomoci)) {
+                    cakaPomoc = enota.id
+                    Log.i("SafeerOsMedia", "seznam caka na pomocnika v Linku (koda=${error.errorCode})")
                     return
                 }
                 // Brez konca preskakovanja: najvec NAJVEC_ZAPOREDNIH_NAPAK zapored in samo, ce uporabnik ni ustavil.
@@ -1782,6 +1789,23 @@ class GlasbaStoritev : Service() {
         }
         @Volatile private var odlozen: Odlozen? = null
 
+        /** Datoteke, pri katerih ta hip ne more pomagati nobena naprava: seznam jih preskoci. */
+        @Volatile private var brezPomoci = emptySet<String>()
+
+        /** Datoteka zadnje napake: seznam gre lahko naprej, preden napako dobi zaslon. */
+        @Volatile var napakaPri = ""
+            private set
+        /** Datoteka, pri kateri seznam caka, da zaslon vprasa pomocnike. */
+        @Volatile var cakaPomoc = ""
+            private set
+
+        /** Pomocnika za [id] ni: seznam, ki je cakal nanj, datoteko poskusi znova in jo ob napaki preskoci. */
+        fun brezPomocnika(id: String) {
+            brezPomoci += id
+            val p = predvajalnik ?: return
+            if (trenutna()?.id == id && p.playerError != null && (p.hasNextMediaItem() || vrstaImaNaslednjo())) p.prepare()
+        }
+
         /** Odlozeni seznam nadaljuje [korak] naprej ali nazaj; false = ga ni ali tja ne pelje. */
         private fun odlozenNa(ctx: Context, korak: Int): Boolean {
             val o = odlozen ?: return false
@@ -2227,6 +2251,7 @@ class GlasbaStoritev : Service() {
             menjanoPocasen = false
             obOdpovedi = null
             obOdpovediSredi = null
+            brezPomoci = emptySet()
             val o = odlozen
             val dejanje = SprotnaPomocPravila.seznam(seznam[0].id, seznam.size, o?.id, trenutna()?.id, vrsta.size)
             odlozen = when (dejanje) {

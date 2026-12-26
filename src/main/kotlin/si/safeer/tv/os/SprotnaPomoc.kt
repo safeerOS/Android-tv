@@ -167,6 +167,15 @@ object SprotnaPomoc {
             })
     }
 
+    /** Zakaj je tok odpovedal, ve samo pomocnik (TV vidi le prazen tok): vzrok gre v dnevnik. */
+    fun zapisiVzrok(ctx: Context, t: Tok) {
+        LinkUpravitelj.pridobi(ctx.applicationContext).ukaz(t.pomocnik, "video.stream_status", JSONObject().put("id", t.id), 5_000,
+            LinkOdjemalec.Odgovor { izid, napaka ->
+                val vzrok = izid?.optJSONObject("data")?.optString("error").orEmpty().ifBlank { izid?.optString("code").orEmpty() }.ifBlank { napaka.orEmpty() }
+                Log.i(TAG, "Vzrok pri ${t.pomocnik}: ${vzrok.filter { it.isLetterOrDigit() || it in "_- ." }.take(80)}")
+            })
+    }
+
     /** Ali je naprava [id] v ozjem krogu TE naprave (DostopPravila.OZJI_KROG); napaka = ne. */
     private fun vOzjemKrogu(app: Context, id: String): Boolean = try {
         si.safeer.tv.cast.Dostop.zmoznosti(app, id).containsAll(si.safeer.tv.cast.DostopPravila.OZJI_KROG)
@@ -214,7 +223,8 @@ object SprotnaPomoc {
             }
             if (!zna) return 0
         }
-        return (if (strojno) 1_000_000_000L else 0L) + sirina.toLong() * 1000 + (info.optJSONObject("cpu")?.optInt("jedra") ?: 0)
+        val o = (if (strojno) 1_000_000_000L else 0L) + sirina.toLong() * 1000 + (info.optJSONObject("cpu")?.optInt("jedra") ?: 0)
+        return SprotnaPomocPravila.ocenaZvoka(o, oblika.optString("mime"), gpu.optBoolean("ffmpeg"))
     }
 
     /**
@@ -311,6 +321,12 @@ object SprotnaPomoc {
             val url = d?.optString("url").orEmpty()
             if (d == null || !url.startsWith("https://")) {
                 Log.i(TAG, "${n.id} ne more: ${izid?.optString("code") ?: napaka}")
+                prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec)
+                return@Odgovor
+            }
+            if (SprotnaPomocPravila.zdoma(url, si.safeer.tv.link.DatotekeStreznik.NASLOV_BREZ_OMREZJA)) {
+                Log.i(TAG, "${n.id} ni v domacem omrezju - naslednji")
+                link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", d.optString("id")), 5_000, LinkOdjemalec.Odgovor { _, _ -> })
                 prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec)
                 return@Odgovor
             }

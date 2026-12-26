@@ -345,6 +345,7 @@ class PredvajanjeActivity : OsActivity() {
                 val mesto = GlasbaStoritev.mestoVrste(izvirnik.id)
                 sprotnoPreverjeno = izvirnik.id
                 SprotnaPomoc.zabeleziNeuspeh(izvirnik.id, t.pomocnik)
+                SprotnaPomoc.zapisiVzrok(this@PredvajanjeActivity, t)
                 val pozicija = t.zamikMs + (GlasbaStoritev.predvajalnik?.currentPosition ?: 0L).coerceAtLeast(0L)
                 nalaganje.visibility = View.VISIBLE
                 SprotnaPomoc.poskusi(this@PredvajanjeActivity, izvirnik, streznik, t.oblika, pozicija, t.trajanjeMs,
@@ -357,8 +358,10 @@ class PredvajanjeActivity : OsActivity() {
                         izvajalec.text = izvirnik.izvajalec
                         GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija
                         GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik), 0, streznik)
+                        GlasbaStoritev.brezPomocnika(izvirnik.id)
                     } })
-            } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id != sprotnoPreverjeno) {
+            } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id == GlasbaStoritev.napakaPri &&
+                (sk.id != sprotnoPreverjeno || (GlasbaStoritev.cakaPomoc == sk.id && isceZa != (sk.id to GlasbaStoritev.mestoVrste(sk.id))))) {
                 // Ta naprava videa ne zna predvajati: naprava v Linku z boljsim kodirnikom ga sproti pretvarja za nas.
                 sprotnoPreverjeno = sk.id
                 prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzNapake(error))
@@ -375,6 +378,8 @@ class PredvajanjeActivity : OsActivity() {
 
     /** Skladba, za katero smo ze preverili zmoznosti (da ne prosimo dvakrat). */
     private var sprotnoPreverjeno = ""
+    /** Datoteka in njeno mesto v vrsti, za katera iskanje pomocnika se tece. */
+    private var isceZa: Pair<String, Int?>? = null
     /** Po odpovedi toka ze iscemo naslednjega pomocnika: nova napaka istega toka iskanja ne podvoji. */
     private var isceDrugega = false
     /** Izvirnik, dokler tece sprotni tok pomocnika (ce tok odpove, se vrnemo nanj). */
@@ -390,17 +395,21 @@ class PredvajanjeActivity : OsActivity() {
         val streznik = GlasbaStoritev.streznikTrenutni
         nalaganje.visibility = View.VISIBLE
         zbudi()
+        val mesto = GlasbaStoritev.mestoVrste(sk.id)
+        val kljuc = sk.id to mesto
+        isceZa = kljuc
         SprotnaPomoc.poskusi(this, sk, streznik, oblika, pozicija, trajanje,
             naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
             naKonec = { uspeh -> runOnUiThread {
-                if (uspeh) { izvirnikSprotnega = sk }
+                if (isceZa == kljuc) isceZa = null
+                if (uspeh) { izvirnikSprotnega = sk } else GlasbaStoritev.brezPomocnika(sk.id)
                 if (isFinishing || uspeh) return@runOnUiThread
                 // Nihce ne more pomagati: ce predvajanje vseeno tece (zatikajoce), ga pustimo; sicer napaka.
                 val tece = GlasbaStoritev.predvajalnik?.let { it.isPlaying || it.playbackState == Player.STATE_BUFFERING } == true
                 if (!tece) izvajalec.text = getString(R.string.os_glasba_napaka_dekodirnik)
                 else izvajalec.text = GlasbaStoritev.trenutna()?.izvajalec.orEmpty()
                 nalaganje.visibility = View.GONE
-            } })
+            } }, mesto = mesto)
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()

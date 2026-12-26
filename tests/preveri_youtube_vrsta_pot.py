@@ -55,6 +55,24 @@ preveri("pomocnik: prekinjen tok ne zacne naslednje epizode", "SprotnaPomocPravi
         and "SprotnaPomoc.pretvorjen = tok.id" in pk2)
 preveri("pomocnik: potrjen konec epizode zaslon izve pred koncem storitve", 0 < pk2.find("SprotnaPomoc.pretvorjen = tok.id") < pk2.find("poslusalci.toList().forEach { it() }") < pk2.find("naprejPoKoncu() } else konec()")
         and re.search(r"poslusalec: \(\) -> Unit = \{ glavna\.post \{ SprotnaPomoc\.pretvorjen\?\.let \{ preveriNaslednjo\(odstej = false\) \}; osvezi\(\)", pa) is not None)
+ob2 = g[g.find("override fun onPlayerError(error: PlaybackException) {"):]
+preveri("pomocnik: seznam pred preskokom pocaka na pomocnika", 0 < ob2.find("SprotnaPomocPravila.cakajPomoc(") < ob2.find("YoutubeVrstaPravila.naprejPoNapaki("))
+preveri("pomocnik: po zavrnitvi vseh pomocnikov gre seznam naprej", pa.count("GlasbaStoritev.brezPomocnika(") == 2
+        and 0 < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)") < pa.find("GlasbaStoritev.brezPomocnika(izvirnik.id)")
+        and re.search(r"fun brezPomocnika\(id: String\) \{[^}]*brezPomoci \+= id[^}]*\.prepare\(\)", g) is not None and "brezPomoci = emptySet()" in pr)
+sp = (OS / "SprotnaPomoc.kt").read_text(encoding="utf-8")
+zd = sp.find("SprotnaPomocPravila.zdoma(url, si.safeer.tv.link.DatotekeStreznik.NASLOV_BREZ_OMREZJA)")
+preveri("pomocnik: naprava zdoma se ustavi in preskoci, preden se tok predvaja",
+        0 < zd < sp.find("video.stream_stop", zd) < sp.find("k + 1", zd) < sp.find("GlasbaStoritev.predvajaj(app, listOf(zivi)"))
+cak = ob2[ob2.find("SprotnaPomocPravila.cakajPomoc(") - 200:ob2.find("YoutubeVrstaPravila.naprejPoNapaki(")]
+veja3 = pa[pa.find("SprotnaPomoc.jeNapakaDekodiranja(error)"):pa.find("prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzNapake(error))")]
+preveri("pomocnik: spletni posnetek (zaslon zanj odpre stran) na pomocnika ne caka", "!SpletniVir.jeEnota(enota)" in cak)
+preveri("pomocnik: ponovno zagnana datoteka v seznamu vprasa znova, tekocega iskanja ne podvoji",
+        "cakaPomoc = enota.id" in cak and "GlasbaStoritev.cakaPomoc == sk.id && isceZa != (sk.id to GlasbaStoritev.mestoVrste(sk.id))" in veja3)
+preveri("pomocnik: Naprej in Nazaj med iskanjem - novo mesto vrste vprasa znova, staro iskanje ne velja",
+        "isceZa = kljuc" in pa and "if (isceZa == kljuc) isceZa = null" in pa and "mesto = mesto)" in pa)
+preveri("pomocnik: napaka preskocene datoteke se ne pripise naslednji", "sk.id == GlasbaStoritev.napakaPri" in veja3
+        and 0 < ob2.find("napakaPri = ") < ob2.find("seekToNextMediaItem"))
 preveri("pomocnik: vrnitev na izvirnik na istem mestu", 0 < pa.find("GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija") < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)"))
 preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!GlasbaStoritev\.naMestuVrste\(mesto\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@Odgovor\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
 preveri("pomocnik: mesto vrste zajeto ob zacetku iskanja, ne ob prosnji", "mestoVrste(" not in sp[sp.find("private fun prosi("):] and "mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)" in sp[sp.find("fun poskusi("):sp.find("private fun poskusiPovezan(")]
