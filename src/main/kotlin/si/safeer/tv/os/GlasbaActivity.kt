@@ -8676,6 +8676,7 @@ class GlasbaActivity : OsActivity() {
         // Lastnik 6. 11. 2026 17:44: nova izbira - ponudba nadaljevanja prejsnjega filma ne velja vec.
         if (GlasbaStoritev.ponudbaNadaljevanja != null) android.util.Log.d("SafeerOsMediji", "nadaljuj: nova izbira, stara ponudba preklicana")
         GlasbaStoritev.ponudbaNadaljevanja = null
+        SprotnaPomoc.preklici()
         prekiniDebrid()     // pregled A1: nova izbira - prejsnje cakanje na debrid ne odpre nicesar vec
         if (PripravaPravila.odpriTakoj(sk.video, rocno, PripravaPravila.serijaBrezEpizode(sk.mediaType, sk.episode))) {
             val i = Intent(this, PredvajanjeActivity::class.java)
@@ -8696,6 +8697,7 @@ class GlasbaActivity : OsActivity() {
 
     fun prekliciPriprave() {
         pripraveVTeKu.preklici()
+        SprotnaPomoc.preklici()
         // Pregled Medijskega centra 5. 11. 2026 (3): tudi cakanje na debrid/Usenet - sicer ga onStart odpre po preklicu.
         prekiniDebrid()
         skrijPripravljam()
@@ -9556,13 +9558,20 @@ class GlasbaActivity : OsActivity() {
         UsenetPomocniki.zapomniVir(izvirnik.zvok, identiteta)
         android.util.Log.i("SafeerOsMediji", "tokovi: Usenet prek pomocnika v Linku; izbran=${TokIzbira.opisi(t.ime + " " + t.opis)}")
         val od = MediaNapredek.polozaj(this, izvirnik).coerceAtLeast(0L)
-        SprotnaPomoc.poskusi(this, izvirnik, null, org.json.JSONObject(), od, 0L,
+        val izbira = SprotnaPomoc.izbira
+        SprotnaPomoc.poskusi(this, izvirnik, null, org.json.JSONObject(), { od }, 0L,
             naStanje = { b -> runOnUiThread { if (!isFinishing && !isDestroyed) pokaziPripravljam(b) } },
-            naKonec = { uspeh -> runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+            naKonec = { izid -> runOnUiThread {
+                if (isFinishing || isDestroyed || izid == SprotnaPomocPravila.Izid.ZAMENJANO) return@runOnUiThread
                 skrijPripravljam()
-                if (uspeh) { if (izvirnik.video) startActivity(Intent(this, PredvajanjeActivity::class.java)) }
-                else naprejBrezPomocnika(sk, naslov, brezUseneta, rocno, pripravljeno, obNeuspehu)
+                when (izid) {
+                    SprotnaPomocPravila.Izid.USPEH -> if (izvirnik.video) startActivity(Intent(this, PredvajanjeActivity::class.java))
+                    // Domov med pripravo: zaslon »Pripravljam« ob vrnitvi isce znova.
+                    SprotnaPomocPravila.Izid.ODSEL -> PredvajanjeActivity.obVrnitviVPripravo {
+                        if (!isFinishing && !isDestroyed && izbira == SprotnaPomoc.izbira) usenetPrekPomocnika(sk, naslov, izvirnik, t, brezUseneta, rocno, pripravljeno, obNeuspehu)
+                    }
+                    else -> naprejBrezPomocnika(sk, naslov, brezUseneta, rocno, pripravljeno, obNeuspehu)
+                }
             } })
     }
 

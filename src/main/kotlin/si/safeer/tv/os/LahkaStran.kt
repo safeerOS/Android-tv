@@ -54,7 +54,6 @@ class LahkaStran private constructor(
     private var jsPonovitev = false
     private var predano = false
     private var koncano = false
-    private var mrtevIzrisovalnik = false
     private var najemOdvzet = false
     private var trenutnaStran = sk.povezava
     private val rok = Runnable { if (!predano && !koncano) neuspeh() }
@@ -124,7 +123,7 @@ class LahkaStran private constructor(
             }
 
             override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-                mrtevIzrisovalnik = true
+                mrtev = true
                 glavna.post { neuspeh() }
                 return true
             }
@@ -181,11 +180,11 @@ class LahkaStran private constructor(
         ura.removeCallbacksAndMessages(null)
         try { zacetniSkript?.remove() } catch (_: Exception) { }
         zacetniSkript = null
-        if (mrtevIzrisovalnik) {
+        if (mrtev) {
             try { (pogled.parent as? android.view.ViewGroup)?.removeView(pogled) } catch (_: Exception) { }
             LahkiWebViewPool.zavrzi(pogled, najem.lastnik, "renderer LahkaStran je umrl")
         } else {
-            skrij()
+            odpni()
             LahkiWebViewPool.vrni(pogled, najem.lastnik, trenutnaStran)
         }
         return Futures.immediateVoidFuture()

@@ -63,6 +63,8 @@ open class SpletniIgralec protected constructor(
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
                     WebViewCompat.addDocumentStartJavaScript(this, posrednik, setOf("*"))
             } catch (_: Exception) { }
+            // Brez tega pogled ob smrti izrisovalnika unici samega sebe, igralec pa ga uporablja naprej (NPE v pokazi/gostuj).
+            naSmrtIzrisovalnika = { _, _ -> if (!sproscen) javiSmrtStrani() }
             onPageLoaded = nalozeno@ { _, _ ->
                 if (sproscen) return@nalozeno
                 pripraviNalozenoStran()
@@ -102,6 +104,8 @@ open class SpletniIgralec protected constructor(
     private var naslov = sk.naslov
     private var izvajalec = sk.izvajalec
     protected var sproscen = false
+    /** Izrisovalnik strani je ubit: pogleda do sprostitve ne klicemo vec (Android ga dovoli le se odpeti in uniciti). */
+    protected var mrtev = false
     private var nalozenoSporoceno = false
     /**
      * Posnetek je del nasega seznama predvajanja: konec javimo po dveh sekundah (ne cakamo, ali bo stran sama zacela
@@ -116,13 +120,15 @@ open class SpletniIgralec protected constructor(
         ukazJs(c, t)
     }
 
-    private fun ukazJs(c: String, t: Double) =
+    private fun ukazJs(c: String, t: Double) {
+        if (sproscen || mrtev) return
         pogled.evaluateJavascript("(function(){try{window.postMessage({safeer:'ukaz',c:'$c',t:$t},'*');}catch(e){}" +
             // Neodvisni pregled 4. 11. 2026: ukaz samo okvirjem, katerih gostitelj JE YouTube (ne iskanje podniza v src, ki ujame tudi
             // ?u=youtube.com/embed na tujem gostitelju).
             "try{var f={play:'playVideo',pause:'pauseVideo',seek:'seekTo'}['$c'];if(f){[].forEach.call(document.querySelectorAll('iframe[src]')," +
             "function(x){try{var h=new URL(x.src).hostname;if(h!=='www.youtube.com'&&h!=='youtube.com'&&h!=='www.youtube-nocookie.com')return;" +
             "x.contentWindow.postMessage(JSON.stringify({event:'command',func:f,args:f==='seekTo'?[$t,true]:[]}),'https://'+h);}catch(e){}});}}catch(e){}})()", null)
+    }
 
     /** Vrhnja stran izreze najvecji iframe/video, vsak notranji okvir pa samo svoj dejanski video. */
     protected fun vklopiKino() {
@@ -157,6 +163,7 @@ open class SpletniIgralec protected constructor(
      * obvestilom. Prej je skladba nalagala v nedogled.
      */
     var obZastoju: (() -> Unit)? = null
+    var obSmrtiStrani: (() -> Unit)? = null
     private var zastojJavljen = false
     /** Cas nalaganja strani (0 = stran nalaga nekdo drug, npr. LahkaStran, ki ima svoj rok). */
     private var nalozenoOd = 0L
@@ -208,6 +215,15 @@ open class SpletniIgralec protected constructor(
         obZastoju?.invoke()
     }
 
+    /** Sistem je ubil izrisovalnik strani (pomnilnik): stran ne bo vec igrala, pogled unici sprostitev. */
+    private fun javiSmrtStrani() {
+        mrtev = true
+        if (zastojJavljen) return
+        zastojJavljen = true
+        Log.i("SafeerOsMedia", "spletni igralec: izrisovalnik strani je ubit")
+        obSmrtiStrani?.invoke()
+    }
+
     private val izginotje = YoutubeVrstaPravila.Izginotje()
 
     /** Uporabnikova zelja, ne stanje strani: ustavljena stran javi pavzo, rezerva pa mora igrati naprej. */
@@ -218,7 +234,7 @@ open class SpletniIgralec protected constructor(
 
     private val tik = object : Runnable {
         override fun run() {
-            if (sproscen) return
+            if (sproscen || mrtev) return
             if (kino) vklopiKino()
             if (vgradno && polozaj <= 0L) preveriVgradno()
             preveriNapakoStrani()
@@ -316,12 +332,13 @@ open class SpletniIgralec protected constructor(
     override fun handleRelease(): ListenableFuture<*> {
         sproscen = true
         zelja = false
-        skrij()
+        odpni()
         ura.removeCallbacksAndMessages(null)
         // Unicen pogled ne sme ostati pripet na zaslonu Safeer (skrij() ga je prej znova pripel z gostuj()): pripet
         // drzi zaslon ziv in WebView v kopici do konca dejavnosti (naloga 53, meminfo: WebViews 2 brez brskalnika).
         try { (pogled.parent as? ViewGroup)?.removeView(pogled) } catch (_: Exception) { }
-        try { pogled.stopLoading(); pogled.loadUrl("about:blank"); pogled.destroy() } catch (_: Exception) { }
+        if (!mrtev) try { pogled.stopLoading(); pogled.loadUrl("about:blank") } catch (_: Exception) { }
+        try { pogled.destroy() } catch (_: Exception) { }
         Log.i("SafeerRam", "unicen WebView: polni ChromiumEngineView stopnje 3")
         // Pregled 3. 11. 2026: brez zivih WebView-jev se izrisovalnik konca (prej je ostal do konca procesa).
         LahkiWebViewPool.poUnicenju("polni pogon sproscen")
@@ -330,6 +347,7 @@ open class SpletniIgralec protected constructor(
 
     /** Video na zaslon predvajanja: pogled gre nad povrsino (ki je pri tem predvajalniku prazna). */
     fun pokazi(nad: View) {
+        if (sproscen || mrtev) return        // GlasbaStoritev.ustaviPredvajanje: osvezitev zaslona pride med sprostitvijo in koncem storitve, unicen WebView vrze NPE
         val stars = nad.parent as? ViewGroup ?: return
         if (pogled.parent === stars) return
         kino = true
@@ -359,14 +377,20 @@ open class SpletniIgralec protected constructor(
         odhodOd = 0L
     }
 
-    /** Zaslon predvajanja je zaprt: pogled odpnemo, zvok igra naprej (ce stran v ozadju stoji, [straza] da premor). */
-    fun skrij() {
-        val bilKino = kino
+    /** Pogled z zaslona, brez ponovne pripetve; ob sprostitvi, dokler je pogled se ziv in nas. */
+    protected fun odpni() {
         kino = false
         pogled.alpha = 0f
-        if (Build.VERSION.SDK_INT >= 26) pogled.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
+        if (Build.VERSION.SDK_INT >= 26 && !mrtev) pogled.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
         (pogled.parent as? ViewGroup)?.removeView(pogled)
-        if (sproscen) return                 // ob sprostitvi pogleda ne pripenjamo znova
+    }
+
+    /** Zaslon predvajanja je zaprt: pogled odpnemo, zvok igra naprej (ce stran v ozadju stoji, [straza] da premor). */
+    fun skrij() {
+        if (sproscen) return                 // pogled je unicen ali vrnjen v zalogo (morda ga ze ima drug predvajalnik)
+        if (mrtev) { odpni(); return }
+        val bilKino = kino
+        odpni()
         zadnja?.get()?.let { gostuj(it) }
         if (zelja) ura.postDelayed({ ukaz("play") }, 400)
         if (bilKino) {
@@ -380,7 +404,7 @@ open class SpletniIgralec protected constructor(
      * Safeer, ki je v ospredju (1 tocka, pod vsebino) - kot brskalnik, ki igra v ozadju.
      */
     fun gostuj(a: android.app.Activity) {
-        if (kino || sproscen || a.isFinishing) return
+        if (kino || sproscen || mrtev || a.isFinishing) return
         if (Build.VERSION.SDK_INT >= 26) pogled.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
         val koren = a.window.decorView as? ViewGroup ?: return
         if (pogled.parent === koren) return

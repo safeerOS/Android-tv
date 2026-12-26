@@ -203,7 +203,9 @@ class PredvajanjeActivity : OsActivity() {
     /** Zaporedna stevilka previjanja v sprotnem toku: izid starejsega previjanja ne spremeni stanja novejsega
      *  (CodeRabbit 13. 11. 2026: koncan preskok brez previjanja, izgubljen novejsi skok). */
     private var previjSt = 0
+    private var skokCaka = false
     private val previjZdaj = Runnable {
+        skokCaka = false
         val cilj = ciljSprotnega
         if (cilj < 0) { preskokCaka = null; return@Runnable }
         val st = previjSt
@@ -216,9 +218,11 @@ class PredvajanjeActivity : OsActivity() {
         zbudi()
         SprotnaPomoc.previj(this, cilj,
             naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
-            obKoncu = { uspeh -> runOnUiThread {
+            obKoncu = { izid -> runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 if (st != previjSt) return@runOnUiThread       // izid starejsega previjanja: novejse ze tece
+                if (izid == SprotnaPomocPravila.Izid.ODSEL) return@runOnUiThread       // ob vrnitvi: nadaljujIskanje
+                val uspeh = izid == SprotnaPomocPravila.Izid.USPEH
                 ciljSprotnega = -1L
                 preskokCaka?.let { if (uspeh) preskokKoncani += it }
                 preskokCaka = null
@@ -246,7 +250,7 @@ class PredvajanjeActivity : OsActivity() {
         preskokCaka = null
         ciljSprotnega = ciljMs.coerceAtLeast(0).let { if (t.trajanjeMs > 0) minOf(it, (t.trajanjeMs - 2_000).coerceAtLeast(0)) else it }
         osveziCas()
-        glavna.removeCallbacks(previjZdaj); glavna.postDelayed(previjZdaj, 700)
+        glavna.removeCallbacks(previjZdaj); glavna.postDelayed(previjZdaj, 700); skokCaka = true
         return true
     }
     private val skrij = Runnable {
@@ -307,6 +311,8 @@ class PredvajanjeActivity : OsActivity() {
             if (playbackState == Player.STATE_ENDED && dotik && jeVideo() && !zaklenjeno && !isInPictureInPictureMode) zbudi()
         }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Ustavljen video ob odprtju zaslona ne sme zaceti sam: pomocnika vprasamo sele zdaj.
+            if (playWhenReady && preveriSled) { preveriSled = false; GlasbaStoritev.predvajalnik?.let { preveriSledi(it.currentTracks) } }
             // Lastnik 5. 11. 2026 22:42: pavza skrije ime (pas s casom ostane), nadaljevanje ga ne pokaze znova.
             imeOd = OsPravila.imeOdObPavzi(imeOd, playWhenReady); posodobiIme()
             if (!dotik || !jeVideo()) return
@@ -321,59 +327,100 @@ class PredvajanjeActivity : OsActivity() {
             prilagodiOsvezevanje()
             // Sled, ki presega zmoznosti te naprave (4K na Full HD dekodirniku, nepodprt zvok): raje jo sproti
             // pretvarja naprava v Linku, kot da bi tu zatikala ali ostala brez zvoka.
-            val sk = GlasbaStoritev.trenutna() ?: return
-            if (SprotnaPomoc.jeSprotniTok(sk) || sk.id == sprotnoPreverjeno) return
-            val f = SprotnaPomoc.nepodprtaSled(tracks) ?: return
+            preveriSledi(tracks)
+        }
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) = obNapaki(error, null)
+    }
+
+    private fun preveriSledi(tracks: androidx.media3.common.Tracks) {
+        val sk = GlasbaStoritev.trenutna() ?: return
+        if (SprotnaPomoc.jeSprotniTok(sk) || sk.id == sprotnoPreverjeno) return
+        val f = SprotnaPomoc.nepodprtaSled(tracks) ?: return
+        sprotnoPreverjeno = sk.id
+        prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzFormata(f))
+    }
+
+    /** [ciljMs]: mesto neuspelega previjanja (null = kjer je predvajalnik). */
+    private fun obNapaki(error: androidx.media3.common.PlaybackException, ciljMs: Long?) {
+        val sk = GlasbaStoritev.trenutna()
+        val t = sk?.let { SprotnaPomoc.tokZa(it) }
+        // Previjanje je stari tok ustavilo samo in ze prosi za novega: njegova napaka ne sme zaceti iskanja od starega mesta.
+        if (t != null && SprotnaPomoc.previja) return
+        // Zaslon, odprt na novo med tokom, izvirnik pozna samo iz toka (Usenet brez zaslona ureja izbira vira).
+        val izvirnik = t?.takeIf { izvirnikSprotnega != null || (it.usenet == null && !isceDrugega) }?.izvirnik
+        if (sk != null && SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()) {
+            // YouTube: izpad povezave in drugo pot resuje storitev; stran odpremo sele ob njeni koncni napaki.
+            if (!(!YoutubeZvok.jeYoutube(sk) || GlasbaStoritev.koncnaNapaka?.id == sk.id)) return
+            SpletniIgralec.zadnja = java.lang.ref.WeakReference(this@PredvajanjeActivity)
+            GlasbaStoritev.predvajajSplet(this@PredvajanjeActivity, sk.copy(zvok = ""), dovoliPrevzem = false)
+        } else if (t != null && izvirnik != null) {
+            // Sprotni tok pomocnika je odpovedal (npr. tudi on ne zna prebrati izvirnika): ta pomocnik za ta video
+            // odpade, prosimo naslednjega; sele ko nihce ne more, nazaj na izvirnik (morda zatika, a tece).
+            izvirnikSprotnega = null; isceDrugega = true
+            val streznik = t.streznikIzvirnika
+            val mesto = GlasbaStoritev.mestoVrste(izvirnik.id)
+            sprotnoPreverjeno = izvirnik.id
+            SprotnaPomoc.zabeleziNeuspeh(izvirnik.id, t.pomocnik)
+            SprotnaPomoc.zapisiVzrok(this@PredvajanjeActivity, t)
+            val pozicija = ciljMs ?: (t.zamikMs + (GlasbaStoritev.predvajalnik?.currentPosition ?: 0L).coerceAtLeast(0L))
+            nalaganje.visibility = View.VISIBLE
+            SprotnaPomoc.poskusi(this@PredvajanjeActivity, izvirnik, streznik, t.oblika, { pozicija }, t.trajanjeMs,
+                naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
+                naKonec = { izid -> runOnUiThread {
+                    isceDrugega = false
+                    // Tudi po Nazaj v okence na Domu: izvirnik igra tam naprej.
+                    if (izid == SprotnaPomocPravila.Izid.ZAMENJANO || !GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread
+                    // ODSEL: izvirnik ostane znan, da ob vrnitvi iscemo znova.
+                    if (izid != SprotnaPomocPravila.Izid.NIHCE) { izvirnikSprotnega = izvirnik; return@runOnUiThread }
+                    izvajalec.text = izvirnik.izvajalec
+                    GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija
+                    GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik), 0, streznik)
+                    GlasbaStoritev.brezPomocnika(izvirnik.id)
+                } })
+        } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id == GlasbaStoritev.napakaPri &&
+            (sk.id != sprotnoPreverjeno || (GlasbaStoritev.cakaPomoc == sk.id && isceZa != (sk.id to GlasbaStoritev.mestoVrste(sk.id))))) {
+            // Ta naprava videa ne zna predvajati: naprava v Linku z boljsim kodirnikom ga sproti pretvarja za nas.
             sprotnoPreverjeno = sk.id
-            prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzFormata(f))
+            prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzNapake(error))
+        } else {
+            // Storitev se resuje sama (rezervni tok, nazaj na zivo, drug razclenjevalnik): za uporabnika to ni napaka.
+            val koncna = GlasbaStoritev.koncnaNapaka
+            if (koncna == null) { posodobiNalaganje(); return }
+            izvajalec.text = koncna.besedilo
+            nalaganje.visibility = View.GONE
+            zbudi()
         }
-        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            val sk = GlasbaStoritev.trenutna()
-            val t = sk?.let { SprotnaPomoc.tokZa(it) }
-            // Zaslon, odprt na novo med tokom, izvirnik pozna samo iz toka (Usenet brez zaslona ureja izbira vira).
-            val izvirnik = t?.takeIf { izvirnikSprotnega != null || (it.usenet == null && !isceDrugega) }?.izvirnik
-            if (sk != null && SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()) {
-                // YouTube: izpad povezave in drugo pot resuje storitev; stran odpremo sele ob njeni koncni napaki.
-                if (!(!YoutubeZvok.jeYoutube(sk) || GlasbaStoritev.koncnaNapaka?.id == sk.id)) return
-                SpletniIgralec.zadnja = java.lang.ref.WeakReference(this@PredvajanjeActivity)
-                GlasbaStoritev.predvajajSplet(this@PredvajanjeActivity, sk.copy(zvok = ""), dovoliPrevzem = false)
-            } else if (t != null && izvirnik != null) {
-                // Sprotni tok pomocnika je odpovedal (npr. tudi on ne zna prebrati izvirnika): ta pomocnik za ta video
-                // odpade, prosimo naslednjega; sele ko nihce ne more, nazaj na izvirnik (morda zatika, a tece).
-                izvirnikSprotnega = null; isceDrugega = true
-                val streznik = t.streznikIzvirnika
-                val mesto = GlasbaStoritev.mestoVrste(izvirnik.id)
-                sprotnoPreverjeno = izvirnik.id
-                SprotnaPomoc.zabeleziNeuspeh(izvirnik.id, t.pomocnik)
-                SprotnaPomoc.zapisiVzrok(this@PredvajanjeActivity, t)
-                val pozicija = t.zamikMs + (GlasbaStoritev.predvajalnik?.currentPosition ?: 0L).coerceAtLeast(0L)
-                nalaganje.visibility = View.VISIBLE
-                SprotnaPomoc.poskusi(this@PredvajanjeActivity, izvirnik, streznik, t.oblika, pozicija, t.trajanjeMs,
-                    naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
-                    naKonec = { uspeh -> runOnUiThread {
-                        isceDrugega = false
-                        if (isFinishing) return@runOnUiThread
-                        if (!GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread
-                        if (uspeh) { izvirnikSprotnega = izvirnik; return@runOnUiThread }
-                        izvajalec.text = izvirnik.izvajalec
-                        GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija
-                        GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik), 0, streznik)
-                        GlasbaStoritev.brezPomocnika(izvirnik.id)
-                    } })
-            } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id == GlasbaStoritev.napakaPri &&
-                (sk.id != sprotnoPreverjeno || (GlasbaStoritev.cakaPomoc == sk.id && isceZa != (sk.id to GlasbaStoritev.mestoVrste(sk.id))))) {
-                // Ta naprava videa ne zna predvajati: naprava v Linku z boljsim kodirnikom ga sproti pretvarja za nas.
-                sprotnoPreverjeno = sk.id
-                prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzNapake(error))
-            } else {
-                // Storitev se resuje sama (rezervni tok, nazaj na zivo, drug razclenjevalnik): za uporabnika to ni napaka.
-                val koncna = GlasbaStoritev.koncnaNapaka
-                if (koncna == null) { posodobiNalaganje(); return }
-                izvajalec.text = koncna.besedilo
-                nalaganje.visibility = View.GONE
-                zbudi()
-            }
+    }
+
+    /** Sledi je treba preveriti brez dogodka: nov zaslon ali iskanje, ki ga je prekinil odhod. */
+    private var preveriSled = true
+    /** Priprava, ki jo je prekinil odhod z zaslona »Pripravljam« ([obVrnitviVPripravo]). */
+    private var prekinjenaPriprava: (() -> Unit)? = null
+
+    /** Skok, ki se caka na sestevanje pritiskov: v ozadju se ne sme izvesti, v okencu na Domu pa takoj. */
+    private fun odloziPrevijanje(vOkence: Boolean) {
+        if (!skokCaka) return
+        glavna.removeCallbacks(previjZdaj); skokCaka = false
+        if (vOkence) previjZdaj.run() else SprotnaPomoc.odloziPrevijanje(ciljSprotnega)
+    }
+
+    /** Kar je prekinil odhod z zaslona, ob vrnitvi stece znova (predvajalnik iste napake ne javi dvakrat). */
+    private fun nadaljujIskanje() {
+        val p = GlasbaStoritev.predvajalnik
+        val e = p?.playerError
+        val tok = GlasbaStoritev.trenutna()?.let { SprotnaPomoc.tokZa(it) } != null
+        val cilj = SprotnaPomoc.vzemiPrekinjenCilj()
+        if (cilj == null && !SprotnaPomoc.previja) ciljSprotnega = -1L      // tok se je medtem zamenjal
+        when (SprotnaPomocPravila.obVrnitvi(prekinjenaPriprava != null && pripravljamNaslov != null, cilj != null && pripravljamNaslov == null,
+            // Med pripravo novega filma napaka prejsnjega ne steje.
+            pripravljamNaslov != null || isceZa != null || isceDrugega || SprotnaPomoc.previja, e != null && (tok || SprotnaPomoc.jeNapakaDekodiranja(e)), preveriSled)) {
+            SprotnaPomocPravila.Vrnitev.PRIPRAVA -> prekinjenaPriprava?.let { glavna.post(it) }
+            SprotnaPomocPravila.Vrnitev.PREVIJANJE -> if (cilj != null) { ciljSprotnega = cilj; glavna.post(previjZdaj) }
+            SprotnaPomocPravila.Vrnitev.NAPAKA -> e?.let { obNapaki(it, null) }
+            SprotnaPomocPravila.Vrnitev.SLED -> if (p?.playWhenReady == true) { preveriSled = false; preveriSledi(p.currentTracks) }
+            SprotnaPomocPravila.Vrnitev.NIC -> Unit
         }
+        prekinjenaPriprava = null
     }
 
     /** Skladba, za katero smo ze preverili zmoznosti (da ne prosimo dvakrat). */
@@ -398,12 +445,19 @@ class PredvajanjeActivity : OsActivity() {
         val mesto = GlasbaStoritev.mestoVrste(sk.id)
         val kljuc = sk.id to mesto
         isceZa = kljuc
-        SprotnaPomoc.poskusi(this, sk, streznik, oblika, pozicija, trajanje,
+        SprotnaPomoc.poskusi(this, sk, streznik, oblika,
+            // Slaba sled med cakanjem igra naprej: tok naj se zacne, kjer je posnetek takrat.
+            { GlasbaStoritev.predvajalnik?.takeIf { it.playerError == null && GlasbaStoritev.trenutna()?.id == sk.id }?.currentPosition?.takeIf { it >= 1_500L } ?: pozicija }, trajanje,
             naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
-            naKonec = { uspeh -> runOnUiThread {
-                if (isceZa == kljuc) isceZa = null
-                if (uspeh) { izvirnikSprotnega = sk } else GlasbaStoritev.brezPomocnika(sk.id)
-                if (isFinishing || uspeh) return@runOnUiThread
+            naKonec = { izid -> runOnUiThread {
+                if (isceZa === kljuc) isceZa = null
+                when (izid) {
+                    SprotnaPomocPravila.Izid.USPEH -> izvirnikSprotnega = sk
+                    SprotnaPomocPravila.Izid.ODSEL -> { sprotnoPreverjeno = ""; preveriSled = true }
+                    SprotnaPomocPravila.Izid.NIHCE -> GlasbaStoritev.brezPomocnika(sk.id)
+                    SprotnaPomocPravila.Izid.ZAMENJANO -> Unit
+                }
+                if (isFinishing || izid != SprotnaPomocPravila.Izid.NIHCE) return@runOnUiThread
                 // Nihce ne more pomagati: ce predvajanje vseeno tece (zatikajoce), ga pustimo; sicer napaka.
                 val tece = GlasbaStoritev.predvajalnik?.let { it.isPlaying || it.playbackState == Player.STATE_BUFFERING } == true
                 if (!tece) izvajalec.text = getString(R.string.os_glasba_napaka_dekodirnik)
@@ -615,7 +669,7 @@ class PredvajanjeActivity : OsActivity() {
         }.also { it.visibility = View.GONE; gumbi.addView(it) }   // viden pri videu: PodnapisiPravila.gumbViden
         // Naloga 104: zvocne sledi imajo svojo ikono (oblacek), ne zvocnika - ta je za izbiro zvocnika.
         gumbZvok = okroglGumb(R.drawable.os_ikona_zvocne_sledi, R.string.os_mediji_zvocna_sled, 52) {
-            GlasbaStoritev.predvajalnik?.let { p -> ZvocneSledi.izberi(this, p) { posodobiPodnapise() } }
+            izberiZvocnoSled()
         }.also { it.visibility = View.GONE; gumbi.addView(it) }
         gumbZaklep = okroglGumb(R.drawable.os_ikona_zaklep, R.string.os_zaklep_zaslona, 52) { zakleni(true) }
             .also { it.visibility = View.GONE; gumbi.addView(it) }
@@ -750,6 +804,7 @@ class PredvajanjeActivity : OsActivity() {
         imaVirBesedil = MedijskiViri.imaBesedila(this)
         GlasbaStoritev.poslusalci.add(poslusalec)
         if (!LinkUpravitelj.pridobi(this).jeKrajevni()) LinkUpravitelj.pridobi(this).dodaj(linkPoslusalec)
+        if (prekinjenaPriprava != null) casOdprtjaMs = android.os.SystemClock.uptimeMillis()
         osvezi()
         glavna.post(tik)
         // E2: ce zaslon po koncu epizode se caka na seznam epizod, rok cakanja (ustavljen v onStop) znova.
@@ -762,6 +817,7 @@ class PredvajanjeActivity : OsActivity() {
         nadaljevanjeIzNamena = false
         nadaljujIzNamena()
         if (!nadaljevanjeIzNamena) glavna.postDelayed({ ponudiNadaljevanje() }, 150)
+        nadaljujIskanje()
     }
 
     private var oknoNadaljevanja: android.app.AlertDialog? = null
@@ -876,6 +932,7 @@ class PredvajanjeActivity : OsActivity() {
         glavna.removeCallbacks(zapriPoNapakiRunnable)
         prikazujemNapako = false
         poZaprtju = null      // pregled 5. 11. 2026 (8): okno epizod prejsnje napake se ne odpre vec
+        prekinjenaPriprava = null; preveriSled = true
         pripravljamNaslov = intent.getStringExtra(PRIPRAVLJAM_NASLOV)
         if (pripravljamNaslov != null) {
             zagonovObOdprtju = GlasbaStoritev.zagonov
@@ -960,6 +1017,13 @@ class PredvajanjeActivity : OsActivity() {
                 }
             }
         }
+        /** Stari tok je med previjanjem odpovedal (glej [obNapaki]) in novega ni: nazaj na izvirnik na ciljnem mestu. */
+        fun poNeuspelemPrevijanju(ciljMs: Long) {
+            val a = instanca?.get()?.takeIf { odprt && !it.isFinishing } ?: return
+            GlasbaStoritev.predvajalnik?.playerError?.let { a.obNapaki(it, ciljMs) }
+        }
+        /** Zaslon »Pripravljam«, ki ga je uporabnik zapustil (ne zaprl), ob vrnitvi pozene [znova]. */
+        fun obVrnitviVPripravo(znova: () -> Unit) { instanca?.get()?.let { if (it.pripravljamNaslov != null && !it.isFinishing) it.prekinjenaPriprava = znova } }
         /** [potem]: izvede se, ko se zaslon z napako zapre; brez zaslona v pripravi takoj (pregled 5. 11. 2026, 8). */
         fun zapriZNapako(potem: (() -> Unit)? = null) {
             val z = instanca?.get()
@@ -1030,6 +1094,7 @@ class PredvajanjeActivity : OsActivity() {
         // Naloga #38 (lastnik 8. 11. 2026): Nazaj na Dom Medijskega centra - video igra naprej v okencu kartice, ne pavza.
         // Samo ob Nazaj (isFinishing); ob Domov (zaslon le ustavljen) video kot doslej na pavzo.
         val vOkence = isFinishing && GlasbaActivity.okenceNaDomu()
+        odloziPrevijanje(vOkence)
         if (jeVideo() && !igraVOzadju() && !isChangingConfigurations && !novoPredvajanje && !vOkence) GlasbaStoritev.predvajalnik?.pause()
         else if (vOkence) android.util.Log.i("SafeerOsMedia", "zaslon predvajanja odhaja: video naprej v okencu Doma")
         GlasbaStoritev.poslusalci.remove(poslusalec)
@@ -1330,6 +1395,9 @@ class PredvajanjeActivity : OsActivity() {
         @Suppress("UNUSED_PARAMETER")       // ikona: seznam dejanj je besedilen; ostane ob klicih, kjer pove, kaj dejanje je
         fun dejanje(naslov: String, podnaslov: String, ikona: Int, klik: () -> Unit) { dejanjaMeni += Triple(naslov, podnaslov, klik) }
         dejanje(getString(R.string.os_mediji_isci_kartica), getString(R.string.os_mediji_isci_kartica_opis), R.drawable.os_ikona_isci) { odpriIskanje() }
+        // Gumb [gumbZvok] je v vrsti za dotik, ki je z daljincem ni: tam je izbira v seznamu dejanj.
+        if (!dotik && ZvocneSledi.imaIzbiro(GlasbaStoritev.predvajalnik)) dejanje(getString(R.string.os_mediji_zvocna_sled),
+            ZvocneSledi.trenutna(this, GlasbaStoritev.predvajalnik), R.drawable.os_ikona_zvocne_sledi) { izberiZvocnoSled() }
         val vrsta = GlasbaStoritev.vrsta()
         val zdaj = GlasbaStoritev.trenutna()
         // Zvocnik v omrezju (DLNA): zvocnik vir potegne sam, ta naprava je le daljinec.
@@ -1886,6 +1954,8 @@ class PredvajanjeActivity : OsActivity() {
 
     /** Posnetek, za katerega smo podnapise iz dodatka ze dodali ali poiskali v zapomnjenem jeziku (enkrat na posnetek). */
     private var podnapisiDodatkaZa = ""
+
+    private fun izberiZvocnoSled() { GlasbaStoritev.predvajalnik?.let { p -> ZvocneSledi.izberi(this, p) { posodobiPodnapise() } } }
 
     /** Gumb podnapisov, tipka gor in »Vec moznosti«: brez dodatka kot doslej, z dodatkom tudi jeziki iz dodatka. */
     private fun izbiraPodnapisov() {
@@ -3243,6 +3313,7 @@ class PredvajanjeActivity : OsActivity() {
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { premakni(10_000); return true }
             KeyEvent.KEYCODE_DPAD_DOWN -> { odpriPredloge(); return true }
             KeyEvent.KEYCODE_DPAD_UP -> { if (jeVideo() && p != null) izbiraPodnapisov(); return true }
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> { izberiZvocnoSled(); return true }
             KeyEvent.KEYCODE_CAPTIONS -> { p?.let { Podnapisi.preklopi(this, it); posodobiPodnapise() }; return true }
             KeyEvent.KEYCODE_SEARCH -> { odpriIskanje(); return true }
             KeyEvent.KEYCODE_WINDOW, KeyEvent.KEYCODE_PROG_GREEN -> {

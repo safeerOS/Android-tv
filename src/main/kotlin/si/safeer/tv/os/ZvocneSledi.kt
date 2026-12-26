@@ -12,7 +12,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import si.safeer.tv.R
 
-/** Izbira zvocne sledi (vec jezikov ali komentar): gumb na telefonu, tipka na daljincu. Kot Podnapisi. */
+/** Izbira zvocne sledi (vec jezikov ali komentar): gumb na telefonu, z daljincem »Vec moznosti« ali tipka za zvok. Kot Podnapisi. */
 object ZvocneSledi {
 
     fun posnetki(p: Player): List<Pair<Tracks.Group, Int>> =
@@ -41,6 +41,11 @@ object ZvocneSledi {
         return ZvokPravila.opisSledi(f.label?.ifBlank { null } ?: Podnapisi.imeJezika(a, f.language.orEmpty()),
             f.channelCount, f.sampleMimeType, f.label, f.bitrate).ifBlank { a.getString(R.string.os_mediji_zvocna_sled_st, k + 1) }
     }
+
+    /** Ime sledi, ki igra (stanje v seznamu dejanj). */
+    fun trenutna(a: Activity, p: Player?): String =
+        p?.let(::posnetki).orEmpty().withIndex().firstOrNull { (_, s) -> s.first.isTrackSelected(s.second) }
+            ?.let { (k, s) -> ime(a, s.first, s.second, k) }.orEmpty()
 
     /** Pozabi rocno izbrano sled posnetka YouTube; izbira pri filmu ostane. */
     fun brezIzbireYoutube(p: TrackSelectionParameters): TrackSelectionParameters = p.buildUpon().apply {

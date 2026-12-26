@@ -58,27 +58,117 @@ preveri("pomocnik: potrjen konec epizode zaslon izve pred koncem storitve", 0 < 
 ob2 = g[g.find("override fun onPlayerError(error: PlaybackException) {"):]
 preveri("pomocnik: seznam pred preskokom pocaka na pomocnika", 0 < ob2.find("SprotnaPomocPravila.cakajPomoc(") < ob2.find("YoutubeVrstaPravila.naprejPoNapaki("))
 preveri("pomocnik: po zavrnitvi vseh pomocnikov gre seznam naprej", pa.count("GlasbaStoritev.brezPomocnika(") == 2
-        and 0 < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)") < pa.find("GlasbaStoritev.brezPomocnika(izvirnik.id)")
+        and 0 < pa.find("GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik)") < pa.find("GlasbaStoritev.brezPomocnika(izvirnik.id)")
         and re.search(r"fun brezPomocnika\(id: String\) \{[^}]*brezPomoci \+= id[^}]*\.prepare\(\)", g) is not None and "brezPomoci = emptySet()" in pr)
 sp = (OS / "SprotnaPomoc.kt").read_text(encoding="utf-8")
 zd = sp.find("SprotnaPomocPravila.zdoma(url, si.safeer.tv.link.DatotekeStreznik.NASLOV_BREZ_OMREZJA)")
 preveri("pomocnik: naprava zdoma se ustavi in preskoci, preden se tok predvaja",
         0 < zd < sp.find("video.stream_stop", zd) < sp.find("k + 1", zd) < sp.find("GlasbaStoritev.predvajaj(app, listOf(zivi)"))
+
+
+def telo_z(glava):
+    z = s.find("    " + glava); return s[z:s.find("\n    }", z)]
+
+
+def telo(ime):
+    z = s.find("    fun " + ime + "("); return s[z:s.find("\n    }", z)]
+
+
+preveri("SpletniIgralec: sproscen (unicen) pogled se ne prikaze in ne skrije vec (sesutje po roku strani brez videa, TV 26. 12. 2026)",
+        0 < telo("pokazi").find("if (sproscen || mrtev) return") < telo("pokazi").find("pogled.")
+        and 0 < telo("skrij").find("if (sproscen) return") < telo("skrij").find("odpni()"))
+preveri("ob sprostitvi se pogled odpne prek odpni() (skrij() je takrat ze brez ucinka), tudi pred vrnitvijo v zalogo",
+        "odpni()" in s[s.find("override fun handleRelease"):s.find("pogled.destroy()")]
+        and re.search(r"odpni\(\)\s+LahkiWebViewPool\.vrni", koda("LahkaStran.kt")) is not None)
+pp = sp[sp.find("private fun poskusiPovezan("):sp.find("private fun prosi(")]
+preveri("pomocnik: zaseden racunalnik ni dokoncna zavrnitev - cez premor vprasa znova, ce je posnetek se na vrsti",
+        0 < pp.find("SprotnaPomocPravila.vprasajZnova(") < pp.find("poskus + 1,") < pp.find("SprotnaPomocPravila.PREMOR_MS")
+        and "naZavrnitev(n, ZDOMA)" in sp and "n.id !in zdoma" in pp)
+preveri("pomocnik: zamenjano ali opusceno iskanje se ne nadaljuje (vsako novo iskanje razveljavi prejsnje)",
+        "fun velja() = st == iskanje.get() && GlasbaStoritev.naMestuVrste(mesto)" in sp and "if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return }" in pp
+        and sp.count("if (!namera.velja())") == 4)
+preveri("pomocnik: brez zaslona predvajanja se pozen tok ne zacne sam, iskanje pocaka na vrnitev",
+        "if (izid == Izid.NIHCE && namera.brezZaslona()) naKonec(Izid.ODSEL)" in pp
+        and 0 < pp.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }") < pp.find("if (!link.povezan)")
+        and sp.find("private fun prosi(") < sp.find("if (namera.brezZaslona()) {\n") < sp.find("GlasbaStoritev.predvajaj(app, listOf(zivi)"))
+preveri("zvocna sled z daljincem: v »Vec moznosti« in na tipki za zvok (gumb v vrsti je samo za dotik)",
+        re.search(r"if \(!dotik && ZvocneSledi\.imaIzbiro\(.*?\)\) dejanje\(getString\(R\.string\.os_mediji_zvocna_sled\).*?izberiZvocnoSled\(\)", pa, re.S) is not None
+        and "KEYCODE_MEDIA_AUDIO_TRACK -> { izberiZvocnoSled(); return true }" in pa)
+prv = sp[sp.find("fun previj("):sp.find("private fun koPovezan(")]
+prs = sp[sp.find("private fun prosi("):]
+preveri("pomocnik: rezervno iskanje po previjanju obdrzi isto namero (zaslon in vrstni red), zastarelo se ne nadaljuje",
+        prv.count("isci(app, link, t.izvirnik") == 2 and "poskusi(app" not in prv and prv.count("Namera(") == 1
+        and 0 < prv.find("koPovezan(link") < prv.find("if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return@koPovezan }") < prv.find("isci(app"))
+preveri("pomocnik: klic, ki ne isce, tekocega iskanja ne razveljavi",
+        0 < sp.find("Pomocnika ne iscem: krajevni") < sp.find("Namera(mesto))", sp.find("Pomocnika ne iscem: krajevni")))
+preveri("pomocnik: brez zaslona toka niti ne narocimo; okence na Domu steje kot zaslon, odgovor na glavni niti",
+        0 < prs.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }") < prs.find("\"video.stream\"")
+        and "&& !GlasbaActivity.okenceNaDomu()" in sp and re.search(r"\"video\.stream\", p, 30_000, LinkOdjemalec\.Odgovor \{ izid, napaka -> glavna\.post \{", prs) is not None)
+preveri("pomocnik: po neuspehu se izvirnik brez zaslona ne zacne sam, ob vrnitvi vprasa znova",
+        0 < ob.find("if (izid != SprotnaPomocPravila.Izid.NIHCE) { izvirnikSprotnega = izvirnik; return@runOnUiThread }") < ob.find("GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik)"))
+spr = telo_z("override fun handleRelease")
+preveri("mrtev pogled se odpne in unici, tudi ce ga ni mogoce vec ustaviti",
+        "if (mrtev) { odpni(); return }" in telo("skrij") and "if (!mrtev) try { pogled.stopLoading()" in spr and "try { pogled.destroy() }" in spr)
+preveri("ubita stran med pavzo: obvestilo pove pravi vzrok (pomnilnik), ne »ni toka«",
+        "if (zapisi) NedelujoceSkladbe.opis(this, NedelujocePravila.NI_TOKA) else getString(R.string.os_moc_r_malo_pomnilnika)" in g)
+ga = koda("GlasbaActivity.kt")
+def telo_p(glava):
+    z = pa.find("    " + glava); return pa[z:pa.find("\n    }", z)] if z >= 0 else ""
+vr = pa[pa.find("private fun nadaljujIskanje("):pa.find("/** Skladba, za katero smo ze")]
+preveri("pomocnik: prekinjeno iskanje ob vrnitvi na zaslon stece znova", "nadaljujIskanje()\n    }" in pa[pa.find("override fun onStart()"):pa.find("private var oknoNadaljevanja")]
+        and "SprotnaPomocPravila.obVrnitvi(" in vr and "obNapaki(it, null)" in vr and "preveriSledi(p.currentTracks)" in vr and "ciljSprotnega = cilj; glavna.post(previjZdaj)" in vr
+        and 'Izid.ODSEL -> { sprotnoPreverjeno = ""; preveriSled = true }' in po)
+preveri("pomocnik: seznam gre naprej samo, ce pomagati ne more nihce", "Izid.NIHCE -> GlasbaStoritev.brezPomocnika(sk.id)" in po)
+preveri("pomocnik: Usenet - odhod med pripravo ne zacne iskanja drugega vira, nova izbira ali Nazaj iskanje preklice",
+        "Izid.ODSEL -> PredvajanjeActivity.obVrnitviVPripravo" in ga and "izid == SprotnaPomocPravila.Izid.ZAMENJANO) return@runOnUiThread" in ga
+        and all("SprotnaPomoc.preklici()" in ga[ga.find(f):][:900] for f in ("private fun zacniPripravo(", "fun prekliciPriprave()")))
+us = ga[ga.find("private fun usenetPrekPomocnika("):][:3200]
+preveri("pomocnik: prekinjena priprava filma A se po izbiri filma B ne nadaljuje", 0 < us.find("val izbira = SprotnaPomoc.izbira") < us.find("obVrnitviVPripravo")
+        and "if (!isFinishing && !isDestroyed && izbira == SprotnaPomoc.izbira) usenetPrekPomocnika(" in us and "fun preklici() { izbira++; iskanje.incrementAndGet() }" in sp
+        and "prekinjenaPriprava = null" in pa[pa.find("override fun onNewIntent"):][:1500])
+zs = pa[pa.find("override fun onStart()"):pa.find("private var oknoNadaljevanja")]
+preveri("pomocnik: nadaljevana priprava dobi svoj cas", 0 < zs.find("if (prekinjenaPriprava != null) casOdprtjaMs = android.os.SystemClock.uptimeMillis()") < zs.find("osvezi()"))
+preveri("pomocnik: slabo sled in prekinjeno previjanje nadaljuje tudi nov zaslon", "private var preveriSled = true" in pa and "SprotnaPomoc.vzemiPrekinjenCilj()" in vr
+        and "if (izid == Izid.ODSEL) prekinjenCilj = t to cilj" in prv)
+ust = pa[pa.find("override fun onStop()"):][:4500]
+preveri("pomocnik: skok tik pred odhodom z zaslona se ne izvede v ozadju, ob vrnitvi pa ne izgubi",
+        0 < ust.find("val vOkence =") < ust.find("odloziPrevijanje(vOkence)") and "glavna.removeCallbacks(previjZdaj)" in telo_p("private fun odloziPrevijanje")
+        and "if (!skokCaka) return" in telo_p("private fun odloziPrevijanje") and "fun odloziPrevijanje(ciljMs: Long) { iskanje.incrementAndGet(); prekinjenCilj =" in sp
+        and "if (vOkence) previjZdaj.run() else SprotnaPomoc.odloziPrevijanje(ciljSprotnega)" in telo_p("private fun odloziPrevijanje")
+        and "private val zaslon = PredvajanjeActivity.odprt || GlasbaActivity.okenceNaDomu()" in sp)
+preveri("pomocnik: ustavljen video na novem zaslonu vprasa pomocnika sele ob predvajanju",
+        "Vrnitev.SLED -> if (p?.playWhenReady == true) { preveriSled = false; preveriSledi(p.currentTracks) }" in vr
+        and "if (playWhenReady && preveriSled) { preveriSled = false; GlasbaStoritev.predvajalnik?.let { preveriSledi(it.currentTracks) } }" in pa)
+preveri("pomocnik: previjanje brez zaslona starega toka ne ustavi", 0 < prv.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return@koPovezan }") < prv.find("video.stream_stop"))
+preveri("pomocnik: ponovljena prosnja uporabi trenutno mesto posnetka", 0 < prs.find("val pozicijaMs = pozicija()") < prs.find("\"seek_ms\", pozicijaMs"))
+preveri("pomocnik: napaka toka, ki ga je ustavilo previjanje, ne zacne iskanja od starega mesta",
+        0 < ob.find("if (t != null && SprotnaPomoc.previja) return") < ob.find("isceDrugega = true") and "playerError?.let { a.obNapaki(it, ciljMs) }" in pa and "PredvajanjeActivity.poNeuspelemPrevijanju(cilj)" in prv)
+preveri("mrtvega (se ne unicenega) pogleda igralec ne klice vec",
+        "mrtev = true" in telo_z("private fun javiSmrtStrani") and "if (sproscen || mrtev) return" in telo("pokazi")
+        and "if (kino || sproscen || mrtev || a.isFinishing) return" in s and "&& !mrtev) pogled.setRendererPriorityPolicy" in telo_z("protected fun odpni")
+        and "if (sproscen || mrtev) return" in s[s.find("private val tik = object"):][:160] and "if (sproscen || mrtev) return" in telo_z("private fun ukazJs"))
+smrt = s[s.find("naSmrtIzrisovalnika = "):][:120]
+preveri("SpletniIgralec: ubit izrisovalnik strani prevzame igralec (sicer ga pogled sam unici, igralec pa ostane v rabi)",
+        "if (!sproscen) javiSmrtStrani()" in smrt)
+zs = g[g.find("private fun zastojSpletneStrani("):g.find("ustaviPredvajanje()", g.find("private fun zastojSpletneStrani("))]
+preveri("ubit izrisovalnik gre po poti zastoja, posnetka pa ne zapise med nedelujoce",
+        "s.obSmrtiStrani = { zastojSpletneStrani(s, sk, zapisi = false) }" in g and "if (zapisi) NedelujoceSkladbe.zapomni(" in zs
+        and "zastojSpletneStrani(s, sk, zapisi); return@post" in zs)
 cak = ob2[ob2.find("SprotnaPomocPravila.cakajPomoc(") - 200:ob2.find("YoutubeVrstaPravila.naprejPoNapaki(")]
 veja3 = pa[pa.find("SprotnaPomoc.jeNapakaDekodiranja(error)"):pa.find("prosiZaSprotniTok(sk, SprotnaPomoc.oblikaIzNapake(error))")]
 preveri("pomocnik: spletni posnetek (zaslon zanj odpre stran) na pomocnika ne caka", "!SpletniVir.jeEnota(enota)" in cak)
 preveri("pomocnik: ponovno zagnana datoteka v seznamu vprasa znova, tekocega iskanja ne podvoji",
         "cakaPomoc = enota.id" in cak and "GlasbaStoritev.cakaPomoc == sk.id && isceZa != (sk.id to GlasbaStoritev.mestoVrste(sk.id))" in veja3)
 preveri("pomocnik: Naprej in Nazaj med iskanjem - novo mesto vrste vprasa znova, staro iskanje ne velja",
-        "isceZa = kljuc" in pa and "if (isceZa == kljuc) isceZa = null" in pa and "mesto = mesto)" in pa)
+        "isceZa = kljuc" in pa and "if (isceZa === kljuc) isceZa = null" in pa and "mesto = mesto)" in pa)
 preveri("pomocnik: napaka preskocene datoteke se ne pripise naslednji", "sk.id == GlasbaStoritev.napakaPri" in veja3
         and 0 < ob2.find("napakaPri = ") < ob2.find("seekToNextMediaItem"))
-preveri("pomocnik: vrnitev na izvirnik na istem mestu", 0 < pa.find("GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija") < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)"))
-preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!GlasbaStoritev\.naMestuVrste\(mesto\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@Odgovor\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
+preveri("pomocnik: vrnitev na izvirnik na istem mestu", 0 < pa.find("GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija") < pa.find("GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik)"))
+preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!namera\.velja\(\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@post\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
 preveri("pomocnik: mesto vrste zajeto ob zacetku iskanja, ne ob prosnji", "mestoVrste(" not in sp[sp.find("private fun prosi("):] and "mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)" in sp[sp.find("fun poskusi("):sp.find("private fun poskusiPovezan(")]
         and 0 < sp.find("val mesto = GlasbaStoritev.mestoVrste(t.izvirnik.id)") < sp.find("koPovezan(link, 4_000)", sp.find("fun previj(")))
-preveri("pomocnik: neuspelo previjanje koncanega toka se konca", "if (!uspeh && !previja) GlasbaStoritev.poNeuspelemPrevijanju()" in sp and "fun poNeuspelemPrevijanju()" in g)
-preveri("pomocnik: pozna vrnitev na izvirnik ne prekine drugega posnetka", 0 < ob.find("if (!GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread") < ob.find("GlasbaStoritev.predvajaj("))
+preveri("pomocnik: neuspelo previjanje koncanega toka se konca", "if (zadnje) tecePrevijanje = 0" in sp and "if (zadnje && izid == Izid.NIHCE) { GlasbaStoritev.poNeuspelemPrevijanju();" in sp and "fun poNeuspelemPrevijanju()" in g)
+preveri("pomocnik: pozna vrnitev na izvirnik ne prekine drugega posnetka", 0 < ob.find("if (izid == SprotnaPomocPravila.Izid.ZAMENJANO || !GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread") < ob.find("GlasbaStoritev.predvajaj("))
 preveri("pomocnik: rocno izbrana sled ostane po vrnitvi na izvirnik", "if (prva == null || !SprotnaPomoc.jeSprotniTok(prva)) posnetekSledi = posnetek" in n)
 preveri("pomocnik: nov zaslon pozna izvirnik iz toka", "izvirnikSprotnega != null || (it.usenet == null && !isceDrugega)" in ob)
 iz = koda("IzbiraZvocneSledi.kt")

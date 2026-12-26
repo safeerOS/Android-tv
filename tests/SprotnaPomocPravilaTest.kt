@@ -93,6 +93,27 @@ fun main() {
         Triple("pomocnik za posamezen film", X, P.seznam("f#live", 1, null, "f", 1)),
         Triple("pomocnik za drug posnetek kot igra", X, P.seznam("x#live", 1, null, "b", 3))))
         preveriEnako("seznam: $opis", pric, dob)
+    // Zaseden pomocnik: pocakamo in vprasamo znova, a ne v nedogled in ne, ce nihce ni samo zacasno zaseden.
+    for ((opis, pric, dob) in listOf(
+        Triple("prevec obremenjen je zacasno", true, P.zacasnoZaseden("preobremenjen")),
+        Triple("malo pomnilnika je zacasno", true, P.zacasnoZaseden("malo_pomnilnika")),
+        Triple("baterija ni zacasna", false, P.zacasnoZaseden("baterija")),
+        Triple("brez razloga ni zacasno", false, P.zacasnoZaseden("")),
+        Triple("zaseden: vprasaj znova", true, P.vprasajZnova(true, 0, 7)),
+        Triple("zadnji poskus", false, P.vprasajZnova(true, P.NAJVEC_POSKUSOV, 7)),
+        Triple("nihce ni zaseden", false, P.vprasajZnova(false, 0, 7)),
+        Triple("posnetek ni v vrsti: pozen tok bi zacel sam", false, P.vprasajZnova(true, 0, null)),
+        Triple("cakanje skupaj najvec minuta", true, P.NAJVEC_POSKUSOV * P.PREMOR_MS <= 60_000L)))
+        preveriEnako("zasedenost: $opis", pric, dob)
+    // Vrnitev na zaslon predvajanja: stece natanko to, kar je odhod prekinil.
+    for ((opis, pric, dob) in listOf(
+        Triple("nic prekinjenega", SprotnaPomocPravila.Vrnitev.NIC, P.obVrnitvi(false, false, false, false, false)),
+        Triple("priprava Usenet", SprotnaPomocPravila.Vrnitev.PRIPRAVA, P.obVrnitvi(true, false, true, true, true)),
+        Triple("previjanje pred napako starega toka", SprotnaPomocPravila.Vrnitev.PREVIJANJE, P.obVrnitvi(false, true, false, true, false)),
+        Triple("iskanje se tece: ne podvoji", SprotnaPomocPravila.Vrnitev.NIC, P.obVrnitvi(false, false, true, true, true)),
+        Triple("predvajalnik stoji z napako", SprotnaPomocPravila.Vrnitev.NAPAKA, P.obVrnitvi(false, false, false, true, true)),
+        Triple("slaba sled brez napake", SprotnaPomocPravila.Vrnitev.SLED, P.obVrnitvi(false, false, false, false, true))))
+        preveriEnako("vrnitev: $opis", pric, dob)
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("Vse v redu.")
 }

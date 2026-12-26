@@ -49,6 +49,31 @@ object SprotnaPomocPravila {
     fun ocenaZvoka(ocena: Long, mime: String, ffmpeg: Boolean): Long =
         if (ocena > 1 && !ffmpeg && (mime.startsWith("audio/vnd.dts") || mime == "audio/true-hd")) 1L else ocena
 
+    /** Razlog iz host.info ali zavrnitve toka, ki mine sam (gradnja na racunalniku, drug tok). */
+    fun zacasnoZaseden(razlog: String): Boolean = razlog == "preobremenjen" || razlog == "malo_pomnilnika"
+
+    /** Kako se je iskanje pomocnika koncalo. ODSEL = uporabnik je zapustil zaslon, ZAMENJANO = velja novejse iskanje ali izbira. */
+    enum class Izid { USPEH, NIHCE, ODSEL, ZAMENJANO }
+
+    enum class Vrnitev { NIC, PRIPRAVA, PREVIJANJE, NAPAKA, SLED }
+
+    /** Kaj zaslon ob vrnitvi nadaljuje; [isce] = iskanje se tece, [napaka] = predvajalnik stoji zaradi dekodiranja ali toka pomocnika. */
+    fun obVrnitvi(priprava: Boolean, previjanje: Boolean, isce: Boolean, napaka: Boolean, prekinjenaSled: Boolean): Vrnitev = when {
+        priprava -> Vrnitev.PRIPRAVA
+        previjanje -> Vrnitev.PREVIJANJE
+        isce -> Vrnitev.NIC
+        napaka -> Vrnitev.NAPAKA
+        prekinjenaSled -> Vrnitev.SLED
+        else -> Vrnitev.NIC
+    }
+
+    /** S poizvedbami vred priblizno minuta. */
+    const val PREMOR_MS = 10_000L
+    const val NAJVEC_POSKUSOV = 5
+
+    /** Nihce ni prevzel, a kdo je samo zacasno zaseden. Brez znanega [mesto] ne: pozen tok bi zacel igrati sam od sebe. */
+    fun vprasajZnova(zaseden: Boolean, poskus: Int, mesto: Int?): Boolean = zaseden && poskus < NAJVEC_POSKUSOV && mesto != null
+
     /**
      * Seznam ob datoteki, ki je ta naprava ne zna predvajati: pred preskokom na naslednjo pocaka, da odprt zaslon vprasa
      * pomocnike ([brezPomoci] = za to datoteko ne more pomagati nihce).

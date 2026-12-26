@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import org.json.JSONObject
 import si.safeer.tv.R
+import si.safeer.tv.os.SprotnaPomocPravila.Izid
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -21,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 object SprotnaPomoc {
     private const val TAG = "SafeerSprotnaPomoc"
     const val PRIPONA = SprotnaPomocPravila.PRIPONA
+    private const val ZDOMA = "zdoma"
 
     /** Napake, pri katerih pomaga pretvorba: dekodirnik (video ali zvok) manjka, odpove ali oblike ne podpira. */
     fun jeNapakaDekodiranja(e: PlaybackException): Boolean = e.errorCode in setOf(
@@ -107,6 +109,25 @@ object SprotnaPomoc {
               /** Izdaja Usenet, ki jo pomocnik bere sam ({guid, name, ix}); null = pomocnik bere [izvirnik].zvok. */
               val usenet: JSONObject? = null)
 
+    private val glavna = android.os.Handler(android.os.Looper.getMainLooper())
+    private val iskanje = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Nova izbira ali Nazaj med pripravo: iskanje, ki se tece, ne zacne nicesar vec. */
+    fun preklici() { izbira++; iskanje.incrementAndGet() }
+    /** Zaporedna stevilka uporabnikove izbire: prekinjena priprava se nadaljuje samo, ce medtem ni izbral drugega. */
+    @Volatile var izbira = 0
+        private set
+
+
+    /** Za kaj iscemo: mesto v vrsti ob zacetku in ali je iskanje zacel odprt zaslon predvajanja. Novo iskanje razveljavi prejsnje. */
+    private class Namera(val mesto: Int?) {
+        private val st = iskanje.incrementAndGet()
+        private val zaslon = PredvajanjeActivity.odprt || GlasbaActivity.okenceNaDomu()
+        fun velja() = st == iskanje.get() && GlasbaStoritev.naMestuVrste(mesto)
+        /** Uporabnik je medtem odsel z zaslona: tok se v ozadju ne sme zaceti sam. */
+        fun brezZaslona() = zaslon && !PredvajanjeActivity.odprt && !GlasbaActivity.okenceNaDomu()
+    }
+
     @Volatile var tok: Tok? = null
         private set
 
@@ -121,37 +142,57 @@ object SprotnaPomoc {
     /** Tok pomocnika za [sk], ce je [sk] prav ta sprotni tok (sicer null - navadno predvajanje). */
     fun tokZa(sk: Jamendo.Skladba): Tok? = tok?.takeIf { jeSprotniTok(sk) && sk.id == it.izvirnik.id + PRIPONA }
 
-    private val previjanj = java.util.concurrent.atomic.AtomicInteger()
+    private var prekinjenCilj: Pair<Tok, Long>? = null
+    /** Cilj previjanja, ki ga je prekinil odhod z zaslona (enkrat in samo, dokler velja isti tok). */
+    fun vzemiPrekinjenCilj(): Long? = prekinjenCilj?.takeIf { it.first === tok }?.second.also { prekinjenCilj = null }
+
+    /** Skok, ki se ni zacel, pocaka na vrnitev; previjanje na prejsnji cilj ne velja vec. */
+    fun odloziPrevijanje(ciljMs: Long) { iskanje.incrementAndGet(); prekinjenCilj = tok?.let { it to ciljMs } }
+
+    private var stPrevijanja = 0
+    /** Najnovejse previjanje, ki se ni koncano (0 = ga ni). */
+    @Volatile private var tecePrevijanje = 0
     /** Previjanje caka na nov tok; stari se medtem konca, posnetek pa ne. */
-    val previja: Boolean get() = previjanj.get() > 0
+    val previja: Boolean get() = tecePrevijanje != 0
 
     /**
      * Previjanje v sprotnem toku: pomocnik tok pise sproti in ga ni mogoce previjati, zato ga prosimo za NOV tok
      * od [ciljMs] izvirnika naprej (stari tok prej ustavimo - pomocnik pretvarja le en video naenkrat). Ce isti
-     * pomocnik ne more vec, isce drugega kot ob prvem predvajanju. [naKonec] true = nov tok se predvaja.
+     * pomocnik ne more vec, isce drugega kot ob prvem predvajanju. [obKoncu] USPEH = nov tok se predvaja.
      */
-    fun previj(ctx: Context, ciljMs: Long, naStanje: (String) -> Unit, obKoncu: (Boolean) -> Unit) {
+    fun previj(ctx: Context, ciljMs: Long, naStanje: (String) -> Unit, obKoncu: (Izid) -> Unit) {
         val app = ctx.applicationContext
-        val t = tok ?: run { Log.i(TAG, "Previjanje: ni sprotnega toka"); obKoncu(false); return }
-        previjanj.incrementAndGet()
-        val naKonec = { uspeh: Boolean -> previjanj.decrementAndGet(); if (!uspeh && !previja) GlasbaStoritev.poNeuspelemPrevijanju(); obKoncu(uspeh) }
-        val mesto = GlasbaStoritev.mestoVrste(t.izvirnik.id)
-        val link = LinkUpravitelj.pridobi(app)
+        val t = tok ?: run { Log.i(TAG, "Previjanje: ni sprotnega toka"); obKoncu(Izid.NIHCE); return }
         val cilj = ciljMs.coerceAtLeast(0L).let { if (t.trajanjeMs > 0) minOf(it, (t.trajanjeMs - 2_000L).coerceAtLeast(0L)) else it }
+        val moje = ++stPrevijanja
+        tecePrevijanje = moje
+        prekinjenCilj = null
+        val naKonec = { izid: Izid ->
+            val zadnje = tecePrevijanje == moje
+            if (zadnje) tecePrevijanje = 0
+            if (izid == Izid.ODSEL) prekinjenCilj = t to cilj
+            obKoncu(izid)
+            if (zadnje && izid == Izid.NIHCE) { GlasbaStoritev.poNeuspelemPrevijanju(); PredvajanjeActivity.poNeuspelemPrevijanju(cilj) }
+        }
+        val mesto = GlasbaStoritev.mestoVrste(t.izvirnik.id)
+        val namera = Namera(mesto)
+        val link = LinkUpravitelj.pridobi(app)
         // Povezava s srediscem se morda ravno vzpostavlja (zaslon predvajanja jo je pravkar zahteval): pocakamo nanjo.
         koPovezan(link, 4_000) {
             val n = link.naprave.firstOrNull { it.id == t.pomocnik }
+            if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return@koPovezan }
+            if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return@koPovezan }
             Log.i(TAG, "Previjanje na $cilj ms: pomocnik ${t.pomocnik} ${if (n == null) "ni v Linku" else "je v Linku"}, povezan=${link.povezan}")
             if (!link.povezan || n == null) {
-                poskusi(app, t.izvirnik, t.streznikIzvirnika, t.oblika, cilj, t.trajanjeMs, naStanje, naKonec, mesto); return@koPovezan
+                isci(app, link, t.izvirnik, t.streznikIzvirnika, t.oblika, { cilj }, t.trajanjeMs, naStanje, naKonec, t.usenet, namera); return@koPovezan
             }
             naStanje(app.getString(R.string.os_sprotno_pretvarja, t.imePomocnika))
-            link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", t.id), 5_000, LinkOdjemalec.Odgovor { _, _ ->
-                prosi(app, link, listOf(n), 0, t.izvirnik, t.streznikIzvirnika, t.oblika, cilj, t.trajanjeMs, naStanje, t.usenet, mesto) { uspeh ->
-                    if (uspeh) naKonec(true)
-                    else poskusi(app, t.izvirnik, t.streznikIzvirnika, t.oblika, cilj, t.trajanjeMs, naStanje, naKonec, mesto)
+            link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", t.id), 5_000, LinkOdjemalec.Odgovor { _, _ -> glavna.post {
+                prosi(app, link, listOf(n), 0, t.izvirnik, t.streznikIzvirnika, t.oblika, { cilj }, t.trajanjeMs, naStanje, t.usenet, namera, { _, _ -> }) { izid ->
+                    if (izid != Izid.NIHCE) naKonec(izid)
+                    else isci(app, link, t.izvirnik, t.streznikIzvirnika, t.oblika, { cilj }, t.trajanjeMs, naStanje, naKonec, t.usenet, namera)
                 }
-            })
+            } })
         }
     }
 
@@ -183,7 +224,6 @@ object SprotnaPomoc {
 
     /** Poklice [nato] takoj, ko je Link povezan in pozna naprave, najpozneje pa po [najvecMs] (tudi brez povezave). */
     private fun koPovezan(link: LinkUpravitelj, najvecMs: Long, nato: () -> Unit) {
-        val glavna = android.os.Handler(android.os.Looper.getMainLooper())
         val zacetek = System.currentTimeMillis()
         glavna.post(object : Runnable {
             override fun run() {
@@ -232,7 +272,8 @@ object SprotnaPomoc {
      * pomocnik prevzel (predvajanje se je znova zacelo), sicer false (prikazi navadno napako).
      */
     fun poskusi(ctx: Context, sk: Jamendo.Skladba, streznik: DatotekeActivity.Streznik?, oblika: JSONObject,
-                pozicijaMs: Long, trajanjeMs: Long, naStanje: (String) -> Unit, naKonec: (Boolean) -> Unit,
+                /** Prebrano pred vsako prosnjo: posnetek lahko med cakanjem tece naprej. */
+                pozicija: () -> Long, trajanjeMs: Long, naStanje: (String) -> Unit, naKonec: (Izid) -> Unit,
                 /** Mesto vrste ob zacetku: iskanje traja sekunde, uporabnik gre lahko medtem naprej. */
                 mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)) {
         val app = ctx.applicationContext
@@ -241,39 +282,66 @@ object SprotnaPomoc {
         // ne dobi naslova 127.0.0.1, ampak identiteto izdaje in jo prebere sam s svojim racunom.
         val usenet = UsenetPomocniki.identitetaVira(sk.zvok)
         if (usenet != null && !link.jeKrajevni() && !jeSprotniTok(sk)) {
-            koPovezan(link, 4_000) { poskusiPovezan(app, link, sk, null, oblika, pozicijaMs, trajanjeMs, naStanje, naKonec, usenet, mesto) }
+            isci(app, link, sk, null, oblika, pozicija, trajanjeMs, naStanje, naKonec, usenet, Namera(mesto))
             return
         }
         if (link.jeKrajevni() || jeSprotniTok(sk) || !(sk.zvok.startsWith("http://") || sk.zvok.startsWith("https://"))
             || jeKrajevniVir(sk.zvok)) {
             Log.i(TAG, "Pomocnika ne iscem: krajevni=${link.jeKrajevni()} sprotni=${jeSprotniTok(sk)} vir=${Zasebno.zaDnevnik(sk.zvok)}")
-            naKonec(false); return
+            naKonec(Izid.NIHCE); return
         }
-        // Povezava s srediscem se morda ravno vzpostavlja (zaslon predvajanja jo je pravkar zahteval): pocakamo nanjo.
-        koPovezan(link, 4_000) { poskusiPovezan(app, link, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, naKonec, null, mesto) }
+        isci(app, link, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, naKonec, null, Namera(mesto))
     }
 
+    /** Povezava s srediscem se morda ravno vzpostavlja (zaslon predvajanja jo je pravkar zahteval): pocakamo nanjo. */
+    private fun isci(app: Context, link: LinkUpravitelj, sk: Jamendo.Skladba, streznik: DatotekeActivity.Streznik?, oblika: JSONObject,
+                     pozicija: () -> Long, trajanjeMs: Long, naStanje: (String) -> Unit, naKonec: (Izid) -> Unit,
+                     usenet: JSONObject?, namera: Namera) =
+        koPovezan(link, 4_000) { poskusiPovezan(app, link, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, naKonec, usenet, namera) }
+
     private fun poskusiPovezan(app: Context, link: LinkUpravitelj, sk: Jamendo.Skladba, streznik: DatotekeActivity.Streznik?, oblika: JSONObject,
-                               pozicijaMs: Long, trajanjeMs: Long, naStanje: (String) -> Unit, naKonec: (Boolean) -> Unit,
-                               usenet: JSONObject?, mesto: Int?) {
-        if (!link.povezan) { Log.i(TAG, "Pomocnika ne iscem: Link ni povezan"); naKonec(false); return }
+                               pozicija: () -> Long, trajanjeMs: Long, naStanje: (String) -> Unit, naKonec: (Izid) -> Unit,
+                               usenet: JSONObject?, namera: Namera, poskus: Int = 0, zdoma: Set<String> = emptySet()) {
+        val zaseden = java.util.concurrent.atomic.AtomicReference("")
+        val odsotni = ConcurrentHashMap.newKeySet<String>().apply { addAll(zdoma) }
+        val naZavrnitev: (LinkOdjemalec.Naprava, String) -> Unit = { n, razlog ->
+            if (razlog == ZDOMA) odsotni.add(n.id)
+            else if (SprotnaPomocPravila.zacasnoZaseden(razlog)) zaseden.set(DatotekeActivity.lepoIme(n.ime).ifBlank { n.id })
+        }
+        val koncaj: (Izid) -> Unit = { izid ->
+            if (izid == Izid.NIHCE && namera.brezZaslona()) naKonec(Izid.ODSEL)
+            else if (izid != Izid.NIHCE || !SprotnaPomocPravila.vprasajZnova(zaseden.get().isNotEmpty(), poskus, namera.mesto)) naKonec(izid)
+            else {
+                Log.i(TAG, "Pomocnik je zaseden, vprasam znova (${poskus + 1}/${SprotnaPomocPravila.NAJVEC_POSKUSOV})")
+                naStanje("${zaseden.get()}: ${app.getString(R.string.os_moc_r_preobremenjen)} …")
+                glavna.postDelayed({
+                    // Povezava se ob vrnitvi na zaslon sele vzpostavlja.
+                    koPovezan(link, 4_000) {
+                        poskusiPovezan(app, link, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, naKonec, usenet, namera, poskus + 1, odsotni)
+                    }
+                }, SprotnaPomocPravila.PREMOR_MS)
+            }
+        }
+        if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return }
+        // Brez zaslona naprav ne sprasujemo; zaslon ob vrnitvi vprasa znova.
+        if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }
+        if (!link.povezan) { Log.i(TAG, "Pomocnika ne iscem: Link ni povezan"); naKonec(Izid.NIHCE); return }
         // Tudi racunalnik (Safeer Control s ffmpeg) je pomocnik: host.info pove gpu.kodirniki, sicer ocena 0.
         val ze = neuspesni[sk.id].orEmpty()
         // Vodja 5. 11. 2026: vir z zetonom (nadomestek SkrivniDodatki, glave toka) in Usenet (racun lastnika) samo ozjemu krogu.
         // Pregled 6. 11. 2026 (H1): tudi zeton streznika datotek (vir na napravi v Linku) je skrivnost.
         val skrivnost = usenet != null || SprotnaPomocPravila.nosiSkrivnost(sk.zvok, SpletniVir.glaveToka(sk.zvok).isNotEmpty(),
             imaStreznik = streznik != null)
-        val kandidati = link.naprave.filter { n -> !link.jeTaNaprava(n) && "files" in n.zmoznosti && n.id !in ze &&
+        val kandidati = link.naprave.filter { n -> !link.jeTaNaprava(n) && "files" in n.zmoznosti && n.id !in ze && n.id !in zdoma &&
             SprotnaPomocPravila.sme(skrivnost, vOzjemKrogu(app, n.id)) }
-        if (kandidati.isEmpty()) { Log.i(TAG, "Pomocnika ni: nobene naprave z datotekami (ze odpovedali: $ze)"); naKonec(false); return }
+        if (kandidati.isEmpty()) { Log.i(TAG, "Pomocnika ni: nobene naprave z datotekami (ze odpovedali: $ze)"); naKonec(Izid.NIHCE); return }
         naStanje(app.getString(R.string.os_sprotno_iscem))
         val ocene = ConcurrentHashMap<String, Long>()
         var cakam = kandidati.size
-        val glavna = android.os.Handler(android.os.Looper.getMainLooper())
         fun izberi() {
             val vrsta = kandidati.filter { (ocene[it.id] ?: 0L) > 0 }.sortedByDescending { ocene[it.id] }
-            if (vrsta.isEmpty()) { Log.i(TAG, "Nobena naprava ne more pomagati: $ocene"); naKonec(false); return }
-            prosi(app, link, vrsta, 0, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec)
+            if (vrsta.isEmpty()) { Log.i(TAG, "Nobena naprava ne more pomagati: $ocene"); koncaj(Izid.NIHCE); return }
+            prosi(app, link, vrsta, 0, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, usenet, namera, naZavrnitev, koncaj)
         }
         for (n in kandidati) {
             link.ukaz(n.id, "host.info", JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
@@ -281,6 +349,13 @@ object SprotnaPomoc {
                     val o = ocena(info, oblika)
                     // Usenet: samo pomocnik s svojim Usenetom pri istem indeksatorju (guid velja samo tam).
                     ocene[n.id] = if (usenet == null || UsenetPomocniki.ustreza(info, o, usenet.optString("ix"))) o else 0L
+                    // Zasedenega pocakamo samo, ce bi posnetek sicer znal pretvoriti (ocena brez polja pomoc).
+                    val razlog = info.optJSONObject("pomoc")?.takeIf { !it.optBoolean("lahko", true) }?.optString("razlog").orEmpty()
+                    if (razlog.isNotEmpty()) {
+                        info.remove("pomoc")
+                        val prost = ocena(info, oblika)
+                        if (prost > 0 && (usenet == null || UsenetPomocniki.ustreza(info, prost, usenet.optString("ix")))) naZavrnitev(n, razlog)
+                    }
                 }
                 glavna.post { if (--cakam == 0) izberi() }
             })
@@ -288,10 +363,13 @@ object SprotnaPomoc {
     }
 
     private fun prosi(app: Context, link: LinkUpravitelj, vrsta: List<LinkOdjemalec.Naprava>, k: Int, sk: Jamendo.Skladba,
-                      streznik: DatotekeActivity.Streznik?, oblika: JSONObject, pozicijaMs: Long, trajanjeMs: Long,
-                      naStanje: (String) -> Unit, usenet: JSONObject?, mesto: Int?, naKonec: (Boolean) -> Unit) {
-        if (!GlasbaStoritev.naMestuVrste(mesto)) { naKonec(true); return }
-        if (k >= vrsta.size) { naKonec(false); return }
+                      streznik: DatotekeActivity.Streznik?, oblika: JSONObject, pozicija: () -> Long, trajanjeMs: Long,
+                      naStanje: (String) -> Unit, usenet: JSONObject?, namera: Namera,
+                      naZavrnitev: (LinkOdjemalec.Naprava, String) -> Unit, naKonec: (Izid) -> Unit) {
+        if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return }
+        if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }
+        if (k >= vrsta.size) { naKonec(Izid.NIHCE); return }
+        val pozicijaMs = pozicija()
         val n = vrsta[k]
         val ime = DatotekeActivity.lepoIme(n.ime).ifBlank { n.id }
         val ozji = vOzjemKrogu(app, n.id)
@@ -303,7 +381,7 @@ object SprotnaPomoc {
         val zeton = streznik != null && usenet == null
         if ((usenet == null && naslov == null) || !SprotnaPomocPravila.sme(zeton, ozji)) {
             Log.i(TAG, "${n.id}: vir z zetonom samo ozjemu krogu - naslednji")
-            prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec); return
+            prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, usenet, namera, naZavrnitev, naKonec); return
         }
         naStanje(app.getString(R.string.os_sprotno_pretvarja, ime))
         val p = JSONObject().put("name", sk.naslov.ifBlank { "video" }).put("seek_ms", pozicijaMs)
@@ -316,25 +394,33 @@ object SprotnaPomoc {
         // Glave toka (Stremio proxyHeaders): brez njih pomocnik izvirnika ne bi dobil (403) - samo ozjemu krogu.
         if (usenet == null) SprotnaPomocPravila.glave(SpletniVir.glaveToka(sk.zvok), ozji).takeIf { it.isNotEmpty() }?.let { p.put("headers", JSONObject(it)) }
         for (kljuc in oblika.keys()) p.put(kljuc, oblika.get(kljuc))
-        link.ukaz(n.id, "video.stream", p, 30_000, LinkOdjemalec.Odgovor { izid, napaka ->
+        link.ukaz(n.id, "video.stream", p, 30_000, LinkOdjemalec.Odgovor { izid, napaka -> glavna.post {
             val d = izid?.takeIf { it.optBoolean("ok") }?.optJSONObject("data")
             val url = d?.optString("url").orEmpty()
             if (d == null || !url.startsWith("https://")) {
                 Log.i(TAG, "${n.id} ne more: ${izid?.optString("code") ?: napaka}")
-                prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec)
-                return@Odgovor
+                naZavrnitev(n, izid?.optString("code").orEmpty())
+                prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, usenet, namera, naZavrnitev, naKonec)
+                return@post
             }
             if (SprotnaPomocPravila.zdoma(url, si.safeer.tv.link.DatotekeStreznik.NASLOV_BREZ_OMREZJA)) {
                 Log.i(TAG, "${n.id} ni v domacem omrezju - naslednji")
+                naZavrnitev(n, ZDOMA)
                 link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", d.optString("id")), 5_000, LinkOdjemalec.Odgovor { _, _ -> })
-                prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicijaMs, trajanjeMs, naStanje, usenet, mesto, naKonec)
-                return@Odgovor
+                prosi(app, link, vrsta, k + 1, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, usenet, namera, naZavrnitev, naKonec)
+                return@post
             }
             // Medtem je uporabnik v vrsti izbral drug posnetek ali predvajanje ustavil: pozen tok ga ne prekine.
-            if (!GlasbaStoritev.naMestuVrste(mesto)) {
+            if (!namera.velja()) {
                 link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", d.optString("id")), 5_000, LinkOdjemalec.Odgovor { _, _ -> })
-                naKonec(true)
-                return@Odgovor
+                naKonec(Izid.ZAMENJANO)
+                return@post
+            }
+            if (namera.brezZaslona()) {
+                Log.i(TAG, "Zaslon predvajanja je zaprt: toka z ${n.id} ne zacnem")
+                link.ukaz(n.id, "video.stream_stop", JSONObject().put("id", d.optString("id")), 5_000, LinkOdjemalec.Odgovor { _, _ -> })
+                naKonec(Izid.ODSEL)
+                return@post
             }
             val s = DatotekeActivity.Streznik(url.substringBeforeLast("/live/"), d.optString("fp"), d.optString("token"), n.id)
             val zivi = sk.copy(id = sk.id + PRIPONA, zvok = url, povezava = url, mime = "video/mp4", video = true,
@@ -342,7 +428,7 @@ object SprotnaPomoc {
             Log.i(TAG, "Sprotni tok z ${n.id} od ${pozicijaMs} ms: ${Zasebno.zaDnevnik(url)}")
             tok = Tok(sk, streznik, oblika, n.id, ime, d.optString("id"), pozicijaMs, trajanjeMs, usenet)
             GlasbaStoritev.predvajaj(app, listOf(zivi), 0, s)
-            naKonec(true)
-        })
+            naKonec(Izid.USPEH)
+        } })
     }
 }

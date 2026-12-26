@@ -889,7 +889,7 @@ class GlasbaStoritev : Service() {
      * Naloga 113: spletna stran posnetka v roku ni zacela igrati. Uporabnik izve, katera skladba ne gre in da gre vrsta
      * naprej; razlog ni trajen (stran lahko drugic dela), zato ga ne zapisemo kot trajnega.
      */
-    private fun zastojSpletneStrani(s: SpletniIgralec, sk: Jamendo.Skladba) {
+    private fun zastojSpletneStrani(s: SpletniIgralec, sk: Jamendo.Skladba, zapisi: Boolean = true) {
         if (spletni !== s) return
         // Lastnik 21. 12. 2026: ne polna stran ne vgradni predvajalnik ne igrata - ista skladba kot zvok, z istega mesta.
         if (YoutubeVrstaPravila.rezervaZvok(zvokIzVidea(sk), YoutubeZvok.znanoNeDoma(sk), zvokPoskusen == sk.id)) {
@@ -904,7 +904,7 @@ class GlasbaStoritev : Service() {
                 }
                 android.os.Handler(mainLooper).post {
                     if (spletni !== s || primerek !== this) return@post
-                    if (vir == null) { zastojSpletneStrani(s, sk); return@post }
+                    if (vir == null) { zastojSpletneStrani(s, sk, zapisi); return@post }
                     val igraj = s.zeliIgrati && Zvocniki.aktivni == null
                     igrajYoutube(sk, vir, false)
                     exo?.let { if (od > 0) it.seekTo(od * 1000L); it.playWhenReady = igraj }
@@ -913,14 +913,16 @@ class GlasbaStoritev : Service() {
             return
         }
         val imaNaslednjo = spletnaVrsta.size > spletniIndeks + 1
-        val naprej = YoutubeVrstaPravila.naprejPoZastoju(zaporedniZastoji, imaNaslednjo)
+        // Ubita stran med pavzo: naslednji posnetek se ne sme zaceti sam.
+        val naprej = (zapisi || s.zeliIgrati) && YoutubeVrstaPravila.naprejPoZastoju(zaporedniZastoji, imaNaslednjo)
         zaporedniZastoji++
         Log.i("SafeerOsMedia", "zastoj strani: \"${sk.naslov.take(40)}\", naprej=$naprej")
-        NedelujoceSkladbe.zapomni(this, sk.id, NedelujocePravila.NI_TOKA, sk.naslov)
+        if (zapisi) NedelujoceSkladbe.zapomni(this, sk.id, NedelujocePravila.NI_TOKA, sk.naslov)
         android.os.Handler(mainLooper).post {
             if (spletni !== s || primerek !== this) return@post
             if (naprej) { obvesti(getString(R.string.os_media_napaka_naslednja, sk.naslov)); zacniElement(spletniIndeks + 1) }
-            else { obvesti(getString(R.string.os_nedel_skladba, sk.naslov, NedelujoceSkladbe.opis(this, NedelujocePravila.NI_TOKA))); ustaviPredvajanje() }
+            else { obvesti(getString(R.string.os_nedel_skladba, sk.naslov,
+                if (zapisi) NedelujoceSkladbe.opis(this, NedelujocePravila.NI_TOKA) else getString(R.string.os_moc_r_malo_pomnilnika))); ustaviPredvajanje() }
         }
     }
 
@@ -1470,6 +1472,7 @@ class GlasbaStoritev : Service() {
         s.obNapakiStrani = { besedilo -> napakaSpletneStrani(s, sk, besedilo) }
         // Naloga 113: stran, ki ne zacne igrati, ne nalaga vecno.
         s.obZastoju = { zastojSpletneStrani(s, sk) }
+        s.obSmrtiStrani = { zastojSpletneStrani(s, sk, zapisi = false) }
         s.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Naloga 109: skladba igra - star zapis, da ne deluje, ne velja vec.
