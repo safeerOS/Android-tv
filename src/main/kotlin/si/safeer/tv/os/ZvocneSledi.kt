@@ -8,6 +8,7 @@ import android.app.AlertDialog
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import si.safeer.tv.R
 
@@ -40,6 +41,11 @@ object ZvocneSledi {
         return ZvokPravila.opisSledi(f.label?.ifBlank { null } ?: Podnapisi.imeJezika(a, f.language.orEmpty()),
             f.channelCount, f.sampleMimeType, f.label, f.bitrate).ifBlank { a.getString(R.string.os_mediji_zvocna_sled_st, k + 1) }
     }
+
+    /** Pozabi rocno izbrano sled posnetka YouTube; izbira pri filmu ostane. */
+    fun brezIzbireYoutube(p: TrackSelectionParameters): TrackSelectionParameters = p.buildUpon().apply {
+        p.overrides.keys.filter { YoutubeZvokPravila.jeImeSledi(it.getFormat(0).label) }.forEach { clearOverride(it) }
+    }.build()
 
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
         val posnetki = posnetki(p)

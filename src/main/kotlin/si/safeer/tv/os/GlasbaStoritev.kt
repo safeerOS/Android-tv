@@ -1069,7 +1069,7 @@ class GlasbaStoritev : Service() {
         val prva = seznam.getOrNull(od.coerceIn(0, (seznam.size - 1).coerceAtLeast(0)))
         val posnetek = prva?.let { YoutubeZvok.videoId(it) }
         if (!YoutubeZvokPravila.izbiraSlediVelja(posnetekSledi, posnetek)) {
-            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
+            p.trackSelectionParameters = ZvocneSledi.brezIzbireYoutube(p.trackSelectionParameters)
         }
         posnetekSledi = posnetek
         // Tok z vec zvocnimi sledmi: film v anglescini, slovenski film v slovenscini (TokIzbira.jezikiSledi).
