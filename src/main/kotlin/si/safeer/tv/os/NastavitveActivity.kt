@@ -899,6 +899,7 @@ class NastavitveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             val sporocilo = when (napaka) {
                 "napacna_koda" -> getString(R.string.os_host_napacna_koda)
                 "prevec_poskusov" -> getString(R.string.os_host_prevec_poskusov)
+                "id_zaseden" -> getString(R.string.os_naprave_koda_zasedena)
                 else -> getString(R.string.os_host_ni_odgovora)
             }
             Toast.makeText(this, sporocilo, Toast.LENGTH_LONG).show()

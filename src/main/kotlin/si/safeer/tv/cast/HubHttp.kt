@@ -97,11 +97,11 @@ internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, p
             return HubStreznik.Odgovor(409, napakaJson("Ta id ze pripada drugi napravi.", "id_zaseden"))
         }
         val zeton = synchronized(kljucnica) {
-            val nov = "saf_tv_" + nakljucni(24)
-            vpisiZeton(nov, SeznanjenaNaprava(deviceId, ime, ura() / 1000.0))
-            shraniZetone()
-            nov
-        }
+            // Star id, ki je ze seznanjen, a ni v krogu: sorodnika znova vpise samo naprava, seznanjena tu, ne clan s samo sejo. Id-ja, ki mu
+            // je uporabnik tu kaj odprl, brez kode ne dobi nihce: »tv« in »tv-dnevna« sta lahko dve napravi.
+            if (clanOni == null && !imaDostop(deviceId) && !sosedJamci(deviceId) && jeZaseden(deviceId) && jePorok(lastnik)) izdajZeton(null, deviceId, ime, sorodnikOd = lastnik)
+            else izdajZeton(lastnik, deviceId, ime, sorodnikOd = lastnik)
+        } ?: return HubStreznik.Odgovor(409, napakaJson("Ta id ze pripada drugi napravi.", "id_zaseden"))
         naSpremembeNaprav?.invoke()
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("token", zeton).niz("hub_id", IDENTITETA_HUBA).niz("fp", lastniOdtis).toString())
     }
@@ -128,7 +128,8 @@ internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, p
         }
         return HubStreznik.Odgovor(
             200,
-            JsonLahki.Zapis().niz("pa", bajteVHex(izid.pa)).niz("ca", bajteVHex(izid.ca)).toString()
+            JsonLahki.Zapis().niz("pa", bajteVHex(izid.pa)).niz("ca", bajteVHex(izid.ca))
+                .stevilo("se_kod", izid.seKod.toDouble()).toString()
         )
     }
 
@@ -143,7 +144,7 @@ internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, p
         }
         val pubkey = (telo?.niz("pubkey") ?: "").trim()
         val platform = (telo?.nizAli("platform") ?: "").trim()
-        val izid = spakeKorak2(pairId, deviceId, cb, pubkey, platform)
+        val izid = spakeKorak2(pairId, deviceId, cb, pubkey, platform, (telo?.niz("proof") ?: "").trim())
         val zeton = izid.zeton
         if (zeton == null) {
             val (kodaHttp, sporocilo) = when (izid.napaka) {
@@ -285,7 +286,12 @@ internal fun HubUsmerjevalnik.odgovoriNaprave(zahteva: HubStreznik.Zahteva, pot:
         val id = (telo?.niz("device_id") ?: "").trim().take(NAJVEC_IMENA)
         val ime = telo?.niz("name") ?: ""
         if (id.isEmpty()) return HubStreznik.Odgovor(400, napakaJson("Manjka device_id.", "manjka_device_id"))
-        preimenuj(id, ime)
+        when (val napaka = preimenuj(id, ime)) {
+            null -> {}
+            "naprava_ni_v_krogu" -> return HubStreznik.Odgovor(404, napakaJson("Naprava ni v krogu zaupanja.", napaka))
+            "naprava_ni_povezana" -> return HubStreznik.Odgovor(409, napakaJson("Naprava ni povezana, njeno ime ni znano.", napaka))
+            else -> return HubStreznik.Odgovor(409, napakaJson("Imena ni bilo mogoče shraniti.", napaka))
+        }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("id", id).niz("name", imeNaprave(id)).toString())
     }
 
@@ -310,8 +316,33 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         if (kljuc.isEmpty() || KrogZaupanja.dekodirajKljuc(kljuc) == null) {
             return HubStreznik.Odgovor(400, napakaJson("Manjka ali neveljaven javni ključ.", "neveljaven_kljuc"))
         }
+        // Seja je dokaz clanstva, ne seznanitve: vpis z njo bi clanu dal vnos s podpisom tega huba in s tem poln dostop na
+        // napravah, ki hubu zaupajo (pregled 26. 12. 2026). Clan z istim kljucem dobi krog, nov kljuc terja seznanitev.
+        val seznanjena = zetonSeznanitve(zahteva.glave["x-safeer-token"])
+        if (seznanjena == null) {
+            if (krog.clanZaId(deviceId)?.kljuc != kljuc) return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
+            return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
+        }
         val ime = (telo?.niz("name")?.takeIf { it.isNotBlank() } ?: imeNaprave(deviceId)).take(NAJVEC_IMENA)
-        krog.dodaj(KrogZaupanja.Clan(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), KrogZaupanja.zdaj(), lastniId))
+        // Naprava na povabilo brez poroka vpise samo kljuc, ki ga je dokazala (ob seznanitvi ali zdaj) ali ga krog pod tem id-jem ze ima.
+        if (seznanjena.brezPoroka && seznanjena.jedro != KrogZaupanja.idIzKljuca(kljuc) && krog.clanZaId(deviceId)?.kljuc != kljuc &&
+            !dokazanKljuc(zahteva.glave["x-safeer-token"].orEmpty(), deviceId, kljuc, telo?.niz("proof")?.trim().orEmpty())) {
+            return HubStreznik.Odgovor(409, napakaJson("Naprava ključa ni dokazala.", "id_zaseden"))
+        }
+        // Zeton, vezan na kljuc (sorodnik na kljuc svoje naprave, povabljena na dokazanega), prvic vpise samo ta kljuc.
+        if (seznanjena.jedro.isNotEmpty() && krog.clanZaId(deviceId) == null && seznanjena.jedro != KrogZaupanja.idIzKljuca(kljuc)) {
+            return HubStreznik.Odgovor(409, napakaJson("Ključ ne ustreza napravi.", "id_zaseden"))
+        }
+        // Program iste naprave s svojim (starim) id-jem: kljuc je v krogu ze pod id-jem naprave, vpise se le se eno ime zanj (kot alias).
+        val lastnik = krog.clani().firstOrNull { it.kljuc == kljuc }
+        if (seznanjena.jedro == KrogZaupanja.idIzKljuca(kljuc) && lastnik != null && krog.clanZaId(deviceId) == null && !KrogZaupanja.jeIdIzKljuca(deviceId)) {
+            krog.dodaj(KrogZaupanja.Clan(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), KrogZaupanja.zdaj(), lastnik.id))
+            veziZeton(deviceId, kljuc)
+            return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
+        }
+        if (!vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka)) {
+            return HubStreznik.Odgovor(409, napakaJson("Ključ ne ustreza id-ju naprave.", "id_zaseden"))
+        }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
     }
 
@@ -335,11 +366,15 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         }
         val clan = krog.clan(deviceId) ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni v krogu zaupanja.", "naprava_ni_v_krogu"))
         val obstojeci = krog.clan(alias)
-        if (obstojeci != null && obstojeci.kljuc != clan.kljuc) {
+        if (obstojeci != null && obstojeci.kljuc != clan.kljuc || !KrogZaupanja.ustreza(alias, clan.kljuc) ||
+            // Star id ni vezan na kljuc: umaknjen je zaprt, seznanjenega vpise samo naprava z njegovim zetonom.
+            obstojeci == null && !KrogZaupanja.jeIdIzKljuca(alias) &&
+            (krog.jeUmaknjen(alias) || jeZaseden(alias) && napravaZeZetona(zahteva.glave["x-safeer-token"]) != alias)) {
             return HubStreznik.Odgovor(409, napakaJson("Ta id ima v krogu drug ključ.", "alias_zaseden"))
         }
         val ime = clan.ime.ifBlank { telo?.niz("name")?.takeIf { it.isNotBlank() } ?: alias }.take(NAJVEC_IMENA)
         krog.dodaj(KrogZaupanja.Clan(alias, clan.kljuc, ime, telo?.nizAli("platform")?.ifBlank { clan.platforma } ?: clan.platforma, KrogZaupanja.zdaj(), deviceId))
+        if (napravaZeZetona(zahteva.glave["x-safeer-token"]) == alias) veziZeton(alias, clan.kljuc)
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", alias).surovo("ring", krog.json()).toString())
     }
 
@@ -453,6 +488,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
         "prevec_prijav" -> HubStreznik.Odgovor(429, napakaJson("Preveč čakajočih prijav; poskusite čez nekaj minut.", koda))
         "prevec_poskusov" -> HubStreznik.Odgovor(429, napakaJson("Preveč poskusov. Na računalniku se je pokazala nova koda.", koda))
         "prevec_naprav" -> HubStreznik.Odgovor(409, napakaJson("Preveč seznanjenih naprav.", koda))
+        "id_zaseden" -> HubStreznik.Odgovor(409, napakaJson("S to kodo naprave ni mogoče povezati. Uporabi kodo z zaslona središča ali naprave s polnim dostopom.", koda))
         "ista_naprava" -> HubStreznik.Odgovor(409, napakaJson("Naprava ne more dovoliti sama sebi.", koda))
         "neveljavno" -> HubStreznik.Odgovor(400, napakaJson("Neveljavna zahteva.", koda))
         else -> HubStreznik.Odgovor(404, napakaJson("Koda je potekla. Na računalniku se je pokazala nova.", "qr_ne_obstaja"))
@@ -464,7 +500,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             val ime = (telo?.niz("name") ?: "").trim().take(NAJVEC_IMENA)
             val platforma = (telo?.niz("platform") ?: "").trim()
             val (id, n) = zacniQr(deviceId, ime, platforma, (telo?.niz("secret_sha256") ?: "").trim().lowercase(), prevzem,
-                (telo?.niz("pake_pb") ?: "").trim().take(200))
+                (telo?.niz("pake_pb") ?: "").trim().take(200), (telo?.niz("pubkey") ?: "").trim(), (telo?.niz("proof") ?: "").trim())
             if (id == null) return napaka(n)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis()
                 .niz("qr_id", id)
@@ -506,7 +542,7 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
             val pubkey = (telo?.niz("pubkey") ?: "").trim()
             val platform = (telo?.nizAli("platform") ?: "").trim()
             val splet = izSpleta.get()
-            val (zeton, n) = pridruzi(qrId, skrivnost, deviceId, ime, pubkey, platform, splet)
+            val (zeton, n) = pridruzi(qrId, skrivnost, deviceId, ime, pubkey, platform, splet, (telo?.niz("proof") ?: "").trim())
             if (zeton == null) return napaka(n)
             val odziv = JsonLahki.Zapis().logicno("approved", true).niz("token", zeton)
                 .niz("hub_id", lastniId).niz("fp", lastniOdtis)
@@ -523,16 +559,16 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
         "/cast/pair/qr/odprto" -> {
             // Ali ta naprava ravno kaze 6-mestno kodo (»Poveži naprave«)? Naprava, kamor uporabnik kodo
             // vtipka, po tem izbere pravo sredisce - z Link Mesh ima Hub vsaka naprava. Koda sama ne gre ven.
-            return HubStreznik.Odgovor(200, JsonLahki.Zapis().logicno("open", aktivniPin() != null).toString())
+            return HubStreznik.Odgovor(200, JsonLahki.Zapis().logicno("open", imaPovabilo()).toString())
         }
         "/cast/pair/qr/invite" -> {
             // »Poveži novo napravo« na napravi, ki je ze v Safeer Linku (npr. racunalnik): sredisce ustvari
-            // enkratno kodo za pridruzitev, kot jo sicer pokaze na svojem zaslonu. Samo za seznanjeno
-            // napravo v krajevnem omrezju - taka lahko novo napravo ze zdaj dovoli s QR prijavo.
-            napravaZeZetona(zahteva.glave["x-safeer-token"])
+            // enkratno kodo za pridruzitev, kot jo sicer pokaze na svojem zaslonu. Samo za napravo
+            // Linka v krajevnem omrezju; povabilo clana, ki tu ni seznanjen, je brez podpisa sredisca (jePorok).
+            val vabi = napravaZeZetona(zahteva.glave["x-safeer-token"])
                 ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
             if (qrId.isNotEmpty()) prekliciPridruzitev(qrId)
-            val (id, s, pin) = ustvariPridruzitev()
+            val (id, s, pin) = ustvariPridruzitev(vabi)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("qr_id", id).niz("secret", s).niz("fp", lastniOdtis)
                 .niz("pin", pin).niz("code", pin)
                 .stevilo("expires_in_seconds", (PIN_VELJA_MS / 1000).toDouble())

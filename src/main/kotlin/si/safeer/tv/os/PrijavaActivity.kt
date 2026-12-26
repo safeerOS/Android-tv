@@ -425,6 +425,8 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                 imeAliRazlog == "qr_ne_obstaja" -> izvediPovezavoSKodo(koda)
                 imeAliRazlog == "prevec_poskusov" ->
                     Toast.makeText(this, getString(R.string.os_host_prevec_poskusov), Toast.LENGTH_LONG).show()
+                imeAliRazlog == "id_zaseden" ->
+                    Toast.makeText(this, getString(R.string.os_naprave_koda_zasedena), Toast.LENGTH_LONG).show()
                 imeAliRazlog == "ista_naprava" ->
                     Toast.makeText(this, getString(R.string.os_naprave_koda_ista), Toast.LENGTH_LONG).show()
                 else -> Toast.makeText(this, getString(R.string.os_host_ni_odgovora), Toast.LENGTH_LONG).show()
@@ -485,6 +487,7 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                         val sporocilo = when (napaka) {
                             "napacna_koda" -> getString(R.string.os_host_napacna_koda)
                             "prevec_poskusov" -> getString(R.string.os_host_prevec_poskusov)
+                            "id_zaseden" -> getString(R.string.os_naprave_koda_zasedena)
                             else -> getString(R.string.os_host_ni_odgovora)
                         }
                         Toast.makeText(this, sporocilo, Toast.LENGTH_LONG).show()

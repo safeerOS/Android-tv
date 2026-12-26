@@ -225,6 +225,8 @@ object HubKrmilnik {
         ViriNaprave.naPomanjkanje = { razlog, _, zavrnjenih -> HubStoritev.obvestiOVirih(app, razlog, zavrnjenih) }
         u.besediloBrezVirov = { app.getString(si.safeer.tv.R.string.link_viri_zaseden, imeHuba(app)) }
         u.imeTeNaprave = { imeHuba(app) }
+        u.sosedJamci = { id -> KrogNaprave.imaPolnDostop(app, id) }
+        u.imaDostop = { id -> KrogNaprave.imaDostop(app, id) }
         // Vnose, ki jih v krog doda ta hub (nova naprava s kodo), podpisemo s kljucem huba: sosedje v mesh
         // (racunalnik, tablica, telefoni) sprejmejo nov clan samo s podpisom. Brez tega je novo napravo
         // poznal samo hub, ki jo je sprejel, druge pa so jo zavracale (401), dokler se niso znova povezale.

@@ -283,17 +283,22 @@ class LinkOdjemalec(private val context: Context) {
                 return@klic
             }
             // Prehod: zeton velja, kljuca pa v krogu se ni - vpisemo ga, da naslednjic pridemo s podpisom.
-            if (!KrogNaprave.jeVpisana(context, idNaprave)) vpisiVKrog(p)
+            if (!KrogNaprave.jeVpisana(context, idNaprave) && p.zeton != vpisZavrnjen) vpisiVKrog(p)
             odpriZVstopnico(p, vstopnica)
         }
     }
+
+    /** Zeton, s katerim je sredisce vpis dokoncno zavrnilo (409): z istim ga ob vsaki povezavi ne ponavljamo. */
+    @Volatile
+    private var vpisZavrnjen: String? = null
 
     private fun vpisiVKrog(p: Sorodnik.Poverilnice) {
         val kljuc = try { HubTls.javniKljucB64() } catch (e: Throwable) {
             Log.w(TAG, "Kljuca naprave ni: ${e.message}"); return
         }
-        val telo = JSONObject().put("pubkey", kljuc).put("name", imeVKrogu()).put("platform", HubKrmilnik.platforma(context))
+        val telo = JSONObject().put("pubkey", kljuc).put("proof", si.safeer.tv.cast.HubPairing.dokazKljuca(p.odtis, p.zeton, idNaprave)).put("name", imeVKrogu()).put("platform", HubKrmilnik.platforma(context))
         klic("/cast/trust/enroll", telo, p.zeton) { koda, odgovor ->
+            if (koda == 409) vpisZavrnjen = p.zeton
             if (koda != 200) { Log.i(TAG, "Sredisce kroga zaupanja ne pozna ($koda)."); return@klic }
             val ring = try { JSONObject(odgovor).optJSONObject("ring") } catch (_: Throwable) { null }
             if (KrogNaprave.sprejmi(context, ring?.toString())) Log.i(TAG, "Kljuc naprave vpisan v krog zaupanja.")
@@ -427,9 +432,9 @@ class LinkOdjemalec(private val context: Context) {
     fun preimenuj(id: String, ime: String, naprej: (Boolean, String) -> Unit) {
         val u = HubKrmilnik.usmerjevalnik
         if (u != null && srediceJeTu) {
-            u.preimenuj(id, ime)
+            val uspelo = u.preimenuj(id, ime) == null
             val novo = u.imeNaprave(id)
-            glavna.post { naprej(true, novo) }
+            glavna.post { naprej(uspelo, novo) }
             return
         }
         val p = poverilnice
@@ -444,6 +449,9 @@ class LinkOdjemalec(private val context: Context) {
             if (koda == 200) {
                 val novo = try { JSONObject(telo).optString("name", "") } catch (_: Throwable) { "" }
                 glavna.post { naprej(true, novo) }
+            } else if (try { JSONObject(telo).optString("code") } catch (_: Throwable) { "" } in
+                setOf("naprava_ni_v_krogu", "naprava_ni_povezana", "ime_ni_shranjeno")) {
+                glavna.post { naprej(false, "") }      // sredisce preimenovanje zna in ga je zavrnilo: pot prek kroga bi javila lazen uspeh
             } else {
                 // Hub brez HTTP preimenovanja (racunalnik): ime gre prek kroga zaupanja.
                 val ok = preimenujPrekoKroga(id, ime)

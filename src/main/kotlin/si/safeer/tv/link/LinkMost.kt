@@ -719,7 +719,7 @@ class LinkMost(
     fun preimenujNapravo(idNaprave: String, ime: String) {
         val u = si.safeer.tv.cast.HubKrmilnik.usmerjevalnik
         if (u != null) {
-            u.preimenuj(idNaprave, ime)
+            u.preimenuj(idNaprave, ime)?.let { return napaka("preimenovanje_ni_uspelo", "Preimenovanje ni uspelo ($it).") }
             odziv("preimenovano", JSONObject().put("id", idNaprave).put("ime", u.imeNaprave(idNaprave)))
             return
         }

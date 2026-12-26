@@ -56,19 +56,24 @@ object DostopShramba {
      * ki se v krog vrne, zacne s praznim zapisom. Napaka pri branju kroga = nic ne brisemo (dostop umaknjene naprave
      * ze prej ne velja, glej [umaknjena]).
      */
-    fun pocistiUmaknjene(ctx: Context) {
-        val stevilo = synchronized(this) { odstraniUmaknjene(ctx, nalozen(ctx), prefs(ctx)) }
+    fun pocistiUmaknjene(ctx: Context) = pocisti(ctx, emptySet())
+
+    /** Naprave [jedra] je umik odvzel, a so morda ze spet v krogu ([KrogZaupanja.obUmiku]): zacnejo s praznim zapisom. */
+    fun pozabi(ctx: Context, jedra: Set<String>) = pocisti(ctx, jedra)
+
+    private fun pocisti(ctx: Context, se: Set<String>) {
+        val stevilo = synchronized(this) { odstraniUmaknjene(ctx, nalozen(ctx), prefs(ctx), se) }
         if (stevilo == 0) return
         Log.i(TAG, "Umik iz kroga: zapis dovoljenj zbrisan $stevilo napravam.")
         try { poCiscenju?.invoke() } catch (_: Throwable) { }
     }
 
     /** Iz [m] in iz privolitev odstrani umaknjene naprave in zapise shrani; vrne stevilo. Klicatelj drzi kljucavnico. */
-    private fun odstraniUmaknjene(ctx: Context, m: HashMap<String, Set<Zmoznost>>, prefs: android.content.SharedPreferences): Int {
+    private fun odstraniUmaknjene(ctx: Context, m: HashMap<String, Set<Zmoznost>>, prefs: android.content.SharedPreferences, se: Set<String> = emptySet()): Int {
         val krog = try { KrogNaprave.krog(ctx) } catch (_: Throwable) { return 0 }
         val zaslon = privolitve(prefs)
         val datoteke = privolitve(prefs, KLJUC_PRIVOLITEV_DATOTEK)
-        val ven = DostopPravila.umaknjenaJedra(m.keys + zaslon + datoteke) { j -> try { krog.jeUmaknjen(j) } catch (_: Throwable) { false } }
+        val ven = DostopPravila.umaknjenaJedra(m.keys + zaslon + datoteke) { j -> j in se || try { krog.jeUmaknjen(j) } catch (_: Throwable) { false } }
         if (ven.isEmpty()) return 0
         for (j in ven) m.remove(j)
         prefs.edit().putString(KLJUC_NAPRAVE, vJson(m))
@@ -175,6 +180,7 @@ object DostopShramba {
                 .putString(KLJUC_PRIVOLITEV_ZASLONA, JSONArray(zaslon.sorted()).toString())
                 .putString(KLJUC_PRIVOLITEV_DATOTEK, JSONArray(datoteke.sorted()).toString()).apply()
         }
+        try { KrogNaprave.krog(ctx).uporabnikDolocil(j) } catch (_: Throwable) { }
         Log.i(TAG, "Dostop naprave $j: ${DostopPravila.vNiz(novo).ifEmpty { "brez" }}")
         return j to novo
     }

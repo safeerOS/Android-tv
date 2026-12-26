@@ -862,6 +862,8 @@ private fun preizkusDeljenjaPoHttp() {
     preveriEnako("vzdevki prezivijo ponovni zagon Huba", "Lastnikov racunalnik", u2.imeNaprave("pc"))
     u.odgovori(zahteva("POST", "/cast/devices/rename", """{"device_id":"pc","name":""}""", glave = glavePc))
     preveriEnako("prazno ime vzdevek odstrani", "Naprava pc", u.imeNaprave("pc"))
+    val neznana = u.odgovori(zahteva("POST", "/cast/devices/rename", """{"device_id":"ni-je","name":"X"}""", glave = glavePc))
+    preveri("neznane naprave ne preimenuje", neznana?.koda == 404 && neznana.telo.contains("naprava_ni_v_krogu") && u.imeNaprave("ni-je") != "X")
 
     // Ko cilj odide, deljenje zaslona naj se konca brez napake.
     val zacetek2 = u.odgovori(zahteva("POST", "/cast/share/screen/start", """{"target":"tv-gostitelj"}""", glave = glaveTablice))
@@ -915,6 +917,13 @@ private fun preizkusSorodnika() {
 
 private fun parKljucev(): java.security.KeyPair =
     java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        .also { PARI[b64(it.public.encoded)] = it }
+
+private val PARI = HashMap<String, java.security.KeyPair>()
+
+/** Dokaz posesti kljuca, kot ga poslje naprava ob seznanitvi (HubPairing.dokazKljuca). */
+private fun dokaz(u: HubUsmerjevalnik, vezava: String, id: String, kljuc: String): String =
+    PARI[kljuc]?.let { podpisi(it, u.podatkiDokaza(vezava, id)) }.orEmpty()
 
 private fun b64(b: ByteArray): String = java.util.Base64.getEncoder().encodeToString(b)
 
@@ -1051,6 +1060,506 @@ private fun preizkusKroga() {
 }
 
 // ------------------------------------------------------------ hub brez podpisnika (napaka do 2.1.142)
+
+/** Pregled 26. 12. 2026: clanstvo v krogu ne sme prerasti v vnos s podpisom tega huba (podpis = porok za polni dostop drugje). */
+private fun preizkusPodpisaSamoSeznanjenih() {
+    println("\nPodpis huba dobi samo naprava, ki jo je hub seznanil")
+    val hub = parKljucev()
+    val hubKljuc = b64(hub.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc)
+    fun vnos(id: String, kljuc: String, dodal: String) = JsonLahki.Zapis().stevilo("v", 1.0).surovo("clani", JsonLahki.Zapis().surovo(id,
+        JsonLahki.Zapis().niz("kljuc", kljuc).niz("ime", "Naprava").niz("platforma", "phone").stevilo("dodano", 50.0).niz("dodal", dodal)
+            .toString()).toString()).toString()
+
+    // 1. Sejni zeton (prijava s podpisom) ni seznanitev: vpis z njim vnosa ne spremeni in ga hub ne podpise.
+    val u = usmerjevalnik(LazniPomnilnik())
+    u.krog.lastniKljuc = hubKljuc
+    u.krog.podpisnik = { podatki -> podpisi(hub, podatki) }
+    u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    val clan = parKljucev()
+    val clanKljuc = b64(clan.public.encoded)
+    val clanId = KrogZaupanja.idIzKljuca(clanKljuc)
+    u.krog.zdruzi(vnos(clanId, clanKljuc, "n-nekdo-drug"), varujUmike = true)
+    val nonce = polje(u.odgovori(zahteva("POST", "/cast/auth/challenge", """{"device_id":"$clanId"}"""))?.telo.orEmpty(), "nonce")
+    val prijava = u.odgovori(zahteva("POST", "/cast/auth/ticket",
+        """{"device_id":"$clanId","nonce":"$nonce","signature":"${podpisi(clan, u.podatkiZaPodpis(clanId, nonce))}"}"""))
+    val seja = mapOf("x-safeer-token" to polje(prijava?.telo.orEmpty(), "session_token"))
+    preveriEnako("clan se prijavi s podpisom", 200, prijava?.koda)
+    preveriEnako("vpis istega kljuca s sejo vrne krog kot doslej", 200,
+        u.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$clanKljuc"}""", glave = seja))?.koda)
+    preveriEnako("seja ne da vnosa s podpisom huba", false, u.krog.vnosZPodpisom(clanId)?.second)
+    preveriEnako("seja ne zamenja kljuca clana", 401,
+        u.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"${b64(parKljucev().public.encoded)}"}""", glave = seja))?.koda)
+    preveriEnako("kljuc clana je ostal", clanKljuc, u.krog.clan(clanId)?.kljuc)
+
+    // 2. Prejet vnos brez podpisa, pripisan temu hubu, se ob naslednjem zagonu ne podpise.
+    val shramba = LazniPomnilnik()
+    fun zagon() = KrogZaupanja(shramba).apply { lastniKljuc = hubKljuc; podpisnik = { podatki -> podpisi(hub, podatki) } }
+    val prvi = zagon()
+    prvi.dodaj(KrogZaupanja.Clan(hubId, hubKljuc, "TV", "tv", 40.0, hubId))
+    prvi.podpisiLastne()
+    prvi.zdruzi(vnos(clanId, clanKljuc, hubId), varujUmike = true)
+    preveriEnako("v isti seji ne podpisemo prejetega vnosa", false, prvi.podpisiLastne())
+    val drugi = zagon()
+    preveriEnako("po ponovnem zagonu ne podpisemo prejetega vnosa", false, drugi.podpisiLastne())
+    preveriEnako("prejeti vnos nima poroka", false, drugi.vnosZPodpisom(clanId)?.second)
+
+    // 3. Nova namestitev: krog pride od drugod, preden ta naprava prvic postane sredisce.
+    val nova = LazniPomnilnik()
+    val odjemalec = KrogZaupanja(nova).apply { lastniKljuc = hubKljuc; podpisnik = { podatki -> podpisi(hub, podatki) } }
+    odjemalec.zdruzi(vnos(clanId, clanKljuc, hubId), varujUmike = true)
+    odjemalec.podpisiLastne()
+    preveriEnako("prva izvolitev ne podpise prejetega vnosa", false, odjemalec.vnosZPodpisom(clanId)?.second)
+
+    // Nadgradnja: stari vnos s starim id-jem te naprave se podpise enkrat, poznejsi s takim id-jem ne vec.
+    val stara = LazniPomnilnik()
+    stara.pisi(KrogZaupanja.KLJUC_SHRAMBE, JsonLahki.Zapis().stevilo("v", 1.0).surovo("clani", JsonLahki.Zapis()
+        .surovo("tv-stari", JsonLahki.Zapis().niz("kljuc", hubKljuc).niz("ime", "TV").niz("platforma", "tv").stevilo("dodano", 1.0).niz("dodal", "tv-stari").toString())
+        .surovo(clanId, JsonLahki.Zapis().niz("kljuc", clanKljuc).niz("ime", "Fon").niz("platforma", "phone").stevilo("dodano", 2.0).niz("dodal", "tv-stari").toString())
+        .toString()).toString())
+    val nadgrajen = KrogZaupanja(stara).apply { lastniKljuc = hubKljuc; podpisnik = { podatki -> podpisi(hub, podatki) } }
+    preveriEnako("ob nadgradnji se stari vnosi podpisejo", true, nadgrajen.podpisiLastne() && nadgrajen.vnosZPodpisom(clanId)?.second == true)
+    val tretji = b64(parKljucev().public.encoded); val tretjiId = KrogZaupanja.idIzKljuca(tretji)
+    nadgrajen.zdruzi(vnos(tretjiId, tretji, "tv-se-nepoznan"), varujUmike = true)
+    nadgrajen.zdruzi(vnos("tv-se-nepoznan", hubKljuc, "tv-se-nepoznan"), varujUmike = true)
+    nadgrajen.podpisiLastne()
+    preveriEnako("podtaknjen stari id te naprave ne prinese podpisa", false, nadgrajen.vnosZPodpisom(tretjiId)?.second)
+
+    // 4. Kljuc ob vpisu odpove: nas vnos dobi podpis pozneje.
+    var dela = false
+    val mucen = KrogZaupanja(LazniPomnilnik()).apply { lastniKljuc = hubKljuc; podpisnik = { podatki -> if (dela) podpisi(hub, podatki) else null } }
+    mucen.dodaj(KrogZaupanja.Clan(hubId, hubKljuc, "TV", "tv", 40.0, hubId))
+    mucen.podpisiLastne()
+    mucen.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "Fon", "phone", 50.0, hubId))
+    dela = true
+    preveriEnako("nas vnos brez podpisa se podpise pozneje", true, mucen.podpisiLastne() && mucen.vnosZPodpisom(clanId)?.second == true)
+}
+
+/**
+ * Pregled 26. 12. 2026: clan, ki se je le prijavil s podpisom, po nobeni poti ne dobi vnosa s podpisom sredisca, tujega id-ja ali
+ * tujega kljuca. Napravo sme sicer dodati; porok zanjo je samo naprava, seznanjena tu ali s polnim dostopom ([sosedJamci]).
+ */
+private fun preizkusPorokaNovihNaprav() {
+    println("\nClan s sejo ne dobi podpisa sredisca po nobeni poti")
+    val hub = parKljucev(); val hubKljuc = b64(hub.public.encoded); val hubId = KrogZaupanja.idIzKljuca(hubKljuc)
+    val clan = parKljucev(); val clanKljuc = b64(clan.public.encoded); val clanId = KrogZaupanja.idIzKljuca(clanKljuc)
+    val zrtevKljuc = b64(parKljucev().public.encoded); val zrtevId = KrogZaupanja.idIzKljuca(zrtevKljuc)
+    val nov = b64(parKljucev().public.encoded); val novId = KrogZaupanja.idIzKljuca(nov)
+    val u = usmerjevalnik(LazniPomnilnik())
+    u.krog.lastniKljuc = hubKljuc
+    u.krog.podpisnik = { podatki -> podpisi(hub, podatki) }
+    u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    u.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "Clan", "phone", 50.0, "n-nekdo-drug"))
+    u.krog.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "Prenosnik", "linux", 50.0, "n-nekdo-drug"))
+    fun post(pot: String, telo: String, zeton: String? = null) =
+        u.odgovori(zahteva("POST", pot, telo, glave = if (zeton == null) emptyMap() else mapOf("x-safeer-token" to zeton)))
+    fun podpisan(id: String) = u.krog.vnosZPodpisom(id)?.second == true
+    fun seja() = u.izdajSejo(clanId)
+    fun zetonIz(o: HubStreznik.Odgovor?) = polje(o?.telo.orEmpty(), "token")
+    fun qr(id: String, dovoli: String, kljuc: String = ""): HubStreznik.Odgovor? {
+        val skrivnost = "skrivnost-$id-0123456789abcdef"
+        val odtis = java.security.MessageDigest.getInstance("SHA-256").digest(skrivnost.toByteArray()).joinToString("") { "%02x".format(it) }
+        val prevzem = "prevzem-0123456789abcdef0123456789"
+        val qrId = polje(post("/cast/pair/qr/start", """{"device_id":"$id","name":"X","platform":"linux","secret_sha256":"$odtis","poll_secret":"$prevzem","pubkey":"$kljuc","proof":"${dokaz(u, odtis, id, kljuc)}"}""")?.telo.orEmpty(), "qr_id")
+        preveri("qr prijava za $id je odprta", qrId.isNotEmpty())
+        val d = post("/cast/pair/qr/approve", """{"qr_id":"$qrId","secret":"$skrivnost"}""", dovoli)
+        if (d?.koda == 200) preveriEnako("ponovljena potrditev $id uspe", 200, post("/cast/pair/qr/approve", """{"qr_id":"$qrId","secret":"$skrivnost"}""", dovoli)?.koda)
+        return if (d?.koda != 200) d else post("/cast/pair/qr/status", """{"qr_id":"$qrId","device_id":"$id","poll_secret":"$prevzem"}""")
+    }
+    fun vabilo(z: String) = post("/cast/pair/qr/invite", "{}", z)?.telo.orEmpty().let { polje(it, "qr_id") to polje(it, "secret") }
+    fun pridruzi(v: Pair<String, String>, id: String, kljuc: String, podpis: String = dokaz(u, v.first, id, kljuc)) =
+        post("/cast/pair/qr/join", """{"qr_id":"${v.first}","secret":"${v.second}","device_id":"$id","name":"X","pubkey":"$kljuc","platform":"linux","proof":"$podpis"}""")
+
+    // Clan pozna javni kljuc naprave, ki je tu se ni: brez njenega zasebnega kljuca si njenega id-ja ne more vzeti vnaprej.
+    val pozna = b64(parKljucev().public.encoded); val poznaId = KrogZaupanja.idIzKljuca(pozna)
+    preveri("povabilo clana brez dokaza kljuca ne da zetona", zetonIz(pridruzi(vabilo(seja()), poznaId, pozna, "")).isEmpty())
+    preveri("tudi brez kljuca ne", zetonIz(pridruzi(vabilo(seja()), "$poznaId-os", "", "")).isEmpty())
+    preveri("tudi pod izmisljenim id-jem ne", zetonIz(pridruzi(vabilo(seja()), "lazna", pozna, "")).isEmpty())
+    val v0 = vabilo(seja())
+    preveri("podpis drugega kljuca ni dokaz", zetonIz(pridruzi(v0, poznaId, pozna, dokaz(u, v0.first, poznaId, nov))).isEmpty())
+    preveri("dokaz za drugo povabilo ne velja", zetonIz(pridruzi(vabilo(seja()), poznaId, pozna, dokaz(u, v0.first, poznaId, pozna))).isEmpty())
+    preveriEnako("dovoljenje clana s sejo brez dokaza zavrnjeno", 409, qr("$poznaId-os", seja())?.koda)
+    preveri("naprava brez kljuca se na povabilo clana ne pridruzi", zetonIz(pridruzi(vabilo(seja()), "lazna", "", "")).isEmpty())
+    preveri("naprave, ki je ni bilo, ni v krogu", !u.krog.jeClan(poznaId) && !u.krog.jeClan("lazna"))
+    // Zeton, ki ga je clan brez poroka dal pred to razlicico (naprava brez kljuca), ostane; kljuc vpise samo z dokazom.
+    u.vpisiZeton("saf_tv_brez", HubUsmerjevalnik.SeznanjenaNaprava("prejsnja", "P", 1.0, brezPoroka = true))
+    preveriEnako("tujega kljuca pozneje ne vpise", 409, post("/cast/trust/enroll", """{"pubkey":"$pozna"}""", "saf_tv_brez")?.koda)
+    val svoj = b64(parKljucev().public.encoded)
+    preveriEnako("svoj kljuc z dokazom pozneje vpise", 200,
+        post("/cast/trust/enroll", """{"pubkey":"$svoj","proof":"${dokaz(u, "saf_tv_brez", "prejsnja", svoj)}"}""", "saf_tv_brez")?.koda)
+    preveriEnako("na zaslonu sredisca starejsa naprava dokaza ne potrebuje", 200,
+        u.ustvariPridruzitev().let { pridruzi(it.id to it.skrivnost, KrogZaupanja.idIzKljuca(b64(parKljucev().public.encoded)) , "", "") }?.koda)
+
+    // Sorodnik.
+    val sorodnik = zetonIz(post("/cast/pair/sibling", """{"device_id":"$clanId-os","name":"X"}""", seja()))
+    preveri("sorodnik dobi zeton", sorodnik.isNotEmpty())
+    post("/cast/trust/enroll", """{"pubkey":"$clanKljuc"}""", sorodnik)
+    preveri("sorodnik clana s sejo nima podpisa sredisca", !podpisan("$clanId-os") && !podpisan(clanId))
+    preveri("sorodnik ne vpise drugega kljuca", post("/cast/trust/enroll", """{"pubkey":"$nov"}""", sorodnik)?.koda == 409)
+
+    // Povabilo in pridruzitev.
+    preveriEnako("povabljena naprava se pridruzi", 200, pridruzi(vabilo(seja()), novId, nov)?.koda)
+    preveri("povabljena naprava je clan brez podpisa sredisca", u.krog.jeClan(novId) && !podpisan(novId))
+    preveri("povabilo s sejo ne da zetona za id drugega clana", zetonIz(pridruzi(vabilo(seja()), zrtevId, zrtevKljuc)).isEmpty())
+    val ptuj = b64(parKljucev().public.encoded)
+    pridruzi(vabilo(seja()), "gost-1", zrtevKljuc)
+    preveri("tuj kljuc pod novim id-jem ne pride v krog", !u.krog.jeClan("gost-1"))
+    pridruzi(vabilo(seja()), KrogZaupanja.idIzKljuca(ptuj), nov)
+    preveri("id iz drugega kljuca ne pride v krog", !u.krog.jeClan(KrogZaupanja.idIzKljuca(ptuj)))
+
+    preveriEnako("id iz kljuca drugega clana zavrnjen", 409, pridruzi(vabilo(seja()), "$zrtevId-os", zrtevKljuc)?.koda)
+    // Tuj javni kljuc (tudi v drugem zapisu base64) pod izmisljenim id-jem: naprava ne dobi nicesar, kar ima lastnik kljuca.
+    u.vpisiZeton("saf_tv_zrtev", HubUsmerjevalnik.SeznanjenaNaprava(zrtevId, "Prenosnik", 1.0))
+    val drugiZapis = zrtevKljuc.trimEnd('=')
+    preveri("preizkus ima drug zapis istega kljuca", drugiZapis != zrtevKljuc && KrogZaupanja.idIzKljuca(drugiZapis) == zrtevId)
+    for (k in listOf(zrtevKljuc, drugiZapis)) for (id in listOf("n", "$zrtevId-!", "vsiljivec").map { if (k == zrtevKljuc) it else it + "!" }) {
+        val z = zetonIz(pridruzi(vabilo(seja()), id, k))
+        preveri("naprava $id s tujim kljucem se ne seznani", z.isEmpty())
+        preveri("kljuc drugega clana pod id-jem $id ne pride v krog", !u.krog.jeClan(id) && !u.jePorok(id))
+    }
+    val umaknjenKljuc = b64(parKljucev().public.encoded); val umaknjenId = KrogZaupanja.idIzKljuca(umaknjenKljuc)
+    u.krog.dodaj(KrogZaupanja.Clan(umaknjenId, umaknjenKljuc, "Stari", "phone", 50.0, hubId)); u.krog.umakni(umaknjenId, hubId)
+    for (id in listOf("zz", umaknjenId, "$umaknjenId-os")) {
+        pridruzi(vabilo(seja()), id, umaknjenKljuc)
+        preveri("povabilo clana ne vrne umaknjenega kljuca ($id)", u.krog.clani().none { it.kljuc == umaknjenKljuc })
+    }
+
+    // Alias z jedrom sredisca in nato »dodal« pod tem id-jem.
+    fun alias(id: String, novi: String): Int? {
+        val izziv = polje(post("/cast/auth/challenge", """{"device_id":"$id"}""")?.telo.orEmpty(), "nonce")
+        return post("/cast/trust/alias", """{"device_id":"$id","nonce":"$izziv","signature":"${podpisi(clan, u.podatkiZaPodpis(id, izziv))}","alias":"$novi"}""")?.koda
+    }
+    preveriEnako("alias z jedrom sredisca zavrnjen", 409, alias(clanId, "$hubId-x"))
+    preveriEnako("alias iz svojega kljuca velja", 200, alias(clanId, "$clanId-x"))
+    alias("$hubId-x", clanId)
+    // Star id z zetonom seznanitve, a brez kljuca: clan ga ne prevzame (alias, povabilo) in s tem ne postane porok.
+    u.vpisiZeton("saf_tv_fon_y", HubUsmerjevalnik.SeznanjenaNaprava("fon-y", "Star fon", 1.0))
+    preveriEnako("alias na seznanjen star id zavrnjen", 409, alias(clanId, "fon-y"))
+    preveriEnako("povabilo clana seznanjenega id-ja ne prevzame", 409, pridruzi(vabilo(seja()), "fon-y", b64(parKljucev().public.encoded))?.koda)
+    preveriEnako("zeton starega fona ostane", "fon-y", u.napravaZeZetona("saf_tv_fon_y"))
+    preveriEnako("naprava brez kljuca je porok s svojim zetonom", true, u.jePorok("fon-y"))
+    val fonY = b64(parKljucev().public.encoded)
+    preveriEnako("vpise svoj kljuc", 200, post("/cast/trust/enroll", """{"pubkey":"$fonY"}""", "saf_tv_fon_y")?.koda)
+    preveri("in ostane porok pod starim id-jem in id-jem iz kljuca", u.jePorok("fon-y") && u.jePorok(KrogZaupanja.idIzKljuca(fonY)) && podpisan("fon-y"))
+    u.krog.umakni("fon-y", hubId)
+    preveriEnako("alias na umaknjen star id zavrnjen", 409, alias(clanId, "fon-y"))
+    preveriEnako("umaknjena naprava ni porok", false, u.jePorok("fon-y"))
+    preveri("clan po aliasu nima podpisa sredisca", !podpisan(clanId) && !podpisan("$clanId-x"))
+
+    // Koda brez povabila: clan brez poroka je na omrezju ne vidi, porok jo, kodo za id clana samo naprava s polnim dostopom.
+    val vidi = Lazni(); val porok = Lazni(); val poln = Lazni()
+    val porokovZeton = u.zagotoviLastniZeton("n-00000000000000aa", "Porok"); val polnId = "n-00000000000000bb"
+    u.sosedJamci = { it == polnId }
+    for ((o, id) in listOf(vidi to clanId, porok to "n-00000000000000aa", poln to polnId)) u.obdelaj(o, registracija(id, "sender"))
+    u.zacniSeznanitev("$clanId-nov", "X", "192.168.0.73"); u.razposljiKode()
+    fun kod(o: Lazni) = o.prejeto.count { it.contains("\"pair.code\"") }
+    preveriEnako("kodo za id clana vidi samo naprava s polnim dostopom", "0 0 1", "${kod(vidi)} ${kod(porok)} ${kod(poln)}")
+    u.zacniSeznanitev("n-00000000000000cc", "X", "192.168.0.74"); u.razposljiKode()
+    preveriEnako("kodo nove naprave vidita poroka, clan s sejo ne", "0 1 2", "${kod(vidi)} ${kod(porok)} ${kod(poln)}")
+    // Seznanjena naprava brez kljuca ni v krogu: s kodo zanjo bi porok pod njen id vpisal svoj kljuc.
+    u.vpisiZeton("saf_tv_sx", HubUsmerjevalnik.SeznanjenaNaprava("star-x", "X", 1.0))
+    u.zacniSeznanitev("star-x", "StaraX", "192.168.0.75"); u.razposljiKode()
+    val potem = "${kod(vidi)} ${kod(porok)} ${kod(poln)}"
+    preveri("kode za seznanjeno napravo porok ne vidi ($potem)", porok.prejeto.none { "pair.code" in it && "StaraX" in it } && poln.prejeto.any { "pair.code" in it && "StaraX" in it })
+    preveri("porok ima zeton", porokovZeton.isNotEmpty())
+    u.sosedJamci = { false }
+
+    fun vtipkaj(id: String, vnos: String, kljuc: String = "", zDokazom: Boolean = true): Int {
+        val (prijavaId, _) = u.zacniSeznanitev(id, "Fon", "192.168.0.72")!!
+        for (poskus in 1..2) {
+            val s = Spake2.odjemalec(vnos, id, HubUsmerjevalnik.IDENTITETA_HUBA, u.lastniOdtis.toByteArray(), prijavaId.toByteArray())
+            val k1 = u.spakeKorak1(prijavaId, id, s.sporocilo())
+            val cb = s.zakljuci(k1.pa ?: return 0)
+            if (s.preveri(k1.ca!!)) return if (u.spakeKorak2(prijavaId, id, cb, kljuc, dokaz = if (zDokazom) dokaz(u, prijavaId, id, kljuc) else "").zeton != null) poskus else 0
+        }
+        return 0
+    }
+    // Povabilo s sejo in vnos 6-mestne kode.
+    preveriEnako("koda clana brez dokaza kljuca ne da zetona", 0, vtipkaj(poznaId, polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin"), pozna, zDokazom = false))
+    val koda = polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin")
+    val fonKljuc = b64(parKljucev().public.encoded); val fonId = KrogZaupanja.idIzKljuca(fonKljuc)
+    preveriEnako("koda povabila velja za novo napravo, za kodo zaslona", 2, vtipkaj(fonId, koda, fonKljuc))
+    preveri("naprava s kodo povabila je clan brez podpisa sredisca", u.krog.jeClan(fonId) && !podpisan(fonId))
+    preveri("koda povabila s sejo ne velja za id drugega clana", u.zacniSeznanitev(zrtevId, "X", "192.168.0.71")?.second != koda)
+    val lastna = u.zagotoviPridruzitev()
+    preveri("zaslon sredisca ne prevzame kode povabila s sejo", lastna.pin != koda && u.aktivniPin() == lastna.pin)
+    u.prekliciPridruzitev(lastna.id)
+
+    // Odprti sta obe kodi: zaslon sredisca (porok) in clan. Vsaka velja, starejsa ali novejsa najkasneje ob drugem vnosu.
+    val zaslon = u.zagotoviPridruzitev().pin
+    val clanova = polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin")
+    preveriEnako("koda na zaslonu sredisca velja prvic tudi ob poznejsem povabilu clana", 1, vtipkaj("fon-zaslon", zaslon))
+    preveriEnako("naprava s kodo zaslona je porok", true, u.jePorok("fon-zaslon"))
+    u.zagotoviPridruzitev()
+    val clanovKljuc = b64(parKljucev().public.encoded); val clanovId = KrogZaupanja.idIzKljuca(clanovKljuc)
+    preveriEnako("koda clana velja ob drugem vnosu", 2, vtipkaj(clanovId, clanova, clanovKljuc))
+    preveriEnako("naprava s kodo clana ni porok", false, u.jePorok(clanovId))
+    // Odprto je samo povabilo clana: zaslon kaze svojo kodo in naprava z zaslona dobi podpis sredisca.
+    while (u.aktivniPin() != null) u.prekliciPridruzitev(u.zagotoviPridruzitev().id)
+    val samoClan = polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin")
+    u.zacniSeznanitev("fon-z", "Fon", "192.168.0.72")
+    preveri("zaslon ne kaze kode clana", u.cakajocePrijave().last().pin != samoClan)
+    val (pid, naZaslonu) = u.zacniSeznanitev("fon-z", "Fon", "192.168.0.72")!!
+    var krogov = 0; var seKod: Int; var uspel = false
+    do {
+        krogov++
+        val s = Spake2.odjemalec(naZaslonu, "fon-z", HubUsmerjevalnik.IDENTITETA_HUBA, u.lastniOdtis.toByteArray(), pid.toByteArray())
+        val o = post("/cast/pair/spake", """{"pair_id":"$pid","device_id":"fon-z","pb":"${HubUsmerjevalnik.bajteVHex(s.sporocilo())}"}""")
+        val cb = s.zakljuci(HubUsmerjevalnik.hexVBajte(polje(o?.telo.orEmpty(), "pa"))!!)
+        seKod = JsonLahki.objekt(o?.telo.orEmpty())?.stevilo("se_kod")?.toInt() ?: 0
+        if (s.preveri(HubUsmerjevalnik.hexVBajte(polje(o?.telo.orEmpty(), "ca"))!!)) uspel = u.spakeKorak2(pid, "fon-z", cb).zeton != null
+    } while (!uspel && seKod > 0)
+    preveri("isti vnos preveri vse odprte kode ($krogov)", uspel && krogov == 1 && u.jePorok("fon-z"))
+    preveriEnako("tudi koda clana velja, za kodo zaslona", 2, b64(parKljucev().public.encoded).let { vtipkaj(KrogZaupanja.idIzKljuca(it), samoClan, it) })
+    // Dve povabili iste vrste (zaslon in naprava s polnim dostopom): veljata obe.
+    val prvaKoda = u.ustvariPridruzitev().pin; val drugaKoda = u.ustvariPridruzitev().pin
+    preveri("starejsa od dveh kod velja", vtipkaj("fon-q", prvaKoda) > 0)
+    preveri("novejsa od dveh kod velja", vtipkaj("fon-r", drugaKoda) > 0)
+    // Pravica se preveri ob izdaji: id, ki se med clanovo prijavo seznani drugje, ni vec prost.
+    val tretjaKoda = polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin")
+    val xKljuc = b64(parKljucev().public.encoded); val xId = KrogZaupanja.idIzKljuca(xKljuc)
+    val (xPrijava, _) = u.zacniSeznanitev(xId, "X", "192.168.0.76")!!
+    val zZaslona = u.ustvariPridruzitev()
+    val xZeton = zetonIz(post("/cast/pair/qr/join", """{"qr_id":"${zZaslona.id}","secret":"${zZaslona.skrivnost}","device_id":"$xId","name":"X","pubkey":"$xKljuc"}"""))
+    val xs = Spake2.odjemalec(tretjaKoda, xId, HubUsmerjevalnik.IDENTITETA_HUBA, u.lastniOdtis.toByteArray(), xPrijava.toByteArray())
+    u.spakeKorak1(xPrijava, xId, xs.sporocilo())   // prva je koda zaslona
+    val xk = u.spakeKorak1(xPrijava, xId, xs.sporocilo()); val xcb = xs.zakljuci(xk.pa!!)
+    preveri("clanova prijava id-ja, seznanjenega vmes, ne prevzame", xs.preveri(xk.ca!!) && u.spakeKorak2(xPrijava, xId, xcb).zeton == null &&
+        u.napravaZeZetona(xZeton) == xId)
+
+    // Sorodnik: clan s samo sejo ne prevzame seznanjenega starega id-ja, ki se zacne z njegovim aliasom.
+    u.vpisiZeton("saf_tv_stara", HubUsmerjevalnik.SeznanjenaNaprava("tablica-stara", "Stara", 1.0))
+    preveriEnako("prost star alias velja", 200, alias(clanId, "tablica"))
+    val zAlias = polje(post("/cast/auth/challenge", """{"device_id":"tablica"}""")?.telo.orEmpty(), "nonce")
+    val sejaAlias = polje(post("/cast/auth/ticket", """{"device_id":"tablica","nonce":"$zAlias","signature":"${podpisi(clan, u.podatkiZaPodpis("tablica", zAlias))}"}""")?.telo.orEmpty(), "session_token")
+    preveriEnako("sorodnik ne prevzame tujega id-ja", 409, post("/cast/pair/sibling", """{"device_id":"tablica-stara"}""", sejaAlias)?.koda)
+    preveriEnako("zeton stare tablice ostane", "tablica-stara", u.napravaZeZetona("saf_tv_stara"))
+
+    // Vticnica, ki ji novejse vstopnice izrinejo vezavo, se ne prijavi kot druga naprava.
+    val prvaVstopnica = u.izdajVstopnico(clanId, podpis = true); u.porabiVstopnico(prvaVstopnica)
+    repeat(40) { u.porabiVstopnico(u.izdajVstopnico(clanId, podpis = true)) }
+    val lazni = Lazni(vstopnica = prvaVstopnica)
+    u.obdelaj(lazni, registracija(hubId, "sender"))
+    preveri("brez vezane vstopnice ni prijave kot sredisce", lazni.prejeto.any { it.contains("rejected") } && lazni.prejeto.none { it.contains("accepted") })
+
+    // Prava koda povabila, ki za id clana zetona ne sme dati: razlog, ne »napacna koda«.
+    val tujaKoda = polje(post("/cast/pair/qr/invite", "{}", seja())?.telo.orEmpty(), "pin")
+    val (tid, _) = u.zacniSeznanitev(zrtevId, "X", "192.168.0.75")!!
+    val ts = Spake2.odjemalec(tujaKoda, zrtevId, HubUsmerjevalnik.IDENTITETA_HUBA, u.lastniOdtis.toByteArray(), tid.toByteArray())
+    u.spakeKorak1(tid, zrtevId, ts.sporocilo())   // prva je koda zaslona
+    val tk = u.spakeKorak1(tid, zrtevId, ts.sporocilo()); val tcb = ts.zakljuci(tk.pa!!)
+    preveri("koda povabila brez pravice pove razlog", ts.preveri(tk.ca!!) && u.spakeKorak2(tid, zrtevId, tcb).let { it.zeton == null && it.napaka == "id_zaseden" })
+
+    // Ugibanje kode z zaslona: clan svojo kodo pozna, zato mu njegov uspesni krog ne vrne poskusov; zapora se vseeno sprozi.
+    for (prostId in listOf(true, false)) {
+        val g = usmerjevalnik(LazniPomnilnik())
+        g.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, clanId))
+        g.krog.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "Z", "linux", 1.0, zrtevId))
+        var ugibanj = 0
+        while (ugibanj < 60 && !g.varovalka.zaprto()) {
+            g.zagotoviPridruzitev()
+            val svoja = g.ustvariPridruzitev(clanId).pin
+            val id = if (prostId) "ugib-$ugibanj" else zrtevId
+            val (pid, _) = g.zacniSeznanitev(id, "X", "192.168.0.95") ?: break
+            for (vnos in listOf("000000", svoja)) {
+                val s = Spake2.odjemalec(vnos, id, HubUsmerjevalnik.IDENTITETA_HUBA, g.lastniOdtis.toByteArray(), pid.toByteArray())
+                val k = g.spakeKorak1(pid, id, s.sporocilo())
+                val cb = s.zakljuci(k.pa ?: break)
+                if (s.preveri(k.ca!!)) g.spakeKorak2(pid, id, cb)
+            }
+            ugibanj++
+        }
+        preveri("ugibanje ob svoji kodi sprozi zaporo (prost id $prostId, $ugibanj)", g.varovalka.zaprto() && ugibanj < 30)
+    }
+
+    // Povabila: clan ne izrine kode zaslona, koda zaslona je prva, umaknjena naprava ne vabi vec.
+    val pv = usmerjevalnik(LazniPomnilnik())
+    for (id in listOf(clanId, "$clanId-os", "$clanId-tv")) pv.krog.dodaj(KrogZaupanja.Clan(id, clanKljuc, "M", "phone", 1.0, clanId))
+    pv.krog.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "Z", "linux", 1.0, zrtevId))
+    val kodaZaslona = pv.ustvariPridruzitev().pin
+    repeat(20) { pv.ustvariPridruzitev(clanId) }
+    preveriEnako("povabila clana ne izrinejo kode zaslona", kodaZaslona, pv.aktivniPin())
+    val pv2 = usmerjevalnik(LazniPomnilnik())
+    for (id in listOf(clanId, "$clanId-os", "$clanId-tv")) { pv2.krog.dodaj(KrogZaupanja.Clan(id, clanKljuc, "M", "phone", 1.0, clanId)); pv2.ustvariPridruzitev(id) }
+    val (redPid, redPin) = pv2.zacniSeznanitev("fon-red", "F", "192.168.0.78")!!
+    val redKrog = (1..3).firstOrNull {
+        val s = Spake2.odjemalec(redPin, "fon-red", HubUsmerjevalnik.IDENTITETA_HUBA, pv2.lastniOdtis.toByteArray(), redPid.toByteArray())
+        val k = pv2.spakeKorak1(redPid, "fon-red", s.sporocilo()); s.zakljuci(k.pa!!); s.preveri(k.ca!!)
+    }
+    preveriEnako("koda zaslona je prva", 1, redKrog)
+    pv.sosedJamci = { it == zrtevId }
+    val polna = pv.ustvariPridruzitev(zrtevId)
+    preveri("naprava s polnim dostopom vabi kot zaslon", pv.aktivniPin() == polna.pin && pv.jePorok(zrtevId))
+    pv.krog.umakni(zrtevId, clanId)
+    preveriEnako("povabilo umaknjene naprave ne velja", "id_zaseden", pv.pridruzi(polna.id, polna.skrivnost, "fon-po-umiku", "F").second)
+    preveri("umaknjena naprava ni porok", !pv.jePorok(zrtevId))
+
+    // Clan sme umaknjeno napravo vrniti v krog, njenih pravic pa ne: zeton izpred umika ne velja vec, tudi po ponovnem zagonu.
+    val vracila = LazniPomnilnik()
+    val vr = usmerjevalnik(vracila)
+    vr.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, clanId))
+    vr.krog.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", 1.0, zrtevId))
+    vr.vpisiZeton("saf_tv_w", HubUsmerjevalnik.SeznanjenaNaprava(zrtevId, "W", 1.0)); vr.vpisiZeton("saf_tv_wos", HubUsmerjevalnik.SeznanjenaNaprava("$zrtevId-os", "W", 1.0)); vr.shraniZetone()
+    preveri("pred umikom je naprava porok", vr.jePorok(zrtevId) && vr.jeVeljavenZeton("saf_tv_wos"))
+    vr.krog.umakni(zrtevId, "n-tv")
+    val vrnitev = KrogZaupanja().also { k ->
+        k.lastniKljuc = clanKljuc; k.podpisnik = { podatki -> podpisi(clan, podatki) }
+        k.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, clanId))
+        k.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", KrogZaupanja.zdaj() + 1.0, clanId))
+    }.json()
+    vr.krog.zdruzi(vrnitev, preveriPodpise = true)
+    for ((kdaj, h) in listOf("po vrnitvi" to vr, "po zagonu" to usmerjevalnik(vracila))) {
+        preveri("$kdaj: naprava je clan, njen stari zeton ne velja", h.krog.jeClan(zrtevId) && !h.jeVeljavenZeton("saf_tv_w") && !h.jeVeljavenZeton("saf_tv_wos") &&
+            h.napravaZeZetona("saf_tv_w") == null && h.zetonSeznanitve("saf_tv_w") == null)
+        preveri("$kdaj: ni porok in ne zaseda id-ja", !h.jePorok(zrtevId) && !h.jeZaseden(zrtevId))
+    }
+    val novZeton = vr.zagotoviLastniZeton(zrtevId, "W")
+    preveri("po vrnitvi izdan zeton velja", novZeton != "saf_tv_w" && vr.jeVeljavenZeton(novZeton) && vr.jePorok(zrtevId))
+
+    // Pregled 26. 12. 2026 (7): sredisce je bilo ob umiku ugasnjeno in vidi samo koncni krog - naprava je ze vrnjena.
+    val drugod = KrogZaupanja().also { k ->
+        k.lastniKljuc = clanKljuc; k.podpisnik = { podatki -> podpisi(clan, podatki) }
+        k.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, clanId))
+        k.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", 1.0, zrtevId))
+    }
+    val predUmikom = drugod.json()
+    fun ugasnjeno(shramba: LazniPomnilnik) = usmerjevalnik(shramba).also { h ->
+        h.krog.zdruzi(predUmikom)
+        h.vpisiZeton("saf_tv_u", HubUsmerjevalnik.SeznanjenaNaprava(zrtevId, "W", 1.0)); h.vpisiZeton("saf_tv_uos", HubUsmerjevalnik.SeznanjenaNaprava("$zrtevId-os", "W", 1.0)); h.shraniZetone()
+    }
+    fun mrtev(h: HubUsmerjevalnik) = h.krog.jeClan(zrtevId) && !h.jeVeljavenZeton("saf_tv_u") && !h.jeVeljavenZeton("saf_tv_uos") && !h.jePorok(zrtevId)
+    val brezUmika = LazniPomnilnik(); val hBrez = ugasnjeno(brezUmika)
+    drugod.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", 2.0, clanId))
+    hBrez.krog.zdruzi(drugod.json(), preveriPodpise = true)
+    preveri("nov vpis brez umika zetona ne razveljavi", hBrez.jeVeljavenZeton("saf_tv_u") && hBrez.jeVeljavenZeton("saf_tv_uos"))
+    drugod.umakni(zrtevId, clanId)
+    val samoUmik = drugod.json()
+    drugod.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", KrogZaupanja.zdaj() + 1.0, clanId))
+    val koncni = drugod.json()
+    val s1 = LazniPomnilnik(); val h1 = ugasnjeno(s1)
+    h1.krog.zdruzi(koncni, preveriPodpise = true)
+    preveri("koncni krog z ze vrnjeno napravo: stari zeton ne velja", mrtev(h1))
+    preveri("tudi po ponovnem zagonu ne", mrtev(usmerjevalnik(s1)))
+    val h2 = ugasnjeno(LazniPomnilnik())
+    h2.krog.zdruzi(koncni, varujUmike = true)
+    preveri("isto po prijavi na sredisce", mrtev(h2))
+    // Starejsa naprava vmes zapisa o preteklem umiku ne prenese; umik pride pozneje po drugi poti.
+    val h3 = ugasnjeno(LazniPomnilnik())
+    h3.krog.zdruzi(koncni.replace(Regex(""","umikiPrej":.*}$"""), "}"), preveriPodpise = true)
+    h3.krog.zdruzi(samoUmik, preveriPodpise = true)
+    preveri("umik, ki pride za vrnitvijo, zeton razveljavi, naprava pa ostane clan", mrtev(h3))
+    val izdan = h1.zagotoviLastniZeton(zrtevId, "W")
+    h1.krog.zdruzi(koncni, preveriPodpise = true); h1.krog.zdruzi(samoUmik, preveriPodpise = true)
+    preveri("isti umik ne steje dvakrat", h1.jeVeljavenZeton(izdan))
+
+    // Pregled 26. 12. 2026 (7): koda, ki jo je porabila druga naprava ali jo je zaslon preklical, v odprti prijavi ne velja vec.
+    for (preklic in listOf(false, true)) {
+        val ko = usmerjevalnik(LazniPomnilnik()); val odprto = ko.ustvariPridruzitev()
+        fun vnos(id: String, prijavaId: String): String? {
+            val sp = Spake2.odjemalec(odprto.pin, id, HubUsmerjevalnik.IDENTITETA_HUBA, ko.lastniOdtis.toByteArray(), prijavaId.toByteArray())
+            val k = ko.spakeKorak1(prijavaId, id, sp.sporocilo()); return ko.spakeKorak2(prijavaId, id, sp.zakljuci(k.pa ?: return null)).zeton
+        }
+        val (prva, _) = ko.zacniSeznanitev("fon-1", "A", "192.168.0.81")!!; val (druga, _) = ko.zacniSeznanitev("fon-2", "B", "192.168.0.82")!!
+        val vTeku = Spake2.odjemalec(odprto.pin, "fon-2", HubUsmerjevalnik.IDENTITETA_HUBA, ko.lastniOdtis.toByteArray(), druga.toByteArray())
+        val kTeku = ko.spakeKorak1(druga, "fon-2", vTeku.sporocilo())
+        if (preklic) ko.prekliciPridruzitev(odprto.id) else preveri("prva naprava kodo porabi", vnos("fon-1", prva) != null)
+        val kaj = if (preklic) "preklicana" else "porabljena"
+        preveri("$kaj koda v zaceti prijavi ne da zetona", ko.spakeKorak2(druga, "fon-2", vTeku.zakljuci(kTeku.pa!!)).zeton == null)
+        val nova = usmerjevalnik(LazniPomnilnik()); preveri("koda z zaslona brez povabila velja", nova.zacniSeznanitev("fon-3", "C", "192.168.0.83") != null)
+        preveri("$kaj koda ne velja niti v prvem koraku", vnos("fon-2", druga) == null)
+    }
+
+    // Pregled 26. 12. 2026 (7): star id brez kljuca in zetona, ki mu je uporabnik tu nekaj odprl, ni prost.
+    val dl = usmerjevalnik(LazniPomnilnik()); dl.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, clanId))
+    dl.imaDostop = { it == "star-fon" }
+    val vabiClan = dl.ustvariPridruzitev(clanId)
+    preveriEnako("id z delnim dostopom ni prost za povabilo clana", "id_zaseden", dl.pridruzi(vabiClan.id, vabiClan.skrivnost, "star-fon", "F").second)
+    // Zeton za star id brez kljuca bi pozneje veljal za pravo napravo s tem id-jem (pregled Linuxa 26. 12. 2026): clan brez poroka ga ne da.
+    val vabiStar = dl.ustvariPridruzitev(clanId); val tujKljuc = parKljucev().let { b64(it.public.encoded) }
+    preveriEnako("clan brez poroka ne doda starega id-ja brez kljuca", "id_zaseden", dl.pridruzi(vabiStar.id, vabiStar.skrivnost, "tv-1", "F").second)
+    val vabiStar2 = dl.ustvariPridruzitev(clanId)
+    preveriEnako("niti z dokazanim kljucem", "id_zaseden", dl.pridruzi(vabiStar2.id, vabiStar2.skrivnost, "tv-1", "F", tujKljuc, dokaz = dokaz(dl, vabiStar2.id, "tv-1", tujKljuc)).second)
+    // Spletni gost z odprtim dostopom: clan z vabilom ne dobi zetona zanj, ceprav seja gosta ze potece.
+    dl.imaDostop = { it == "web-aabbccddeeff0011" }; val vabiGost = dl.ustvariPridruzitev(clanId)
+    preveriEnako("spletni gost z dostopom ni prost za povabilo clana", "id_zaseden", dl.pridruzi(vabiGost.id, vabiGost.skrivnost, "web-aabbccddeeff0011", "B", splet = true).second)
+    // Zavrnjena pridruzitev povabila ne porabi in zaslonu ne javi »povezano«.
+    preveri("zavrnjena naprava ne porabi povabila", vabiStar.id in dl.pridruzitve && vabiStar.id !in dl.pridruzeni)
+    dl.imaDostop = { false }
+    val vabiSplet = dl.ustvariPridruzitev(clanId)
+    preveri("spletnega gosta doda", dl.pridruzi(vabiSplet.id, vabiSplet.skrivnost, "web-0011223344556677", "B", splet = true).first != null)
+    // Sorodnik starega id-ja: naprava »tv« ne prevzame naprave »tv-dnevna«, ki ji je uporabnik odprl dostop.
+    dl.vpisiZeton("saf_tv_tv", HubUsmerjevalnik.SeznanjenaNaprava("tv", "T", 1.0)); dl.vpisiZeton("saf_tv_dn", HubUsmerjevalnik.SeznanjenaNaprava("tv-dnevna", "D", 1.0))
+    fun sorodnik(id: String) = dl.odgovori(zahteva("POST", "/cast/pair/sibling", """{"device_id":"$id","name":"S"}""", glave = mapOf("x-safeer-token" to "saf_tv_tv")))?.koda
+    dl.imaDostop = { it == "tv-dnevna" }
+    preveriEnako("sorodnik ne prevzame id-ja z dostopom", 409, sorodnik("tv-dnevna"))
+    preveri("in njegov zeton ostane", dl.jeVeljavenZeton("saf_tv_dn"))
+    preveriEnako("nov sorodnik dobi zeton", 200, sorodnik("tv-os"))
+    // Clan s starim id-jem in samo sejo (brez seznanitve tu): njegov program dobi zeton, ki je vezan na njegov kljuc.
+    val sk = usmerjevalnik(LazniPomnilnik()); val starPar = parKljucev(); val starKljuc = b64(starPar.public.encoded)
+    sk.krog.dodaj(KrogZaupanja.Clan("pc", starKljuc, "PC", "linux", 1.0, "pc"))
+    val sejaPc = sk.izdajSejo("pc")
+    fun programPc(id: String) = sk.odgovori(zahteva("POST", "/cast/pair/sibling", """{"device_id":"$id","name":"C"}""", glave = mapOf("x-safeer-token" to sejaPc)))
+    val zPc = polje(programPc("pc-control")?.telo.orEmpty(), "token")
+    preveri("program clana s samo sejo dobi zeton, porok pa ni", sk.jeVeljavenZeton(zPc) && !sk.jePorok("pc-control"))
+    sk.krog.dodaj(KrogZaupanja.Clan("pc-control", b64(parKljucev().public.encoded), "Druga", "linux", 2.0, "pc-control"))
+    preveri("ko id dobi naprava z drugim kljucem, ta zeton ne velja", !sk.jeVeljavenZeton(zPc))
+    // Naprava s starim id-jem po ponovni namestitvi vpise nov kljuc: zeton, s katerim ga je vpisala, velja naprej.
+    val mk = usmerjevalnik(LazniPomnilnik()); val prvi = b64(parKljucev().public.encoded); val drugiKljuc = b64(parKljucev().public.encoded)
+    mk.vpisiZeton("saf_tv_mk", HubUsmerjevalnik.SeznanjenaNaprava("pc-mk", "M", 1.0))
+    fun vpisMk(kljuc: String) = mk.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$kljuc"}""", glave = mapOf("x-safeer-token" to "saf_tv_mk")))?.koda
+    preveriEnako("prvi kljuc", 200, vpisMk(prvi)); preveriEnako("zamenjan kljuc", 200, vpisMk(drugiKljuc))
+    preveri("zeton po zamenjavi kljuca velja", mk.jeVeljavenZeton("saf_tv_mk") && mk.jePorok("pc-mk"))
+    // Seznanitev z zaslona pod starim id-jem s kljucem, ki ga krog pozna pod drugim: v krog ne gre, izdani zeton pa dela (brez poroka).
+    val dvaKljuc = b64(parKljucev().public.encoded)
+    mk.krog.dodaj(KrogZaupanja.Clan("pc-dva", dvaKljuc, "D", "linux", 1.0, "pc-dva"))
+    val vabiMk = mk.ustvariPridruzitev()
+    val zMk = mk.pridruzi(vabiMk.id, vabiMk.skrivnost, "pc-mk", "M", pubkey = dvaKljuc, dokaz = dokaz(mk, vabiMk.id, "pc-mk", dvaKljuc)).first
+    preveri("zeton seznanitve s kljucem z drugega id-ja velja", mk.jeVeljavenZeton(zMk) && mk.krog.clan("pc-mk")?.kljuc == drugiKljuc && !mk.jePorok("pc-mk"))
+    // Sorodnik je program iste naprave: drugega kljuca ne vpise, sicer bi umik naprave prezivel kot samostojen clan.
+    val tvKljuc = parKljucev().let { b64(it.public.encoded) }
+    fun vpis(zeton: String, kljuc: String) = dl.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$kljuc"}""", glave = mapOf("x-safeer-token" to zeton)))?.koda
+    preveriEnako("naprava vpise svoj kljuc", 200, vpis("saf_tv_tv", tvKljuc))
+    val zS = polje(dl.odgovori(zahteva("POST", "/cast/pair/sibling", """{"device_id":"tv-nov","name":"S"}""", glave = mapOf("x-safeer-token" to "saf_tv_tv")))?.telo.orEmpty(), "token")
+    preveri("sorodnik poroka je porok tudi pred vpisom", dl.jePorok("tv-nov"))
+    preveriEnako("sorodnik drugega kljuca ne vpise", 409, vpis(zS, tujKljuc))
+    // Kljuc je v krogu pod id-jem naprave; sorodnik s starim id-jem dela z zetonom in pade z umikom naprave.
+    preveri("sorodnikov zeton velja", dl.jeVeljavenZeton(zS) && !dl.krog.jeClan("tv-nov"))
+    preveriEnako("sorodnik s kljucem svoje naprave se vpise", 200, vpis(zS, tvKljuc))
+    preveri("in je clan z istim kljucem, zeton velja", dl.krog.clan("tv-nov")?.kljuc == tvKljuc && dl.jeVeljavenZeton(zS))
+    dl.krog.umakni("tv-nov", "tv"); dl.krog.umakni("tv", "tv")
+    preveri("umik naprave razveljavi tudi sorodnika", !dl.jeVeljavenZeton(zS) && !dl.jePorok("tv-nov"))
+
+    // Izvor zetona prezivi ponovni zagon; zeton starejse razlicice (brez polja) je seznanitev.
+    val zapisZetonov = LazniPomnilnik()
+    zapisZetonov.pisi("cast_naprave", """{"saf_tv_star":{"device_id":"star","name":"S","paired_at":1},"saf_tv_nov":{"device_id":"nov","name":"N","paired_at":1,"brez_poroka":true}}""")
+    usmerjevalnik(zapisZetonov).let { v ->
+        preveri("star zeton je porok, zeton brez poroka ni", v.jePorok("star") && !v.jePorok("nov"))
+        v.vpisiZeton("saf_tv_nov2", HubUsmerjevalnik.SeznanjenaNaprava("nov", "N", 2.0, brezPoroka = true)); v.shraniZetone()
+    }
+    preveriEnako("izvor se shrani", false, usmerjevalnik(zapisZetonov).jePorok("nov"))
+    // Seznanjen clan se znova poveze prek povabila brez poroka: porok ostane.
+    u.vpisiZeton("saf_tv_a", HubUsmerjevalnik.SeznanjenaNaprava(zrtevId, "Prenosnik", 1.0))
+    u.vpisiZeton("saf_tv_b", HubUsmerjevalnik.SeznanjenaNaprava(zrtevId, "Prenosnik", 2.0, brezPoroka = true))
+    preveriEnako("ponovna povezava clanu ne vzame poroka", true, u.jePorok(zrtevId))
+
+    // Dovoljena prijava QR.
+    val dovoljenKljuc = b64(parKljucev().public.encoded); val dovoljenId = KrogZaupanja.idIzKljuca(dovoljenKljuc)
+    val dovoljen = zetonIz(qr(dovoljenId, seja(), dovoljenKljuc))
+    preveriEnako("dovoljena naprava se vpise", 200, post("/cast/trust/enroll", """{"pubkey":"$dovoljenKljuc"}""", dovoljen)?.koda)
+    preveri("dovoljena naprava je clan brez podpisa sredisca", u.krog.jeClan(dovoljenId) && !podpisan(dovoljenId))
+    preveriEnako("s sejo ne dovoli prijave z id-jem drugega clana", 409, qr(zrtevId, seja())?.koda)
+    preveriEnako("kljuc drugega clana je ostal", zrtevKljuc, u.krog.clan(zrtevId)?.kljuc)
+
+    // Seznanjena naprava ne vpise tujega kljuca pod svoj id (jedro dostopa je iz kljuca).
+    val seznanjen = u.zagotoviLastniZeton("gost-2", "Gost")
+    preveri("tuj kljuc se ne vpise pod drug id", post("/cast/trust/enroll", """{"pubkey":"$zrtevKljuc"}""", seznanjen)?.koda == 409 && !u.krog.jeClan("gost-2"))
+
+    // Clan s polnim dostopom na sredisci je porok kot doslej.
+    u.sosedJamci = { it == clanId }
+    val porocenKljuc = b64(parKljucev().public.encoded); val porocenId = KrogZaupanja.idIzKljuca(porocenKljuc)
+    preveriEnako("povabilo naprave s polnim dostopom", 200, pridruzi(vabilo(seja()), porocenId, porocenKljuc)?.koda)
+    preveri("naprava na povabilo poroka ima podpis sredisca", podpisan(porocenId))
+}
 
 private fun preizkusPodpisaStarihVnosov() {
     println()
@@ -1557,12 +2066,31 @@ private fun preizkusSpletniZeton() {
     val (id, skrivnost) = u.ustvariPridruzitev()
     val ok = u.odgovoriSplet(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id","secret":"$skrivnost","device_id":"splet-1","name":"Brskalnik"}"""))
     val zeton = polje(ok?.telo.orEmpty(), "token")
-    preveri("spletna pridruzitev vrne zeton", ok?.koda == 200 && zeton.isNotEmpty() && u.napravaZeZetona(zeton) == "splet-1")
+    preveri("spletna pridruzitev vrne zeton", ok?.koda == 200 && zeton.isNotEmpty() && u.seznanjeneNaprave().any { it.deviceId == "splet-1" })
     preveri("odgovor po golem HTTP nima kroga", !ok?.telo.orEmpty().contains("\"ring\"") && !ok?.telo.orEmpty().contains("hub_pubkey"))
+    // Pregled 26. 12. 2026 (7): zeton gre po golem HTTP. Kdor ga prestreze, ga na vratih TLS ne sme zamenjati za trajno clanstvo.
+    fun sSpletnim(pot: String, telo: String = "{}") = u.odgovori(zahteva("POST", pot, telo, glave = mapOf("x-safeer-token" to zeton)))?.koda
+    for ((pot, telo) in listOf("/cast/pair/sibling" to """{"device_id":"splet-1-os","name":"X"}""", "/cast/pair/qr/invite" to "{}", "/cast/ticket" to "{}",
+        "/cast/pair/qr/approve" to """{"qr_id":"x","secret":"y"}""", "/cast/devices/leave" to "{}", "/cast/trust/enroll" to """{"pubkey":"${b64(parKljucev().public.encoded)}"}"""))
+        preveriEnako("spletni zeton na vratih TLS: $pot", 401, sSpletnim(pot, telo))
+    preveri("spletni zeton zunaj spletnih vrat ni zeton", !u.jeVeljavenZeton(zeton) && u.napravaZeZetona(zeton) == null)
+    fun splet(pot: String, telo: String = "{}") = u.odgovoriSplet(zahteva("POST", pot, telo, glave = mapOf("x-safeer-token" to zeton)))
+    val vstopnica = polje(splet("/cast/ticket")?.telo.orEmpty(), "ticket")
+    preveri("spletni gost na spletnih vratih dobi vstopnico", vstopnica.isNotEmpty() && u.porabiVstopnico(vstopnica))
+    val gost = Lazni(vstopnica = vstopnica)
+    preveri("in se z njo prijavi", u.odgovorNa(gost, registracija("splet-1", "sender")).orEmpty().contains("accepted"))
+    val povabilo = u.odgovorNa(gost, """{"id":"v1","type":"pair.invite","payload":{}}""").orEmpty()
+    preveri("po povezavi ne odpre povabila", povabilo.contains("rejected") && gost.prejeto.none { it.contains("pair.invite.ok") })
+    val (id4, s4) = u.ustvariPridruzitev(); val vsiljen = parKljucev(); val vsiljenId = KrogZaupanja.idIzKljuca(b64(vsiljen.public.encoded))
+    u.odgovoriSplet(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id4","secret":"$s4","device_id":"$vsiljenId","name":"B","pubkey":"${b64(vsiljen.public.encoded)}"}"""))
+    preveri("kljuc po golem HTTP ne pride v krog", !u.krog.jeClan(vsiljenId))
     cas += HubUsmerjevalnik.SPLETNI_ZETON_VELJA_MS - 1000
-    preveri("tik pred potekom zeton se velja", u.jeVeljavenZeton(zeton))
+    preveriEnako("tik pred potekom zeton se velja", 200, splet("/cast/ticket")?.koda)
     cas += 2000
-    preveri("po poteku zeton ne velja", !u.jeVeljavenZeton(zeton) && u.napravaZeZetona(zeton) == null)
+    preveriEnako("po poteku zeton ne velja", 401, splet("/cast/ticket")?.koda)
+    val (id5, s5) = u.ustvariPridruzitev()
+    val z5 = polje(u.odgovoriSplet(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id5","secret":"$s5","device_id":"splet-5","name":"B"}"""))?.telo.orEmpty(), "token")
+    preveriEnako("spletni gost, ki v krogu ni, lahko odide", 200, u.odgovoriSplet(zahteva("POST", "/cast/devices/leave", "{}", glave = mapOf("x-safeer-token" to z5)))?.koda)
     // TLS pot (ne prek spletnih vrat) ostane dolgozivi zeton
     val (id2, s2) = u.ustvariPridruzitev()
     val tls = u.odgovori(zahteva("POST", "/cast/pair/qr/join", """{"qr_id":"$id2","secret":"$s2","device_id":"fon-2","name":"Telefon"}"""))
@@ -1608,8 +2136,10 @@ private fun preizkusVabilaInOdhoda() {
     val u = usmerjevalnik(LazniPomnilnik())
     u.lastniOdtis = "ABCDEF0123"
     val hub = parKljucev()
+    val kljucPc = parKljucev()
+    val pcId = KrogZaupanja.idIzKljuca(b64(kljucPc.public.encoded))
     u.vpisiLastniKljuc("tv-hub", "Dnevna soba", b64(hub.public.encoded), "tv")
-    val pc = u.zagotoviLastniZeton("n-pc-control", "Racunalnik")
+    val pc = u.zagotoviLastniZeton("$pcId-control", "Racunalnik")
     fun post(pot: String, telo: String, zeton: String? = pc, od: String = "192.168.0.50") =
         u.odgovori(zahteva("POST", pot, telo, od, glave = if (zeton != null) mapOf("x-safeer-token" to zeton) else emptyMap()))
 
@@ -1632,9 +2162,8 @@ private fun preizkusVabilaInOdhoda() {
         post("/cast/pair/qr/join", """{"qr_id":"$qr2","secret":"${polje(v2?.telo.orEmpty(), "secret")}","device_id":"fon-y"}""", null)?.koda)
 
     // Odhod: racunalnik z dvema id-jema (Control in brskalnik, isti kljuc) zapusti Link; telefon ostane.
-    val kljucPc = parKljucev()
     preveriEnako("vpis racunalnika v krog", 200, post("/cast/trust/enroll", """{"pubkey":"${b64(kljucPc.public.encoded)}"}""")?.koda)
-    val brsk = u.zagotoviLastniZeton("n-pc", "Brskalnik")
+    val brsk = u.zagotoviLastniZeton(pcId, "Brskalnik")
     post("/cast/trust/enroll", """{"pubkey":"${b64(kljucPc.public.encoded)}"}""", brsk)
     val zTel = polje(j?.telo.orEmpty(), "token")
     preveriEnako("odhod brez zetona je 401", 401, post("/cast/devices/leave", "{}", null)?.koda)
@@ -1642,10 +2171,10 @@ private fun preizkusVabilaInOdhoda() {
     preveriEnako("odhod uspe", 200, o?.koda)
     preveri("odsla sta oba id-ja racunalnika (${o?.telo})", Regex("\"count\":2(\\.0)?[,}]").containsMatchIn(o?.telo.orEmpty()))
     preveri("zeton racunalnika ne velja vec", u.napravaZeZetona(pc) == null && u.napravaZeZetona(brsk) == null)
-    preveri("racunalnik ni vec v krogu", u.krog.clan("n-pc-control") == null && u.krog.clan("n-pc") == null)
+    preveri("racunalnik ni vec v krogu", u.krog.clan("$pcId-control") == null && u.krog.clan(pcId) == null)
     preveri("telefon in sredisce ostaneta", u.napravaZeZetona(zTel) == "fon-novi" && u.krog.clan("tv-hub") != null)
     preveriEnako("izziv za odslo napravo je 401", 401,
-        u.odgovori(zahteva("POST", "/cast/auth/challenge", """{"device_id":"n-pc-control"}"""))?.koda)
+        u.odgovori(zahteva("POST", "/cast/auth/challenge", """{"device_id":"$pcId-control"}"""))?.koda)
 }
 
 private fun preizkusDvojnePovezave() {
@@ -1714,9 +2243,16 @@ private fun preizkusIdentitete() {
     preveriEnako("prazno ime odstrani vzdevek naprave", "Naprava pc-x-control", u.imeNaprave("pc-x-control"))
     preveriEnako("telefon ni dobil vzdevka racunalnika", "Telefon", u.imeNaprave("fon-1").let { if (it == "fon-1") "Telefon" else it })
 
+    // Ime, katerega 64. znak je presledek, je shranjeno in to tudi pove.
+    u.vpisiZeton("saf_dolgo", HubUsmerjevalnik.SeznanjenaNaprava("dolgo", "D", 1.0))
+    val dolgoKljuc = b64(parKljucev().public.encoded)
+    u.krog.dodaj(KrogZaupanja.Clan("dolgo", dolgoKljuc, "D", "tv", 1.0, "hub"))
+    preveriEnako("dolgo ime s presledkom na meji uspe", null, u.preimenuj("dolgo", "a".repeat(63) + " bcd"))
+
     // Vzdevek, dan staremu id-ju pred krogom, velja tudi za nov id iz kljuca (prej se je izgubil).
     val shramba = LazniPomnilnik()
     val u2 = usmerjevalnik(shramba)
+    u2.vpisiZeton("saf_tv_stari", HubUsmerjevalnik.SeznanjenaNaprava("tv-stari", "TV", 1.0)); u2.shraniZetone()
     u2.preimenuj("tv-stari", "Dnevna soba")
     val tv = parKljucev()
     val k2 = b64(tv.public.encoded)
@@ -1932,10 +2468,10 @@ private fun preizkusImenaSoseda() {
 
     val u = usmerjevalnik()
     val hub = parKljucev()
-    u.vpisiLastniKljuc("n-aaaaaaaaaaaaaaaa", "Televizor", b64(hub.public.encoded), "tv")
+    u.vpisiLastniKljuc("n-hub-soseda", "Televizor", b64(hub.public.encoded), "tv")
     val telefon = parKljucev()
-    val idTelefona = "n-404fedf2ed258fd9"
-    u.krog.dodaj(KrogZaupanja.Clan(idTelefona, b64(telefon.public.encoded), "Telefon v kuhinji", "phone", KrogZaupanja.zdaj(), "n-aaaaaaaaaaaaaaaa"))
+    val idTelefona = KrogZaupanja.idIzKljuca(b64(telefon.public.encoded))
+    u.krog.dodaj(KrogZaupanja.Clan(idTelefona, b64(telefon.public.encoded), "Telefon v kuhinji", "phone", KrogZaupanja.zdaj(), "n-hub-soseda"))
     preveriEnako("brez sosednje povezave ni imena", "", u.imePoNaslovu("192.168.0.117"))
     val povezava = object : HubUsmerjevalnik.Odjemalec {
         override val naslov = "192.168.0.117"
@@ -2119,6 +2655,8 @@ fun main() {
     preizkusIdaIzKljuca()
     preizkusPodpisanegaKroga()
     preizkusPodpisaStarihVnosov()
+    preizkusPodpisaSamoSeznanjenih()
+    preizkusPorokaNovihNaprav()
     preizkusQrPrijave()
     preizkusKodeNaprave()
     preizkusPridruzitve()

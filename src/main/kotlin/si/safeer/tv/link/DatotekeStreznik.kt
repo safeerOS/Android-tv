@@ -869,6 +869,29 @@ object DatotekeStreznik {
         return true
     }
 
+    /**
+     * Telefon brez napajanja in z ugasnjenim zaslonom uspava procesor: dokler posilja film, ostane buden. Zaklep Wi-Fi z ugasnjenim
+     * zaslonom pomaga samo do Androida 13; od 14 naprej ga sistem uposteva le ob prizganem zaslonu (dokumentacija WifiManager).
+     */
+    private fun budno(delo: () -> Unit) {
+        val c = appContext
+        val cpu = try { c?.getSystemService(android.os.PowerManager::class.java)?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "safeer:posiljanje-filma")
+            ?.apply { acquire(NAJDLJE_BUDEN_MS) } } catch (_: Throwable) { null }
+        @Suppress("DEPRECATION")
+        val wifi = try { c?.getSystemService(android.net.wifi.WifiManager::class.java)?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "safeer:posiljanje-filma")
+            ?.apply { acquire() } } catch (_: Throwable) { null }
+        // Zaklep Wi-Fi nima lastnega roka kot procesorjev: obviselo posiljanje ga ne sme drzati v nedogled.
+        val ura = android.os.Handler(android.os.Looper.getMainLooper())
+        val rok = Runnable { try { if (wifi?.isHeld == true) wifi.release() } catch (_: Throwable) { } }
+        ura.postDelayed(rok, NAJDLJE_BUDEN_MS)
+        try { delo() } finally {
+            ura.removeCallbacks(rok)
+            try { if (cpu?.isHeld == true) cpu.release() } catch (_: Throwable) { }
+            try { if (wifi?.isHeld == true) wifi.release() } catch (_: Throwable) { }
+        }
+    }
+    private const val NAJDLJE_BUDEN_MS = 6 * 3_600_000L
+
     private fun postreziZahtevo(metoda: String, pot: String, zeton: String?, glave: Map<String, String>,
                                 vhod: InputStream, izhod: OutputStream, poizvedba: String = "") {
         run {
@@ -886,7 +909,7 @@ object DatotekeStreznik {
                 // datotekah, a brez pogoja, da naprava deli svoje datoteke - tok ni njena datoteka.
                 if (metoda == "POST") { napaka(izhod, 405, "samo GET"); return }
                 if (!zetonVelja(zeton, zahtevaDeljenje = false)) { napaka(izhod, 401, "manjka ali napacen zeton"); return }
-                si.safeer.tv.os.MagnetMotor.postreziNapravi(pot.substring(8).substringBefore('?'), metoda, glave["range"].orEmpty(), izhod)
+                budno { si.safeer.tv.os.MagnetMotor.postreziNapravi(pot.substring(8).substringBefore('?'), metoda, glave["range"].orEmpty(), izhod) }
                 return
             }
             if (!pot.startsWith("/d/") && !pot.startsWith("/thumb/")) { napaka(izhod, 404, "ni take poti"); return }

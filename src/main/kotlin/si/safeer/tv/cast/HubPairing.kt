@@ -201,47 +201,53 @@ object HubPairing {
             try {
                 // Ves cas seznanitve govorimo z natanko tistim potrdilom, ki smo ga videli na zacetku.
                 val odjemalec = odjemalecPripet(p.odtis)
-                val spake = Spake2.odjemalec(vnos, deviceId, p.hubId, p.odtis.toByteArray(Charsets.UTF_8), p.pairId.toByteArray(Charsets.UTF_8))
-                val (k1, j1) = post(odjemalec, "${p.osnova}/cast/pair/spake", JSONObject().apply {
-                    put("pair_id", p.pairId)
-                    put("device_id", deviceId)
-                    put("pb", HubUsmerjevalnik.bajteVHex(spake.sporocilo()))
-                })
-                if (k1 != 200) {
-                    val razlog = j1?.optString("code").orEmpty().ifBlank { "povezava_ni_uspela" }
-                    if (razlog == "prevec_poskusov" || razlog == "prijava_ne_obstaja") { tece = false; odprta = null }
-                    glavna.post { izid(false, razlog) }
-                    return@Thread
-                }
-                val pa = HubUsmerjevalnik.hexVBajte(j1?.optString("pa").orEmpty())
-                val ca = HubUsmerjevalnik.hexVBajte(j1?.optString("ca").orEmpty())
-                if (pa == null || ca == null) {
-                    glavna.post { izid(false, "povezava_ni_uspela") }
-                    return@Thread
-                }
-                val cb = try { spake.zakljuci(pa) } catch (e: IllegalArgumentException) {
-                    glavna.post { izid(false, "povezava_ni_uspela") }
-                    return@Thread
-                }
-                if (!spake.preveri(ca)) {
-                    // Hub ne pozna iste kode ali pa je vmes kdo z drugim potrdilom. Hubu tega ne
-                    // posljemo (ne dajemo mu materiala), poskus pa pri njem vseeno steje.
-                    Log.w(TAG, "Hubova potrditev se ne ujema: napacna koda ali napadalec v sredini.")
-                    glavna.post { izid(false, "napacna_koda") }
-                    return@Thread
+                // Sredisce ima lahko odprtih vec kod (svoj zaslon in povabilo druge naprave), krog preveri eno: isti vnos
+                // preizkusimo na vseh. Trdna meja, da lazno sredisce z enim vnosom ne dobi neomejeno poskusov.
+                lateinit var cb: ByteArray
+                for (krog in 1..HubUsmerjevalnik.NAJVEC_KOD) {
+                    val spake = Spake2.odjemalec(vnos, deviceId, p.hubId, p.odtis.toByteArray(Charsets.UTF_8), p.pairId.toByteArray(Charsets.UTF_8))
+                    val (k1, j1) = post(odjemalec, "${p.osnova}/cast/pair/spake", JSONObject().apply {
+                        put("pair_id", p.pairId)
+                        put("device_id", deviceId)
+                        put("pb", HubUsmerjevalnik.bajteVHex(spake.sporocilo()))
+                    })
+                    if (k1 != 200) {
+                        val razlog = j1?.optString("code").orEmpty().ifBlank { "povezava_ni_uspela" }
+                        if (razlog == "prevec_poskusov" || razlog == "prijava_ne_obstaja") { tece = false; odprta = null }
+                        glavna.post { izid(false, razlog) }
+                        return@Thread
+                    }
+                    val pa = HubUsmerjevalnik.hexVBajte(j1?.optString("pa").orEmpty())
+                    val ca = HubUsmerjevalnik.hexVBajte(j1?.optString("ca").orEmpty())
+                    if (pa == null || ca == null) {
+                        glavna.post { izid(false, "povezava_ni_uspela") }
+                        return@Thread
+                    }
+                    cb = try { spake.zakljuci(pa) } catch (e: IllegalArgumentException) {
+                        glavna.post { izid(false, "povezava_ni_uspela") }
+                        return@Thread
+                    }
+                    if (spake.preveri(ca)) break
+                    if (krog == HubUsmerjevalnik.NAJVEC_KOD || (j1?.optInt("se_kod") ?: 0) <= 0) {
+                        // Hub ne pozna iste kode ali pa je vmes kdo z drugim potrdilom. Hubu tega ne
+                        // posljemo (ne dajemo mu materiala), poskus pa pri njem vseeno steje.
+                        Log.w(TAG, "Hubova potrditev se ne ujema: napacna koda ali napadalec v sredini.")
+                        glavna.post { izid(false, "napacna_koda") }
+                        return@Thread
+                    }
                 }
                 val (k2, j2) = post(odjemalec, "${p.osnova}/cast/pair/finish", JSONObject().apply {
                     put("pair_id", p.pairId)
                     put("device_id", deviceId)
                     put("cb", HubUsmerjevalnik.bajteVHex(cb))
                     val pubkey = try { HubTls.javniKljucB64() } catch (_: Throwable) { "" }
-                    if (pubkey.isNotBlank()) put("pubkey", pubkey)
+                    if (pubkey.isNotBlank()) put("pubkey", pubkey).put("proof", dokazKljuca(p.odtis, p.pairId, deviceId))
                     put("platform", HubKrmilnik.platforma(app))
                 })
                 val zeton = j2?.optString("token").orEmpty()
                 if (k2 != 200 || zeton.isBlank()) {
                     val razlog = j2?.optString("code").orEmpty().ifBlank { "napacna_koda" }
-                    if (razlog == "prevec_poskusov" || razlog == "prijava_ne_obstaja") { tece = false; odprta = null }
+                    if (razlog == "id_zaseden" || razlog == "prevec_poskusov" || razlog == "prijava_ne_obstaja") { tece = false; odprta = null }
                     glavna.post { izid(false, razlog) }
                     return@Thread
                 }
@@ -258,6 +264,10 @@ object HubPairing {
             }
         }.start()
     }
+
+    /** Podpis, da ima naprava zasebni kljuc (HubUsmerjevalnik.dokazanKljuc); "" ob napaki - sredisce s porokom ga ne terja. */
+    fun dokazKljuca(odtis: String, vezava: String, deviceId: String): String =
+        try { HubTls.podpisi(HubUsmerjevalnik.podatkiDokaza(odtis, vezava, deviceId)) } catch (_: Throwable) { "" }
 
     /** Seznanitev tece in caka na kodo z gostitelja (uporabnik je sel po kodo in se vrnil). */
     fun cakaNaKodo(): Boolean = tece && odprta != null
@@ -282,7 +292,7 @@ object HubPairing {
                     put("device_id", deviceId)
                     put("name", ime)
                     val pubkey = try { HubTls.javniKljucB64() } catch (_: Throwable) { "" }
-                    if (pubkey.isNotBlank()) put("pubkey", pubkey)
+                    if (pubkey.isNotBlank()) put("pubkey", pubkey).put("proof", dokazKljuca(odtis, qrId, deviceId))
                     put("platform", HubKrmilnik.platforma(app))
                 })
                 val zeton = json?.optString("token").orEmpty()

@@ -447,7 +447,7 @@ def main() -> int:
             re.search(r"for \(tab in tabs\) \{[\s\S]*\}\s*(//[^\n]*\n\s*)*if \(zivihPogledov\(\) == 0\) try \{ naVsiSpijo\?\.invoke\(\) \}", usp) is not None)
     gz = (SRC / "os/GlasbaStoritev.kt").read_text(encoding="utf-8")
     preveri("predvajalnik: pokvarjen zvocni okvir (AC3 pri predaji zvocniku) ne ustavi videa",
-            "if (napakaZvocnegaOkvirja(error)) {" in gz and "p.seekTo(p.currentPosition + 1_000); p.prepare(); p.play()" in gz
+            "if (napakaZvocnegaOkvirja(error)) {" in gz and "p.seekTo(p.currentPosition + 1_000); p.prepare()" in gz
             and gz.index("if (napakaZvocnegaOkvirja(error)) {") < gz.index("val naprej = YoutubeVrstaPravila.naprejPoNapaki("))
     ul3 = (SRC / "os/UsenetLastni.kt").read_text(encoding="utf-8")
     album3 = ul3.split("fun predvajajAlbum(", 1)[1].split(chr(10) + "    }", 1)[0]

@@ -32,6 +32,10 @@ object KrogNaprave {
     /** [odziv] se poklice ob vsaki spremembi kroga (umik, nova naprava); isto [ime] zamenja prejsnji odziv. */
     fun obSpremembiKroga(ime: String, odziv: (Context) -> Unit) { poslusalci[ime] = odziv }
 
+    /** Kot [obSpremembiKroga], a za naprave (id-ji in jedra), ki jim je umik odvzel pravice - tudi ce so ze vrnjene v krog. */
+    fun obUmikuNaprav(ime: String, odziv: (Context, Set<String>) -> Unit) { umikPoslusalci[ime] = odziv }
+    private val umikPoslusalci = java.util.concurrent.ConcurrentHashMap<String, (Context, Set<String>) -> Unit>()
+
     @Synchronized
     fun krog(context: Context): KrogZaupanja =
         krog ?: KrogZaupanja(Shramba(context.applicationContext)).also { k ->
@@ -51,6 +55,11 @@ object KrogNaprave {
                 // Dostop), umaknjeni napravi takoj zaprejo tokove in zbrisejo zapis - vsak zase, napaka enega ne ustavi drugih.
                 for (odziv in poslusalci.values) try { odziv(app) } catch (_: Throwable) { }
                 for (korak in LinkVticniki.obUmikuPo) try { korak(app) } catch (_: Throwable) { }
+            }
+            k.obUmiku = { idji ->
+                // Neposredno: zapis dovoljenj mora biti pobrisan, tudi ce Dostop se ni bil nalozen.
+                try { DostopShramba.pozabi(app, idji) } catch (_: Throwable) { }
+                for (odziv in umikPoslusalci.values) try { odziv(app, idji) } catch (_: Throwable) { }
             }
             krog = k
         }
@@ -110,8 +119,19 @@ object KrogNaprave {
      */
     fun sprejmi(context: Context, json: String?): Boolean {
         if (json.isNullOrBlank()) return false
-        return krog(context).zdruzi(json, varujUmike = true)
+        return krog(context).zdruzi(json, varujUmike = true, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })
     }
+
+    /** Ali je [id] seznanjen s srediscem te naprave ali mu je uporabnik tu kaj odprl. */
+    private fun imaPravice(context: Context, id: String): Boolean = HubKrmilnik.usmerjevalnik?.jeZaseden(id) == true || imaDostop(context, id)
+
+    /** Ali je uporabnik napravi [id] tu odprl karkoli (ne poroceno). */
+    fun imaDostop(context: Context, id: String): Boolean =
+        try { DostopShramba.zmoznosti(context, id, porocitev = false).isNotEmpty() } catch (_: Throwable) { false }
+
+    /** Poln dostop, ki ga je napravi [id] tu odprl uporabnik sam (ne porocen). */
+    fun imaPolnDostop(context: Context, id: String): Boolean =
+        try { DostopShramba.zmoznosti(context, id, porocitev = false).containsAll(DostopPravila.VSE_ZMOZNOSTI) } catch (_: Throwable) { false }
 
     /** Kaj naprava podpise ob prijavi na hub z odtisom [odtisHuba] - isto kot HubUsmerjevalnik.podatkiZaPodpis. */
     fun podpisPrijave(id: String, odtisHuba: String, nonce: String): String =

@@ -81,17 +81,28 @@ class HubUsmerjevalnik(
          * vmesnik ponudi gumb Potrdi - vse druge kodo vtipkajo.
          */
         var staroPovprasevanje: Boolean = false,
+        /** Kode, ki veljajo za to prijavo; [pin] je tista za zaslon. Vsak krog SPAKE2 preveri eno, po vrsti. */
+        val kode: List<Koda> = listOf(Koda(pin, false)),
         /** Tekoci krog SPAKE2 (po /cast/pair/spake, pred /cast/pair/finish). */
         var spake: Spake2? = null,
         /** Koliko krogov SPAKE2 je naprava zacela; tudi to je omejeno, da ne sonda v nedogled. */
         var krogov: Int = 0
-    )
+    ) {
+        /** Koda tekocega kroga SPAKE2. */
+        fun koda(): Koda = kode[(krogov - 1).coerceAtLeast(0) % kode.size]
+    }
+
+    /** [brezPoroka]: povabilo clana brez poroka. [kdo] vabi (null = zaslon sredisca); ali sme, odloci [izdajZeton]. */
+    /** [povabilo]: id povabila ([Pridruzitev]), ki mu koda pripada; null = kodo je za to prijavo naredilo sredisce. */
+    internal class Koda(val pin: String, val brezPoroka: Boolean, val kdo: String? = null, val povabilo: String? = null)
 
     /** Izid vnosa kode na napravi, ki se prikljucuje. */
     data class IzidKode(val zeton: String?, val napaka: String?)
 
     /** Izid prvega koraka SPAKE2: Hubovo sporocilo in potrditev, ali napaka. */
-    data class IzidSpake(val pa: ByteArray?, val ca: ByteArray?, val napaka: String?)
+    data class IzidSpake(val pa: ByteArray?, val ca: ByteArray?, val napaka: String?,
+        /** Koliko kod je za isti vnos se nepreverjenih: odjemalec poskusi znova, ne da bi uporabnik kodo vtipkal dvakrat. */
+        val seKod: Int = 0)
 
     internal class Kategorija(
         val ime: String,
@@ -116,7 +127,22 @@ class HubUsmerjevalnik(
         val potrebujePotrditev: Boolean = false
     )
 
-    data class SeznanjenaNaprava(val deviceId: String, val ime: String, val seznanjenaOb: Double)
+    /** [brezPoroka]: zeton je omogocil clan, ki ni porok ([jePorok]) - naprava se vpise v krog, a brez podpisa tega sredisca. */
+    data class SeznanjenaNaprava(val deviceId: String, val ime: String, val seznanjenaOb: Double, val brezPoroka: Boolean = false,
+        /** Id iz kljuca, s katerim je naprava v krogu; "" = brez kljuca. Porok je kljuc, ne ime, ki si ga izbere klicatelj. */
+        val jedro: String = "",
+        /** [KrogZaupanja.stUmikov] ob izdaji: zeton izpred umika po vrnitvi naprave ne velja. */
+        val umikov: Int = 0)
+
+    /** Zeton naprave, ki po izdaji ni bila umaknjena iz kroga in ima pod svojim id-jem se isti kljuc. */
+    private fun velja(n: SeznanjenaNaprava): Boolean = niUmaknjen(n) &&
+        (n.jedro.isEmpty() || jedroNaprave(n.deviceId).let { it.isEmpty() || it == n.jedro })
+
+    private fun niUmaknjen(n: SeznanjenaNaprava): Boolean = n.umikov == stUmikov(n) && !krog.jeUmaknjen(n.deviceId)
+
+    /** Umiki id-ja in, pri starem id-ju, se kljuca: sorodnik, ki sam v krogu ni, pade z umikom svoje naprave. */
+    private fun stUmikov(n: SeznanjenaNaprava): Int =
+        krog.stUmikov(n.deviceId) + if (n.jedro.isEmpty() || KrogZaupanja.jeIdIzKljuca(n.deviceId)) 0 else krog.stUmikov(n.jedro)
 
     internal val kljucnica = Any()
 
@@ -136,10 +162,13 @@ class HubUsmerjevalnik(
      */
     private val spletniRok = LinkedHashMap<String, Long>()
 
-    /** Ali je zeton spletni in potekel; potekli se pri preverjanju odstrani. Klic samo pod kljucnico. */
-    private fun spletniPotekel(zeton: String): Boolean {
+    /**
+     * Spletni zeton, ki tu ne velja: potekel (odstranimo ga) ali uporabljen zunaj spletnih vrat. Po golem HTTP ga lahko prebere vsak v
+     * omrezju; na vratih TLS bi ga zamenjal za trajno clanstvo (sorodnik, povabilo; pregled 26. 12. 2026). Klic samo pod kljucnico.
+     */
+    private fun spletniNeVelja(zeton: String): Boolean {
         val rok = spletniRok[zeton] ?: return false
-        if (ura() <= rok) return false
+        if (ura() <= rok) return !izSpleta.get()
         spletniRok.remove(zeton); zetoni.remove(zeton)
         return true
     }
@@ -357,12 +386,14 @@ class HubUsmerjevalnik(
     }
 
     /**
-     * Preimenuje napravo; prazno ime vzdevek odstrani. Vrne false pri neveljavnem imenu. Naprava s kljucem
+     * Preimenuje napravo; prazno ime vzdevek odstrani. Vrne null ali kodo napake (iste kode kot Linux). Naprava s kljucem
      * v krogu dobi vzdevek kot celota (vsi njeni id-ji), sicer velja za ta id.
      */
-    fun preimenuj(id: String, ime: String): Boolean {
-        val cisto = ime.replace(Regex("[\\u0000-\\u001f<>]"), "").trim().take(NAJVEC_IMENA)
-        if (id.isBlank()) return false
+    fun preimenuj(id: String, ime: String): String? {
+        val cisto = ime.replace(Regex("[\\u0000-\\u001f<>]"), "").trim().take(NAJVEC_IMENA).trim()
+        if (id.isBlank()) return "manjka_device_id"
+        val znana = register.najdi(id)?.ime?.isNotBlank() == true || synchronized(kljucnica) { zetoni.values.any { it.deviceId == id } }
+        if (!znana && napravaIzKljuca(id) == null) return "naprava_ni_v_krogu"
         val naprava = synchronized(kljucnica) {
             val naprava = napravaIzKljuca(id)
             if (naprava != null) {
@@ -375,7 +406,11 @@ class HubUsmerjevalnik(
         if (naprava != null) preimenujVKrogu(naprava, cisto)
         objaviNaprave()
         naSpremembeNaprav?.invoke()
-        return true
+        return when {
+            cisto.isEmpty() -> if (znana) null else "naprava_ni_povezana"     // svoje ime pove samo znana naprava: ostalo je dosedanje
+            imeNaprave(id) != cisto -> "ime_ni_shranjeno"
+            else -> null
+        }
     }
 
     // ------------------------------------------------------------------ krog zaupanja
@@ -451,7 +486,8 @@ class HubUsmerjevalnik(
 
     /**
      * Koda za novo napravo se pokaze na VSEH napravah Linka (televizor, tablica, racunalnik), ne samo
-     * na tej: uporabnik jo prebere tam, kjer je. Clani so v krogu zaupanja; nova naprava je ne dobi.
+     * na tej: uporabnik jo prebere tam, kjer je. Dobijo jo samo naprave, ki smejo biti porok ([smeVidetiKodo]); naprave za
+     * sosednjim srediscem le, ce ima sosed poln dostop: njihove id-je pove on in sporocilo gre skozenj.
      */
     fun razposljiKode() {
         val povezave = register.povezanePovezave()
@@ -459,14 +495,16 @@ class HubUsmerjevalnik(
             pocistiPrijave()
             val zdaj = prijave.values.filter { !it.potrjena }
             val nove = zdaj.filter { razposlaneKode.add(it.pairId) }.map { p ->
-                ovojnica("pair.code").surovo("payload", JsonLahki.Zapis().niz("pair_id", p.pairId).niz("name", p.ime)
+                p.deviceId to ovojnica("pair.code").surovo("payload", JsonLahki.Zapis().niz("pair_id", p.pairId).niz("name", p.ime)
                     .niz("code", p.pin).stevilo("expires_in_seconds", ((PIN_VELJA_MS - (ura() - p.nastala)) / 1000).toDouble()).toString()).toString()
             }
             val koncane = razposlaneKode.filter { k -> zdaj.none { it.pairId == k } }
             razposlaneKode.removeAll(koncane.toSet())
-            nove + koncane.map { ovojnica("pair.done").surovo("payload", JsonLahki.Zapis().niz("pair_id", it).toString()).toString() }
+            nove + koncane.map { null to ovojnica("pair.done").surovo("payload", JsonLahki.Zapis().niz("pair_id", it).toString()).toString() }
         }
-        for (s in sporocila) for (p in povezave) posljiVarno(p, s)
+        for ((id, s) in sporocila) for (p in povezave) {
+            if (id == null || (if (p is Namestnik) sosedJamci(p.sosedId) && smeVidetiKodo(p.cilj, id) else smeVidetiKodo(idPovezave(p).orEmpty(), id))) posljiVarno(p, s)
+        }
     }
 
     private fun sporociloKroga(): String = ovojnica("trust.update").surovo("payload", krog.json()).toString()
@@ -500,7 +538,9 @@ class HubUsmerjevalnik(
         for (zeton in pogled.kljuci()) {
             val naprava = pogled.objekt(zeton) ?: continue
             val id = naprava.niz("device_id") ?: continue
-            val nova = SeznanjenaNaprava(id, naprava.nizAli("name", id), naprava.stevilo("paired_at") ?: 0.0)
+            val nova = SeznanjenaNaprava(id, naprava.nizAli("name", id), naprava.stevilo("paired_at") ?: 0.0,
+                naprava.logicno("brez_poroka") == true, naprava.niz("jedro") ?: krog.clan(id)?.let { KrogZaupanja.idIzKljuca(it.kljuc) }.orEmpty(),
+                naprava.stevilo("umikov")?.toInt() ?: 0)
             // Stare shrambe imajo isto napravo veckrat (vsaka ponovna seznanitev je dodala zeton);
             // obdrzimo najnovejso seznanitev.
             val obstojeca = zetoni.entries.firstOrNull { it.value.deviceId == id }
@@ -518,10 +558,14 @@ class HubUsmerjevalnik(
      * Ponovna seznanitev iste naprave zamenja prejsnjo: stari zeton je naprava ze zavrgla,
      * v seznamu pa bi jo uporabnik sicer videl dvakrat.
      */
-    internal fun vpisiZeton(zeton: String, naprava: SeznanjenaNaprava) {
+    internal fun vpisiZeton(zeton: String, nova: SeznanjenaNaprava) {
+        val naprava = nova.copy(umikov = stUmikov(nova))
         val stari = zetoni.filterValues { it.deviceId == naprava.deviceId }.keys.toList()
+        // Clan kroga, ze seznanjen tu, poroka ne izgubi, ce se znova poveze prek povabila brez poroka: za njegov id sme zeton dati
+        // le naprava z istim kljucem ([smeDatiZeton]). Id-ja zunaj kroga ne prepozna nihce, zato se tam izvor ne podeduje.
+        val bilPorok = naprava.brezPoroka && krog.clanZaId(naprava.deviceId) != null && jePorok(naprava.deviceId)
         for (kljuc in stari) zetoni.remove(kljuc)
-        zetoni[zeton] = naprava
+        zetoni[zeton] = if (bilPorok) naprava.copy(brezPoroka = false, jedro = jedroNaprave(naprava.deviceId)).let { it.copy(umikov = stUmikov(it)) } else naprava
         spletniRok.keys.retainAll(zetoni.keys)
     }
 
@@ -536,6 +580,9 @@ class HubUsmerjevalnik(
                     .niz("device_id", naprava.deviceId)
                     .niz("name", naprava.ime)
                     .stevilo("paired_at", naprava.seznanjenaOb)
+                    .logicno("brez_poroka", naprava.brezPoroka)
+                    .niz("jedro", naprava.jedro)
+                    .stevilo("umikov", naprava.umikov.toDouble())
                     .toString()
             )
         }
@@ -554,8 +601,8 @@ class HubUsmerjevalnik(
         if (zeton.isNullOrEmpty()) return false
         synchronized(kljucnica) {
             for ((znani, naprava) in zetoni.entries.toList()) if (enaka(znani, zeton)) {
-                if (spletniPotekel(znani)) return false
-                return !krog.jeUmaknjen(naprava.deviceId)
+                if (spletniNeVelja(znani)) return false
+                return velja(naprava)
             }
         }
         return napravaSeje(zeton) != null
@@ -605,12 +652,121 @@ class HubUsmerjevalnik(
         synchronized(kljucnica) {
             // Umaknjena naprava (tudi ce je umik prisel z druge naprave v krogu) z zetonom nima vec dostopa.
             for ((znani, naprava) in zetoni.entries.toList()) if (enaka(znani, zeton)) {
-                if (spletniPotekel(znani)) return null
-                return naprava.deviceId.takeUnless { krog.jeUmaknjen(it) }
+                if (spletniNeVelja(znani)) return null
+                return naprava.deviceId.takeIf { velja(naprava) }
             }
         }
         return napravaSeje(zeton)
     }
+
+    /** Zeton, ki ga je naprava dobila ob seznanitvi (koda, QR); ne seja prijave s podpisom in ne spletni zeton (gol HTTP). */
+    internal fun zetonSeznanitve(zeton: String?): SeznanjenaNaprava? = if (zeton.isNullOrEmpty()) null else
+        synchronized(kljucnica) { zetoni.entries.firstOrNull { enaka(it.key, zeton) && it.key !in spletniRok }?.value?.takeIf { velja(it) } }
+
+    /** Ali ima naprava na TEJ napravi poln dostop, ki ga je odprl uporabnik sam (ne porocen); nastavi HubKrmilnik. */
+    @Volatile
+    var sosedJamci: (String) -> Boolean = { false }
+
+    /** Ali je uporabnik napravi tu odprl karkoli, tudi samo del; nastavi HubKrmilnik (isto pravilo kot KrogNaprave.sprejmi). */
+    @Volatile
+    var imaDostop: (String) -> Boolean = { false }
+
+    /**
+     * Ali novi napravi, ki jo doda [kdo], podpis da to sredisce: naprava, seznanjena tu, ali naprava s polnim dostopom
+     * ([sosedJamci]). Sama prijava s podpisom dokazuje samo clanstvo (pregled 26. 12. 2026): clan bi si s podpisom sredisca
+     * odprl poln dostop povsod, kjer ga ima sredisce. Tak clan napravo se vedno doda, le poroka zanjo ni.
+     */
+    internal fun jePorok(kdo: String): Boolean = kdo == lastniId || !krog.jeUmaknjen(kdo) && (sosedJamci(kdo) || synchronized(kljucnica) {
+        val jedro = jedroNaprave(kdo)
+        zetoni.any { (z, n) -> !n.brezPoroka && z !in spletniRok && (n.jedro.ifEmpty { jedroNaprave(n.deviceId, "") }).let { j ->
+            if (jedro.isEmpty()) n.deviceId == kdo else j == jedro } && velja(n) }
+    })
+
+    /** Id iz kljuca naprave: iz oblike id-ja ali (star id) iz [kljuc] v krogu; "" = naprava brez kljuca. */
+    private fun jedroNaprave(id: String, kljuc: String = krog.clan(id)?.kljuc.orEmpty()): String =
+        if (KrogZaupanja.jeIdIzKljuca(id)) id.take(KrogZaupanja.DOLZINA_ID_IZ_KLJUCA) else if (kljuc.isEmpty()) "" else KrogZaupanja.idIzKljuca(kljuc)
+
+    /**
+     * Edino mesto, kjer nastane zeton seznanitve (zeton te naprave same: [zagotoviLastniZeton]): pravico tistega, ki ga daje, preveri ob izdaji (ne le na zacetku seznanitve, ker se
+     * krog vmes spremeni). Null, ce [kdo] zetona za [id] ne sme dati. Klicati pod [kljucnica].
+     *
+     * Javni kljuc in id iz njega pozna vsak v omrezju. Kdor vabi brez poroka, zato z njima napravo doda samo, ce je kljuc
+     * dokazala ([dokazanKljuc]); clan bi si sicer vnaprej vzel zeton za id naprave, ki se bo prijavila sele pozneje. Star id (ni iz
+     * kljuca) nima lastnika, ki bi ga dokazal, zato ga da samo porok; izjema je kratkoziv spletni gost z nakljucnim id-jem.
+     */
+    internal fun izdajZeton(kdo: String?, id: String, ime: String, brezPoroka: Boolean = false, splet: Boolean = false,
+                            kljuc: String = "", dokazan: Boolean = false, sorodnikOd: String? = null): String? {
+        if (!smeDatiZeton(kdo, id)) return null
+        val brez = brezPoroka || kdo != null && !jePorok(kdo)
+        val istiKljuc = krog.clanZaId(id).let { it != null && it.kljuc == krog.clanZaId(kdo.orEmpty())?.kljuc }
+        // Program iste naprave (sorodnik) dobi zeton, vezan na njen kljuc: pade z njenim umikom in ko id dobi drug kljuc ([velja]).
+        val sorodnik = sorodnikOd != null && jedroNaprave(sorodnikOd).isNotEmpty()
+        if (brez && !istiKljuc && !sorodnik && !(dokazan && KrogZaupanja.jeIdIzKljuca(id)) && !(splet && id.startsWith("web-"))) return null
+        val zeton = "saf_tv_" + nakljucni(24)
+        vpisiZeton(zeton, SeznanjenaNaprava(id, ime, ura() / 1000.0, brez, if (dokazan) KrogZaupanja.idIzKljuca(kljuc) else sorodnikOd?.let { jedroNaprave(it) }.orEmpty()))
+        if (splet) spletniRok[zeton] = ura() + SPLETNI_ZETON_VELJA_MS
+        shraniZetone()
+        return zeton
+    }
+
+    /** Kaj naprava podpise, da dokaze posest kljuca: vezano na to sredisce in na [vezava] (oznaka prijave, kode QR ali zeton). */
+    fun podatkiDokaza(vezava: String, deviceId: String): ByteArray = podatkiDokaza(lastniOdtis, vezava, deviceId)
+
+    internal fun dokazanKljuc(vezava: String, deviceId: String, kljuc: String, podpis: String): Boolean = podpis.isNotBlank() &&
+        KrogZaupanja.ustreza(deviceId, kljuc) && KrogZaupanja.preveriPodpisSKljucem(kljuc, podatkiDokaza(vezava, deviceId), podpis)
+
+    /** Ali je [id] ze seznanjen ali ima dostop: naprava brez kljuca ni v krogu, njen id pa vseeno ni prost. */
+    internal fun jeZaseden(id: String): Boolean = sosedJamci(id) || imaDostop(id) || synchronized(kljucnica) { zetoni.any { (z, n) -> n.deviceId == id && ura() <= (spletniRok[z] ?: Long.MAX_VALUE) && velja(n) } }
+
+    /**
+     * Ali sme [kdo] (null = uporabnik na zaslonu sredisca) dati zeton za [id]. Zeton za id clana je prijava kot ta clan, zato ga
+     * da samo naprava z istim kljucem ali s polnim dostopom; umaknjeno napravo vrne samo porok.
+     */
+    internal fun smeDatiZeton(kdo: String?, id: String): Boolean {
+        if (kdo == null || kdo == lastniId) return true
+        if (krog.jeUmaknjen(kdo)) return false
+        if (sosedJamci(kdo)) return true
+        val clan = krog.clanZaId(id) ?: return if (krog.jeUmaknjen(id)) jePorok(kdo) else kdo == id || !jeZaseden(id)
+        return clan.kljuc == krog.clanZaId(kdo)?.kljuc
+    }
+
+    /**
+     * Ali se [kljuc] sme seznaniti pod [id]: id iz kljuca samo s svojim kljucem, brez poroka ne zamenja kljuca clana. Kljuc, ki ga krog
+     * pozna pod drugim id-jem, seznanitve ne ustavi, le v krog ne gre ([vpisiVKrog]): posest kljuca tu ni dokazana.
+     */
+    private fun kljucUstreza(id: String, kljuc: String, brezPoroka: Boolean): Boolean =
+        KrogZaupanja.ustreza(id, kljuc) && (!brezPoroka || krog.clanZaId(id).let { it == null || it.kljuc == kljuc })
+
+    /** Vpis nove naprave v krog; brez poroka je vnos nepodpisan in obstojecega ne spremeni. False, ce ga krog ne sme sprejeti. */
+    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean): Boolean {
+        if (!kljucUstreza(id, kljuc, brezPoroka) || !krog.smeVpisati(id, kljuc, vrne = !brezPoroka)) {
+            // Krog ima pod tem id-jem se drug kljuc: pravkar izdani zeton dela za id, poroka po kljucu pa nima.
+            synchronized(kljucnica) {
+                val vKrogu = jedroNaprave(id)
+                for (e in zetoni) if (e.value.deviceId == id && vKrogu.isNotEmpty() && e.value.jedro !in listOf("", vKrogu) && niUmaknjen(e.value))
+                    e.setValue(e.value.copy(jedro = "").let { it.copy(umikov = stUmikov(it)) })
+                shraniZetone()
+            }
+            return false
+        }
+        if (!brezPoroka || krog.clanZaId(id) == null)
+            krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, KrogZaupanja.zdaj(), if (brezPoroka) "" else lastniId))
+        veziZeton(id, kljuc)
+        return true
+    }
+
+    /** Naprava z zetonom je kljuc vpisala v krog: porok je odslej ta kljuc ([jePorok]). */
+    internal fun veziZeton(id: String, kljuc: String): Unit = synchronized(kljucnica) {
+        for (e in zetoni) if (e.value.deviceId == id) e.setValue(e.value.copy(jedro = KrogZaupanja.idIzKljuca(kljuc)).let { if (niUmaknjen(e.value)) it.copy(umikov = stUmikov(it)) else it.copy(umikov = -1) })
+        shraniZetone()
+    }
+
+    /**
+     * Komu na omrezju pokazemo kodo za [id]: kdor jo prebere, z njo napravo seznani s porokom sredisca, zato samo porokom, kodo
+     * za id obstojecega clana ali seznanjene naprave pa samo napravam s polnim dostopom (pregled 26. 12. 2026: prej vsem clanom).
+     */
+    private fun smeVidetiKodo(kdo: String, id: String): Boolean =
+        if (krog.clanZaId(id) != null || jeZaseden(id)) sosedJamci(kdo) else jePorok(kdo)
 
     // ------------------------------------------------------------------ seznanjanje
 
@@ -630,7 +786,7 @@ class HubUsmerjevalnik(
         synchronized(kljucnica) {
             pocistiPridruzitve()
             val odprte = pridruzitve.values.map { it.pin }.toSet()
-            val padle = prijave.filterValues { !it.potrjena && it.pin !in odprte }.keys.toList()
+            val padle = prijave.filterValues { !it.potrjena && it.kode.none { k -> k.pin in odprte } }.keys.toList()
             for (kljuc in padle) prijave.remove(kljuc)
             if (padle.isNotEmpty()) naSpremembePrijav?.invoke()
         }
@@ -667,20 +823,37 @@ class HubUsmerjevalnik(
             if (!varovalka.zacetek(naslov, pridruzitve.isNotEmpty())) return null
             // Politika A: ce je naprava v krogu ze odprla povabilo (pairing host),
             // uporabimo ze prikazano kodo, da jo uporabnik le prepise z zaslona.
-            val aktivnaKoda = pridruzitve.values.lastOrNull()?.pin ?: pin()
+            // Povabilo clana brez poroka kode za zaslon ne nadomesti: naprava, dodana z zaslona, bi tiho ostala brez podpisa.
+            // Koda zaslona je vedno prva: starejsi odjemalec preveri eno kodo na vnos in clan s povabilom mu je ne sme odriniti.
+            val povabila = povabilaZa(deviceId)
+            val zaZaslon = povabila.firstOrNull { !it.brezPoroka && smeDatiZeton(it.kdo, deviceId) } ?: Koda(pin(), false)
             val prijava = Prijava(
                 pairId = nakljucni(8),
                 deviceId = deviceId,
                 ime = if (ime.isBlank()) deviceId else ime,
-                pin = aktivnaKoda,
+                pin = zaZaslon.pin,
                 naslov = naslov,
-                nastala = ura()
+                nastala = ura(),
+                kode = if (zaZaslon in povabila) povabila else listOf(zaZaslon) + povabila.take(NAJVEC_KOD - 1)
             )
             prijave[prijava.pairId] = prijava
             naSpremembePrijav?.invoke()
             return prijava.pairId to prijava.pin
         }
     }
+
+    /**
+     * Kode odprtih povabil za prijavo [deviceId], najvec [NAJVEC_KOD]: najprej veljavne, zaslon sredisca, porok, clan; znotraj tega
+     * novejse prej, od vsakega clana ena. Klicati pod [kljucnica].
+     */
+    private fun povabilaZa(deviceId: String): List<Koda> {
+        fun vrsta(p: Pridruzitev) = if (vabi(p.kdo) == null) 0 else if (!p.brezPoroka) 1 else 2
+        return pridruzitve.values.toList().asReversed().distinctBy { vabi(it.kdo) ?: it }.sortedBy { vrsta(it) }
+            .sortedBy { !smeDatiZeton(it.kdo, deviceId) }.take(NAJVEC_KOD).map { Koda(it.pin, it.brezPoroka, it.kdo, it.id) }
+    }
+
+    /** Koda velja enkrat in dokler je odprta: povabilo je medtem lahko porabila druga naprava ali ga je zaslon preklical. */
+    private fun odprta(koda: Koda): Boolean = koda.povabilo == null || pridruzitve.containsKey(koda.povabilo)
 
     /** Sestmestna koda. SecureRandom, ne navadni random - to je varnostna vrednost. */
     internal fun pin(): String {
@@ -706,9 +879,7 @@ class HubUsmerjevalnik(
         val prijava = prijave[pairId] ?: return false
         prijava.potrjena = true
         prijava.nastala = ura()
-        prijava.zeton = "saf_tv_" + nakljucni(24)
-        vpisiZeton(prijava.zeton!!, SeznanjenaNaprava(prijava.deviceId, prijava.ime, ura() / 1000.0))
-        shraniZetone()
+        prijava.zeton = izdajZeton(null, prijava.deviceId, prijava.ime)
         naSpremembePrijav?.invoke()
         return true
     }
@@ -750,9 +921,7 @@ class HubUsmerjevalnik(
         }
         // Koda je bila prava: ta poskus ni ugibanje, tudi ce sredisce nima vec prostora.
         varovalka.uspeh(prijava.naslov)
-        val zeton = "saf_tv_" + nakljucni(24)
-        vpisiZeton(zeton, SeznanjenaNaprava(prijava.deviceId, prijava.ime, ura() / 1000.0))
-        shraniZetone()
+        val zeton = izdajZeton(null, prijava.deviceId, prijava.ime)
         prijave.remove(pairId)
         naSpremembePrijav?.invoke()
         return IzidKode(zeton, null)
@@ -771,24 +940,25 @@ class HubUsmerjevalnik(
         val prijava = prijave[pairId] ?: return IzidSpake(null, null, "prijava_ne_obstaja")
         if (prijava.deviceId != deviceId) return IzidSpake(null, null, "prijava_ne_obstaja")
         prijava.krogov += 1
-        if (prijava.krogov > NAJVEC_POSKUSOV) {
+        if (prijava.krogov > NAJVEC_POSKUSOV * prijava.kode.size) {
             prijave.remove(pairId)
             naSpremembePrijav?.invoke()
             return IzidSpake(null, null, "prevec_poskusov")
         }
         // En krog napravi pove, ali je njena koda prava: to JE poskus kode in steje v skupno mejo.
         pocistiPridruzitve()
-        if (!varovalka.poskus(prijava.naslov, pridruzitve.values.any { it.pin == prijava.pin })) {
+        val koda = prijava.koda()
+        if (!varovalka.poskus(prijava.naslov, pridruzitve.values.any { p -> prijava.kode.any { it.pin == p.pin } })) {
             prijave.remove(pairId)
             naSpremembePrijav?.invoke()
             return IzidSpake(null, null, "seznanitev_zaprta")
         }
         return try {
-            val s = Spake2.streznik(prijava.pin, IDENTITETA_HUBA, prijava.deviceId,
+            val s = Spake2.streznik(if (odprta(koda)) koda.pin else pin(), IDENTITETA_HUBA, prijava.deviceId,
                 lastniOdtis.toByteArray(Charsets.UTF_8), pairId.toByteArray(Charsets.UTF_8))
             val ca = s.zakljuci(pb)
             prijava.spake = s
-            IzidSpake(s.sporocilo(), ca, null)
+            IzidSpake(s.sporocilo(), ca, null, prijava.kode.size - 1 - (prijava.krogov - 1) % prijava.kode.size)
         } catch (e: IllegalArgumentException) {
             prijava.spake = null
             IzidSpake(null, null, "neveljavna_tocka")
@@ -799,12 +969,21 @@ class HubUsmerjevalnik(
      * Drugi korak: naprava poslje svojo potrditev cB. Ujemanje pomeni, da pozna isto kodo
      * in da je videla isto potrdilo TLS - takrat dobi zeton. Sicer steje kot zgresena koda.
      */
-    fun spakeKorak2(pairId: String, deviceId: String, cb: ByteArray, pubkey: String = "", platform: String = ""): IzidKode = synchronized(kljucnica) {
+    fun spakeKorak2(pairId: String, deviceId: String, cb: ByteArray, pubkey: String = "", platform: String = "", dokaz: String = ""): IzidKode = synchronized(kljucnica) {
         pocistiPrijave()
         val prijava = prijave[pairId] ?: return IzidKode(null, "prijava_ne_obstaja")
         if (prijava.deviceId != deviceId) return IzidKode(null, "prijava_ne_obstaja")
         val s = prijava.spake ?: return IzidKode(null, "manjka_korak")
         prijava.spake = null
+        val imaKljuc = pubkey.isNotBlank() && KrogZaupanja.dekodirajKljuc(pubkey) != null
+        val koda = prijava.koda()
+        pocistiPridruzitve()
+        if (!odprta(koda)) return IzidKode(null, "napacna_koda")
+        if (imaKljuc && !kljucUstreza(prijava.deviceId, pubkey, koda.brezPoroka)) {
+            prijave.remove(pairId)
+            naSpremembePrijav?.invoke()
+            return IzidKode(null, "id_zaseden")
+        }
         if (!s.preveri(cb)) {
             prijava.poskusov += 1
             if (prijava.poskusov >= NAJVEC_POSKUSOV) {
@@ -815,18 +994,21 @@ class HubUsmerjevalnik(
             naSpremembePrijav?.invoke()
             return IzidKode(null, "napacna_koda")
         }
-        // Koda je bila prava: ta poskus ni ugibanje, tudi ce sredisce nima vec prostora.
-        varovalka.uspeh(prijava.naslov)
-        val zeton = "saf_tv_" + nakljucni(24)
-        vpisiZeton(zeton, SeznanjenaNaprava(prijava.deviceId, prijava.ime, ura() / 1000.0))
-        shraniZetone()
+        val zeton = izdajZeton(koda.kdo, prijava.deviceId, prijava.ime, koda.brezPoroka, kljuc = if (imaKljuc) pubkey else "",
+            dokazan = imaKljuc && dokazanKljuc(pairId, deviceId, pubkey, dokaz)) ?: run {
+            prijave.remove(pairId)
+            naSpremembePrijav?.invoke()
+            return IzidKode(null, "id_zaseden")
+        }
+        // Prava koda ni ugibanje; vnos kode z zaslona je preveril tudi kode pred njo. Clan svojo kodo pozna: krogi pred njo so lahko
+        // ugibanje kode z zaslona in ostanejo steti, zavrnjena izdaja pa ne vrne nicesar (pregled 26. 12. 2026).
+        varovalka.uspeh(prijava.naslov, if (vabi(koda.kdo) == null) (prijava.krogov - 1) % prijava.kode.size + 1 else 1)
         // Krog zaupanja: ce je nova naprava poslala svoj javni kljuc, jo takoj vpisemo v krog
-        if (pubkey.isNotBlank() && KrogZaupanja.dekodirajKljuc(pubkey) != null) {
-            krog.dodaj(KrogZaupanja.Clan(prijava.deviceId, pubkey, prijava.ime,
-                platform.take(16).ifBlank { "unknown" }, KrogZaupanja.zdaj(), lastniId))
+        if (imaKljuc) {
+            vpisiVKrog(prijava.deviceId, pubkey, prijava.ime, platform.take(16).ifBlank { "unknown" }, koda.brezPoroka || zetoni[zeton]?.brezPoroka != false)
         }
         prijave.remove(pairId)
-        pridruzitve.entries.removeAll { it.value.pin == prijava.pin }
+        pridruzitve.entries.removeAll { it.value.pin == koda.pin }
         naSpremembePrijav?.invoke()
         naSpremembeNaprav?.invoke()
         return IzidKode(zeton, null)
@@ -872,9 +1054,9 @@ class HubUsmerjevalnik(
      * Ista naprava dobi vedno isti zeton, da se ob vsakem zagonu ne kopicijo novi.
      */
     fun zagotoviLastniZeton(deviceId: String, ime: String): String = synchronized(kljucnica) {
-        for ((zeton, naprava) in zetoni) if (naprava.deviceId == deviceId && zeton !in spletniRok) return zeton
+        for ((zeton, naprava) in zetoni) if (naprava.deviceId == deviceId && zeton !in spletniRok && naprava.umikov == stUmikov(naprava)) return zeton
         val zeton = "saf_tv_" + nakljucni(24)
-        zetoni[zeton] = SeznanjenaNaprava(deviceId, ime, ura() / 1000.0)
+        vpisiZeton(zeton, SeznanjenaNaprava(deviceId, ime, ura() / 1000.0))
         shraniZetone()
         return zeton
     }
@@ -905,6 +1087,8 @@ class HubUsmerjevalnik(
         /** HMAC-SHA256(skrivnost iz QR, nas odtis): dokaz napravi, da zetona ne ponuja lazno sredisce. */
         var dokazQr: String = "",
         var odobril: String = "",
+        /** Kljuc, katerega posest je naprava dokazala ob zacetku ([dokazanKljuc]); "" = brez dokaza. */
+        val kljuc: String = "",
         var poskusov: Int = 0,
         /** Prvo sporocilo SPAKE2 naprave, ki poleg QR pokaze 6-mestno kodo (null: odjemalec brez kode). Koda
          *  sama ne gre po omrezju, niti kot zgoscena vrednost - 6 stevk bi se dalo uganiti brez povezave. */
@@ -933,7 +1117,7 @@ class HubUsmerjevalnik(
 
     /** Odpre prijavo s QR kodo. Vrne qr_id ali napako (prevec_prijav, neveljavno). */
     fun zacniQr(deviceId: String, ime: String, platforma: String, odtisSkrivnosti: String, prevzem: String,
-                pakePb: String = ""): Pair<String?, String?> =
+                pakePb: String = "", kljuc: String = "", dokaz: String = ""): Pair<String?, String?> =
         synchronized(kljucnica) {
             if (!Regex("^[0-9a-f]{64}$").matches(odtisSkrivnosti) || prevzem.length !in 16..128) return null to "neveljavno"
             val pb = if (pakePb.isEmpty()) null else try {
@@ -944,7 +1128,8 @@ class HubUsmerjevalnik(
             qrPrijave.entries.removeAll { it.value.deviceId == deviceId && it.value.prevzem == prevzem }
             if (qrPrijave.size >= NAJVEC_CAKAJOCIH) return null to "prevec_prijav"
             val p = QrPrijava(nakljucni(12), deviceId, if (ime.isBlank()) deviceId else ime,
-                platforma.take(16), odtisSkrivnosti, prevzem, ura(), pb = pb)
+                platforma.take(16), odtisSkrivnosti, prevzem, ura(), pb = pb,
+                kljuc = kljuc.takeIf { dokazanKljuc(odtisSkrivnosti, deviceId, it, dokaz) }.orEmpty())
             qrPrijave[p.qrId] = p
             return p.qrId to null
         }
@@ -1043,6 +1228,8 @@ class HubUsmerjevalnik(
             val (p, napaka) = poKodi ?: qrZaSkrivnost(qrId, skrivnost)
             if (p == null) return null to napaka
             if (p.deviceId == odobril) return null to "ista_naprava"
+            val zeton = p.zeton?.takeIf { p.odobril == odobril || smeDatiZeton(odobril, p.deviceId) }
+                ?: izdajZeton(odobril, p.deviceId, p.ime, kljuc = p.kljuc, dokazan = p.kljuc.isNotEmpty()) ?: return null to "id_zaseden"
             // Pot s kodo ima dokaz ze v SPAKE2; po poti QR ga damo iz skrivnosti, ki jo zdaj prvic vidimo.
             if (qrId.isNotEmpty() && p.dokazQr.isEmpty()) {
                 val mac = javax.crypto.Mac.getInstance("HmacSHA256")
@@ -1050,9 +1237,6 @@ class HubUsmerjevalnik(
                 p.dokazQr = bajteVHex(mac.doFinal(lastniOdtis.toByteArray(Charsets.UTF_8)))
             }
             if (p.zeton == null) {
-                val zeton = "saf_tv_" + nakljucni(24)
-                vpisiZeton(zeton, SeznanjenaNaprava(p.deviceId, p.ime, ura() / 1000.0))
-                shraniZetone()
                 p.zeton = zeton
                 p.odobril = odobril
                 p.nastala = ura()
@@ -1100,7 +1284,9 @@ class HubUsmerjevalnik(
      * ugibanje je omejeno. Kodo ustvari proces sredisca (zaslon) ali seznanjena naprava v krajevnem
      * omrezju (/cast/pair/qr/invite, »Poveži novo napravo« na racunalniku) - nikoli tujec.
      */
-    internal class Pridruzitev(val id: String, val odtisSkrivnosti: String, val skrivnost: String, val pin: String, val nastala: Long, var poskusov: Int = 0)
+    internal class Pridruzitev(val id: String, val odtisSkrivnosti: String, val skrivnost: String, val pin: String, val nastala: Long,
+        /** Naprava, ki je povabilo odprla; null = zaslon sredisca. */
+        val kdo: String? = null, val brezPoroka: Boolean = false, var poskusov: Int = 0)
 
     data class PridruzitevIzid(val id: String, val skrivnost: String, val pin: String)
 
@@ -1118,17 +1304,23 @@ class HubUsmerjevalnik(
         pridruzitve.entries.removeAll { zdaj - it.value.nastala > PIN_VELJA_MS }
     }
 
+    /** Kdo vabi: naprava s polnim dostopom sme vse, kar zaslon sredisca (null). */
+    private fun vabi(kdo: String?): String? = kdo?.takeUnless { it == lastniId || sosedJamci(it) }
+
     /** Nova koda za zaslon sredisca: (id, skrivnost, pin). Vedno skuje SVEZO kodo in staro zavrze -
         za to poklici samo, ko zaslon eksplicitno zamenja kodo (npr. redna obnovitev pred potekom,
         ali ko se je nekdo ravno pridruzil in caka naslednja naprava). Za ponovni izris istega zaslona
         (npr. ker klic ni uspel in poskusa znova) uporabi zagotoviPridruzitev(), da se koda ne spreminja. */
-    fun ustvariPridruzitev(): PridruzitevIzid = synchronized(kljucnica) {
+    fun ustvariPridruzitev(kdo: String? = null): PridruzitevIzid = synchronized(kljucnica) {
         pocistiPridruzitve()
-        while (pridruzitve.size >= NAJVEC_CAKAJOCIH) pridruzitve.remove(pridruzitve.keys.first())
+        // Clan izrine svoje povabilo ali povabilo drugega clana, kode z zaslona pa ne.
+        val v = vabi(kdo)
+        while (pridruzitve.size >= NAJVEC_CAKAJOCIH) pridruzitve.remove((pridruzitve.values.firstOrNull { v != null && vabi(it.kdo) == v }
+            ?: pridruzitve.values.firstOrNull { vabi(it.kdo) != null } ?: pridruzitve.values.first()).id)
         val id = nakljucni(12)
         val skrivnost = nakljucni(16)
         val koda = pin()
-        pridruzitve[id] = Pridruzitev(id, sha256Hex(skrivnost), skrivnost, koda, ura())
+        pridruzitve[id] = Pridruzitev(id, sha256Hex(skrivnost), skrivnost, koda, ura(), kdo, brezPoroka = kdo != null && !jePorok(kdo))
         PridruzitevIzid(id, skrivnost, koda)
     }
 
@@ -1137,11 +1329,12 @@ class HubUsmerjevalnik(
         katerikoli drug ponovni poskus) in uporabnik vidno vidi VEDNO ISTO kodo, dokler ne potece ali
         dokler je zaslon eksplicitno ne zamenja prek ustvariPridruzitev(). To je popravek napake, kjer se
         je koda na zaslonu spreminjala prehitro, da bi jo uporabnik utegnil prepisati. */
-    fun zagotoviPridruzitev(): PridruzitevIzid = synchronized(kljucnica) {
+    fun zagotoviPridruzitev(kdo: String? = null): PridruzitevIzid = synchronized(kljucnica) {
         pocistiPridruzitve()
-        val obstojeca = pridruzitve.values.lastOrNull()
+        // Kodo si delijo samo zaslon sredisca in naprave s polnim dostopom; drug clan bi sicer dobil skrivnost sredisca.
+        val obstojeca = pridruzitve.values.lastOrNull { vabi(it.kdo) == vabi(kdo) }
         if (obstojeca != null) PridruzitevIzid(obstojeca.id, obstojeca.skrivnost, obstojeca.pin)
-        else ustvariPridruzitev()
+        else ustvariPridruzitev(kdo)
     }
 
     /** Zaslon je kodo zamenjal ali zaprl. */
@@ -1150,11 +1343,14 @@ class HubUsmerjevalnik(
     /** Aktivni PIN za seznanitev (ce je koda ze odprta). */
     fun aktivniPin(): String? = synchronized(kljucnica) {
         pocistiPridruzitve()
-        pridruzitve.values.lastOrNull()?.pin
+        pridruzitve.values.lastOrNull { vabi(it.kdo) == null }?.pin
     }
 
+    /** Ali je odprto kakrsno koli povabilo (zaslon sredisca ali clan). */
+    internal fun imaPovabilo(): Boolean = synchronized(kljucnica) { pocistiPridruzitve(); pridruzitve.isNotEmpty() }
+
     /** Naprava s skrivnostjo iz QR se pridruzi: (zeton, null) ali (null, napaka). Koda velja enkrat. */
-    fun pridruzi(id: String, skrivnost: String, deviceId: String, ime: String, pubkey: String = "", platform: String = "", splet: Boolean = false): Pair<String?, String?> {
+    fun pridruzi(id: String, skrivnost: String, deviceId: String, ime: String, pubkey: String = "", platform: String = "", splet: Boolean = false, dokaz: String = ""): Pair<String?, String?> {
         val zeton = synchronized(kljucnica) {
             pocistiPridruzitve()
             val p = pridruzitve[id] ?: return null to "qr_ne_obstaja"
@@ -1166,16 +1362,18 @@ class HubUsmerjevalnik(
                 }
                 return null to "qr_ne_obstaja"
             }
+            // Po golem HTTP kljuca ne sprejmemo: spletni gost je kratkoziv in v krog ne gre.
+            val imaKljuc = !splet && pubkey.isNotBlank() && KrogZaupanja.dekodirajKljuc(pubkey) != null
+            if (!smeDatiZeton(p.kdo, deviceId) || imaKljuc && !kljucUstreza(deviceId, pubkey, p.brezPoroka)) return null to "id_zaseden"
+            val cistoIme = if (ime.isBlank()) deviceId else ime
+            val nov = izdajZeton(p.kdo, deviceId, cistoIme, p.brezPoroka, splet, if (imaKljuc) pubkey else "",
+                imaKljuc && dokazanKljuc(id, deviceId, pubkey, dokaz)) ?: return null to "id_zaseden"
+            // Povabilo porabi sele uspesna pridruzitev; zavrnjena naprava zaslonu ne javi »povezano«.
             pridruzitve.remove(id)
             while (pridruzeni.size >= NAJVEC_CAKAJOCIH) pridruzeni.remove(pridruzeni.keys.first())
-            val cistoIme = if (ime.isBlank()) deviceId else ime
             pridruzeni[id] = cistoIme
-            val nov = "saf_tv_" + nakljucni(24)
-            vpisiZeton(nov, SeznanjenaNaprava(deviceId, cistoIme, ura() / 1000.0))
-            if (splet) spletniRok[nov] = ura() + SPLETNI_ZETON_VELJA_MS
-            shraniZetone()
-            if (pubkey.isNotBlank() && KrogZaupanja.dekodirajKljuc(pubkey) != null) {
-                krog.dodaj(KrogZaupanja.Clan(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, KrogZaupanja.zdaj(), lastniId))
+            if (imaKljuc) {
+                vpisiVKrog(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, p.brezPoroka || zetoni[nov]?.brezPoroka != false)
             }
             nov
         }
@@ -1229,7 +1427,7 @@ class HubUsmerjevalnik(
             prekliciNapravo(id)
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
             val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
+            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001)) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
@@ -1248,7 +1446,7 @@ class HubUsmerjevalnik(
         // zadnjo); vstopnic drugih naprav nova nikoli ne izrine - prej skupaj 8: val prijav je clanom izrinjal vstopnice.
         val naprava = deviceId?.takeIf { it.isNotBlank() }
         omejiNaNapravo(vstopnice, naprava.orEmpty()) { it.deviceId.orEmpty() }
-        val vstopnica = nakljucni(16)
+        val vstopnica = (if (izSpleta.get()) SPLETNA_VSTOPNICA else "") + nakljucni(16)
         vstopnice[vstopnica] = Vstopnica(ura(), naprava, podpis)
         return vstopnica
     }
@@ -1372,6 +1570,10 @@ class HubUsmerjevalnik(
 
         sosedPovezave(od)?.let { return obdelajSoseda(it, od, sporocilo) }
         if (tip.startsWith("mesh.")) return potrditev(id, "rejected", "Samo sosednji Hub.", "mesh", "ni_sosed")
+
+        // Spletni gost sme po povezavi samo to, kar zna njegova stran: brez povabil, imen in kod za seznanitev.
+        if (od.vstopnica?.startsWith(SPLETNA_VSTOPNICA) == true && tip !in SPLETNI_TIPI)
+            return potrditev(id, "rejected", "Spletni odjemalec tega ne sme.", prostor, "samo_naprava")
 
         if (tip == "cast.register") {
             val t = sporocilo.objekt("payload")
@@ -1559,7 +1761,7 @@ class HubUsmerjevalnik(
             if (zahtevaPreklic.isNotBlank()) prekliciPridruzitev(zahtevaPreklic)
             // Brez izrecnega preklica ponovimo isto kodo (naprava morda le ponavlja neuspel poskus) -
             // da se koda, ki jo uporabnik ravno prepisuje, ne spreminja izpod prstov.
-            val (qrId, skrivnost, pin) = if (zahtevaPreklic.isBlank()) zagotoviPridruzitev() else ustvariPridruzitev()
+            val (qrId, skrivnost, pin) = idPovezave(od).orEmpty().let { if (zahtevaPreklic.isBlank()) zagotoviPridruzitev(it) else ustvariPridruzitev(it) }
             val naslov = krajevniNaslovHuba()
             posljiVarno(od, ovojnica("pair.invite.ok").surovo("payload", JsonLahki.Zapis()
                 .niz("qr_id", qrId).niz("secret", skrivnost).niz("fp", lastniOdtis).niz("address", naslov)
@@ -1622,6 +1824,10 @@ class HubUsmerjevalnik(
         // Pregled 13. 11. 2026 (A): povezava, ki je ze prijavljena pod nekim id, se ne more znova prijaviti pod id druge naprave
         // (sicer bi izrinila njeno pravo povezavo, prevzela njen promet in cakajoce klepete). Isti kljuc je ista naprava.
         val ze = register.idPovezave(od)
+        // Vezavo vstopnice lahko izrinejo novejse ([omejiNaNapravo]): brez nje ne vemo, komu je bila izdana (pregled 26. 12. 2026).
+        if (od.vstopnica != null && vezana == null && ze == null) {
+            return potrditev(id, "rejected", "Vstopnica ni vec vezana na napravo.", koda = "napacen_device_id")
+        }
         if (ze != null && ze != deviceId && !istiKljuc(ze, deviceId)) {
             return potrditev(id, "rejected", "Povezava je ze prijavljena pod drugim device_id.", koda = "napacen_device_id")
         }
@@ -2188,8 +2394,10 @@ class HubUsmerjevalnik(
             "mesh.trust" -> {
                 val krogJson = sporocilo.surovo("payload") ?: return null
                 // Nov clan, drug kljuc in umik samo s podpisom clana, ki ga ze poznamo (tudi Linux in Windows
-                // zdaj podpisujeta vnose). Sosed tako ne more podtakniti tujega kljuca.
-                if (krog.zdruzi(krogJson, obvesti = false, preveriPodpise = true)) {
+                // zdaj podpisujeta vnose). Sosed tako ne more podtakniti tujega kljuca. Izjema je sosed, ki mu je uporabnik te
+                // naprave sam odprl poln dostop: naprava, znana njemu, mora biti vidna tudi tu (KrogZaupanja.jamciSosed).
+                if (krog.zdruzi(krogJson, obvesti = false, preveriPodpise = true, sosedJamci = sosedJamci(sosedId),
+                        zaseden = ::jeZaseden, porok = { it == lastniId || sosedJamci(it) })) {
                     val s = sporociloKroga()
                     for (p in register.povezanePovezave()) if (p !is Namestnik) posljiVarno(p, s)
                     posljiKrogSosedom(od)
@@ -2720,9 +2928,16 @@ class HubUsmerjevalnik(
         /** Poti huba, ki jih spletni odjemalec sme klicati: pridruzitev, vstopnica, naprave, besedilo, odhod, preimenovanje. */
         val SPLETNE_POTI = setOf("/cast/pair/qr/join", "/cast/ticket", "/cast/devices", "/cast/share/text", "/cast/health", "/cast/devices/leave",
             "/cast/devices/rename")
+        /** Predpona vstopnice, izdane na spletnih vratih; sporocila, ki jih poslje assets/link-web/web.js. */
+        private const val SPLETNA_VSTOPNICA = "splet-"
+        private val SPLETNI_TIPI = setOf("cast.register", "cast.pong", "cast.ack", "cast.url", "share.ack", "share.text", "control.command")
         const val ZMOZNOST_SYNC = "sync"
 
         private const val KLJUC_ZETONOV = "cast_naprave"
+
+        /** Glej [HubUsmerjevalnik.dokazanKljuc]; z istim zapisom podpise odjemalec. */
+        fun podatkiDokaza(odtis: String, vezava: String, deviceId: String): ByteArray =
+            "safeer-link-pair\n${odtis.lowercase()}\n$vezava\n$deviceId".toByteArray(Charsets.UTF_8)
         private const val KLJUC_VZDEVKOV = "cast_vzdevki"
         private const val KLJUC_KLEPETA = "cast_klepet_vrsta"
 
@@ -2815,6 +3030,8 @@ class HubUsmerjevalnik(
 
         /** Koliko zgresenih kod prenese ena prijava, preden pade. Ugibanje s tem nima smisla. */
         const val NAJVEC_POSKUSOV = 5
+        /** Koliko odprtih kod preveri en vnos (krog SPAKE2 na kodo); odjemalec HubPairing se drzi iste meje. */
+        const val NAJVEC_KOD = 3
         /** Najvec neuspelih vnosov kode naprave na minuto (vse naprave skupaj), kot na Linuxu (link_hub_streznik). */
         const val NAJVEC_KODA_NAPAK = 10
 

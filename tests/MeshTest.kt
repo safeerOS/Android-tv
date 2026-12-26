@@ -571,6 +571,20 @@ fun main() {
             HubUsmerjevalnik.zmoznostiObjave(listOf("url", "standby"), true) == listOf("url", "standby") &&
                 HubUsmerjevalnik.zmoznostiObjave(listOf("url", "standby"), false) == listOf("url"))
     }
+    primer("sosed s polnim dostopom prinese clana brez podpisa in vidi kodo") {
+        val nov = kljuc("nov"); val novId = KrogZaupanja.idIzKljuca(nov)
+        for ((jamci, komu) in listOf(false to setOf("pc"), false to emptySet(), true to setOf("hub-b"), true to setOf("hub-b", "pc"))) {
+            val a = hub("hub-a"); val b = hub("hub-b")
+            a.sosedJamci = { it in komu }
+            val pc = prijava(b, "pc", "127.0.0.1")
+            b.krog.zdruzi(KrogZaupanja().apply { dodaj(KrogZaupanja.Clan(novId, nov, "Nov", "phone", 5.0, "neznan")) }.json())
+            preveriM("sosed clana pozna", b.krog.jeClan(novId))
+            povezi(a, b)
+            preveriM("clan prek soseda velja samo s polnim dostopom ($komu)", a.krog.jeClan(novId) == jamci)
+            a.zacniSeznanitev("n-00000000000000dd", "X", "192.168.0.80"); a.razposljiKode()
+            preveriM("kodo naprava za sosedom vidi samo, ce imata poln dostop ona in sosed ($komu)", (pc.zadnje("pair.code") != null) == (komu.size == 2))
+        }
+    }
     println()
     if (napakMesh == 0) println("Vse v redu.") else { println("Napak: $napakMesh"); kotlin.system.exitProcess(1) }
 }

@@ -195,14 +195,14 @@ class HubVarovalka(
         return if (dogodek != null) vabilo else true
     }
 
-    /** Seznanitev je uspela: njen poskus in njen zacetek ne stejeta (koda je bila prava). */
-    fun uspeh(vir: String = "") {
+    /** Seznanitev je uspela: njen poskus in njen zacetek ne stejeta (koda je bila prava). [poskusov]: koliko kod je preveril ta vnos. */
+    fun uspeh(vir: String = "", poskusov: Int = 1) {
         synchronized(zaklep) {
             val zdaj = ura()
             pocisti(zdaj)
             val v = cist(vir)
-            if (zdaj < zaprtoDo) kredit = minOf(KREDIT_VABILA, kredit + 1)
-            for (seznam in listOf(poskusi, zacetki)) {
+            if (zdaj < zaprtoDo) kredit = minOf(KREDIT_VABILA, kredit + poskusov)
+            for (seznam in List(poskusov) { poskusi } + listOf(zacetki)) {
                 val i = seznam.indexOfLast { it.vir == v }
                 if (i >= 0) seznam.removeAt(i)
             }

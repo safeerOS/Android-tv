@@ -167,7 +167,7 @@ private fun krogSamoOdSredisca(izvorna: String) {
     preveri("umaknjena jedra: samo umaknjena", DostopPravila.umaknjenaJedra(listOf("a", "b", "c")) { it == "b" } == setOf("b"))
     if (izvorna.isEmpty()) return
     fun vir(pot: String) = java.io.File(izvorna, pot).readText()
-    preveri("KrogNaprave.sprejmi varuje umike", vir("si/safeer/tv/cast/KrogNaprave.kt").contains("zdruzi(json, varujUmike = true)"))
+    preveri("KrogNaprave.sprejmi varuje umike", vir("si/safeer/tv/cast/KrogNaprave.kt").contains("zdruzi(json, varujUmike = true, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })"))
     preveri("Dostop ob spremembi kroga zbrise zapis umaknjenih",
         vir("si/safeer/tv/cast/DostopShramba.kt").contains("KrogNaprave.obSpremembiKroga(\"dostop\") { c -> pocistiUmaknjene(c) }"))
     for (pot in listOf("si/safeer/tv/cast/CastReceiverService.kt", "si/safeer/tv/os/LinkOdjemalec.kt"))

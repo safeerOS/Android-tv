@@ -43,9 +43,9 @@ for d in ("values", "values-en", "values-sl", "values-de", "values-es", "values-
 hub = (SRC / "cast/HubUsmerjevalnik.kt").read_text(encoding="utf-8")
 http = (SRC / "cast/HubHttp.kt").read_text(encoding="utf-8")
 # N-H1: zeton prek golega HTTP (spletna vrata) je kratkozivec, se ne shrani in odgovor nima kroga.
-preveri("N-H1: spletni zetoni imajo rok", "SPLETNI_ZETON_VELJA_MS" in hub and "spletniRok[nov] = ura() + SPLETNI_ZETON_VELJA_MS" in hub)
+preveri("N-H1: spletni zetoni imajo rok", "SPLETNI_ZETON_VELJA_MS" in hub and "spletniRok[zeton] = ura() + SPLETNI_ZETON_VELJA_MS" in hub)
 preveri("N-H1: spletni zeton se ne shrani", "if (zeton in spletniRok) continue" in hub)
-preveri("N-H1: potekel zeton ne velja (jeVeljavenZeton in napravaZeZetona)", hub.count("spletniPotekel(znani)") == 2)
+preveri("N-H1: potekel zeton ne velja (jeVeljavenZeton in napravaZeZetona)", hub.count("spletniNeVelja(znani)") == 2)
 preveri("N-H1: odgovoriSplet oznaci zahtevo", "izSpleta.set(true)" in hub)
 preveri("N-H1: join po spletu vrne brez kroga", "val splet = izSpleta.get()" in http and "if (!splet) {" in http)
 

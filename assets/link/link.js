@@ -61,6 +61,7 @@
       napNapacnaKoda: "Koda ni pravilna. Poskusi znova.",
       napPrevecPoskusov: "Preveč poskusov. Začni znova — dobiš novo kodo.",
       napPrijavaPotekla: "Koda je potekla. Začni znova.",
+      napIdZaseden: "S to kodo naprave ni mogoče povezati. Uporabi kodo z zaslona središča ali naprave s polnim dostopom.",
       napNapravaNiZnana: "Safeer Link te naprave ne pozna več (gostitelj je bil ponastavljen ali te je odstranil). Poveži jo znova s kodo.",
       prijavaCakaKodo: "Na tej napravi vtipkaj številko, ki jo vidiš tukaj",
       javniWifiNaslov: "V javnih omrežjih priporočamo, da je Safeer Link izklopljen",
@@ -180,6 +181,7 @@
       napNapacnaKoda: "That code is not right. Try again.",
       napPrevecPoskusov: "Too many attempts. Start again — you will get a new code.",
       napPrijavaPotekla: "The code has expired. Start again.",
+      napIdZaseden: "This code cannot connect the device. Use the code from the hub screen or from a device with full access.",
       napNapravaNiZnana: "Safeer Link no longer knows this device (the host was reset or removed it). Connect it again with a code.",
       prijavaCakaKodo: "Type the number you see here on that device",
       javniWifiNaslov: "On public networks we recommend turning Safeer Link off",
@@ -299,6 +301,7 @@
       napNapacnaKoda: "Der Code stimmt nicht. Versuchen Sie es erneut.",
       napPrevecPoskusov: "Zu viele Versuche. Beginnen Sie neu — Sie erhalten einen neuen Code.",
       napPrijavaPotekla: "Der Code ist abgelaufen. Beginnen Sie neu.",
+      napIdZaseden: "Mit diesem Code kann das Gerät nicht verbunden werden. Verwende den Code vom Bildschirm der Zentrale oder von einem Gerät mit vollem Zugriff.",
       napNapravaNiZnana: "Safeer Link kennt dieses Gerät nicht mehr (der Host wurde zurückgesetzt oder hat es entfernt). Verbinde es erneut mit einem Code.",
       prijavaCakaKodo: "Geben Sie die hier angezeigte Zahl auf jenem Gerät ein",
       javniWifiNaslov: "In öffentlichen Netzen empfehlen wir, Safeer Link auszuschalten",
@@ -418,6 +421,7 @@
       napNapacnaKoda: "El código no es correcto. Inténtelo de nuevo.",
       napPrevecPoskusov: "Demasiados intentos. Empiece de nuevo: obtendrá un código nuevo.",
       napPrijavaPotekla: "El código ha caducado. Empiece de nuevo.",
+      napIdZaseden: "Este código no puede conectar el dispositivo. Usa el código de la pantalla del centro o de un dispositivo con acceso completo.",
       napNapravaNiZnana: "Safeer Link ya no conoce este dispositivo (el anfitrión se reinició o lo eliminó). Conéctalo de nuevo con un código.",
       prijavaCakaKodo: "Escriba en ese dispositivo el número que ve aquí",
       javniWifiNaslov: "En redes públicas recomendamos apagar Safeer Link",
@@ -537,6 +541,7 @@
       napNapacnaKoda: "Ce code n'est pas correct. Réessayez.",
       napPrevecPoskusov: "Trop de tentatives. Recommencez : vous obtiendrez un nouveau code.",
       napPrijavaPotekla: "Le code a expiré. Recommencez.",
+      napIdZaseden: "Ce code ne permet pas de connecter cet appareil. Utilisez le code affiché sur le centre ou sur un appareil avec accès complet.",
       napNapravaNiZnana: "Safeer Link ne connaît plus cet appareil (l’hôte a été réinitialisé ou l’a retiré). Reconnecte-le avec un code.",
       prijavaCakaKodo: "Saisissez sur cet appareil le nombre affiché ici",
       javniWifiNaslov: "Sur les réseaux publics, nous conseillons de désactiver Safeer Link",
@@ -656,6 +661,7 @@
       napNapacnaKoda: "Il codice non è corretto. Riprova.",
       napPrevecPoskusov: "Troppi tentativi. Ricomincia: otterrai un nuovo codice.",
       napPrijavaPotekla: "Il codice è scaduto. Ricomincia.",
+      napIdZaseden: "Questo codice non può collegare il dispositivo. Usa il codice sullo schermo del centro o di un dispositivo con accesso completo.",
       napNapravaNiZnana: "Safeer Link non conosce più questo dispositivo (l’host è stato ripristinato o l’ha rimosso). Collegalo di nuovo con un codice.",
       prijavaCakaKodo: "Digita su quel dispositivo il numero che vedi qui",
       javniWifiNaslov: "Sulle reti pubbliche consigliamo di spegnere Safeer Link",
@@ -1936,9 +1942,10 @@
       } else if (vrsta === "kodaNiSprejeta") {
         var razlog = (podatki && podatki.razlog) || "napacna_koda";
         var kljucNapake = razlog === "prevec_poskusov" ? "napPrevecPoskusov"
+          : razlog === "id_zaseden" ? "napIdZaseden"
           : (razlog === "prijava_ne_obstaja" ? "napPrijavaPotekla" : "napNapacnaKoda");
         besedilo("opombaSeznanitev", t(kljucNapake));
-        if (razlog === "prevec_poskusov" || razlog === "prijava_ne_obstaja") {
+        if (razlog === "prevec_poskusov" || razlog === "prijava_ne_obstaja" || razlog === "id_zaseden") {
           pokazi("vnosKodeBlok", false);
           pokazi("gumbSeznani", true);
           var gz = el("gumbSeznani");
@@ -2198,6 +2205,8 @@
 
   /** Odziv mostu "preimenovano": {id, ime}. Ime pride nazaj tudi v novem seznamu naprav. */
   function naPreimenovano(p) {
+    // Ime zdaj hrani sredisce: krajevni vzdevek bi zakril poznejse preimenovanje z druge naprave.
+    if (p && p.ime && vzdevki[p.id] === p.ime) shraniVzdevek(p.id, "");
     pokazi("preimenujBlok", false);
     besedilo("opombaDeljenje", t("preimenovano"));
     if (p && deljenje.naprava && deljenje.naprava.id === p.id) {

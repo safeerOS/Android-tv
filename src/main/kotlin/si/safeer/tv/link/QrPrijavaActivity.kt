@@ -158,6 +158,7 @@ class QrPrijavaActivity : Activity() {
             } else sporocilo(when (razlog) {
                 "qr_ne_obstaja", "prevec_poskusov" -> b("poteklaTv")
                 "prevec_naprav" -> b("prevecNaprav")
+                "id_zaseden" -> b("idZaseden")
                 else -> b("niHuba")
             }, b("naslovPridruzi"))
         }
@@ -193,6 +194,7 @@ class QrPrijavaActivity : Activity() {
     private fun napaka(o: JSONObject): String = when (o.optString("code")) {
         "prevec_poskusov", "qr_ne_obstaja" -> b("potekla")
         "prevec_naprav" -> b("prevecNaprav")
+        "id_zaseden" -> b("idZaseden")
         "naprava_ni_seznanjena" -> b("niPovezana")
         else -> o.optString("detail").ifBlank { b("niHuba") }
     }
@@ -295,6 +297,8 @@ class QrPrijavaActivity : Activity() {
             "pridruzi" -> if (sl) "Poveži" else "Connect"
             "povezujem" -> if (sl) "Povezujem …" else "Connecting …"
             "pridruzena" -> if (sl) "Povezano. Ta naprava je zdaj v tvojem Safeer Linku." else "Connected. This device is now in your Safeer Link."
+            "idZaseden" -> if (sl) "S to kodo naprave ni mogoče povezati. Uporabi kodo z zaslona središča ali naprave s polnim dostopom."
+                else "This code cannot connect the device. Use the code from the hub screen or from a device with full access."
             "zePovezana" -> if (sl) "Ta naprava je že povezana s tem Safeer Linkom." else "This device is already connected to this Safeer Link."
             "neveljavna" -> if (sl) "Ta koda ni koda za prijavo v Safeer." else "This is not a Safeer sign-in code."
             "niPovezana" -> if (sl) "Ta naprava še ni v Safeer Linku. Najprej jo poveži, nato poskeniraj kodo znova."
