@@ -47,6 +47,16 @@ object ZvocneSledi {
         p.overrides.keys.filter { YoutubeZvokPravila.jeImeSledi(it.getFormat(0).label) }.forEach { clearOverride(it) }
     }.build()
 
+    /** Rocna izbira sledi; izbira pri posnetku YouTube ne izbrise tiste pri filmu (setOverrideForType zamenja vse zvocne). */
+    fun zIzbiro(p: TrackSelectionParameters, izbrana: TrackSelectionOverride): TrackSelectionParameters =
+        if (YoutubeZvokPravila.jeImeSledi(izbrana.mediaTrackGroup.getFormat(0).label)) brezIzbireYoutube(p).buildUpon().addOverride(izbrana).build()
+        else p.buildUpon().setOverrideForType(izbrana).build()
+
+    /** Jezik posnetka YouTube za pretvorbo na drugi napravi ([YoutubeZvokPravila.jezikZaPomocnika]). */
+    fun jezikZaPomocnika(p: Player?): List<String> = YoutubeZvokPravila.jezikZaPomocnika(
+        p?.currentTracks?.groups.orEmpty().filter { it.type == C.TRACK_TYPE_AUDIO }
+            .flatMap { g -> (0 until g.length).map { i -> g.getTrackFormat(i).let { Triple(it.label, it.language, g.isTrackSelected(i)) } } })
+
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
         val posnetki = posnetki(p)
         if (posnetki.size < 2 || !imaIzbiro(p)) return
@@ -64,10 +74,7 @@ object ZvocneSledi {
         AlertDialog.Builder(a).setTitle(R.string.os_mediji_zvocna_sled)
             .setSingleChoiceItems(vrstice.map { it.ime }.toTypedArray(), trenutni) { d, k ->
                 val (g, i) = posnetki[vrstice[k].indeks]
-                p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
-                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
-                    .build()
+                p.trackSelectionParameters = zIzbiro(p.trackSelectionParameters, TrackSelectionOverride(g.mediaTrackGroup, i))
                 d.dismiss(); poIzbiri()
             }.show()
     }

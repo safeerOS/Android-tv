@@ -329,7 +329,7 @@ class PredvajanjeActivity : OsActivity() {
         }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             val sk = GlasbaStoritev.trenutna()
-            if (sk != null && SpletniVir.jeEnota(sk) && sk.zvok.isNotBlank()) {
+            if (sk != null && SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()) {
                 // YouTube: izpad povezave in drugo pot resuje storitev; stran odpremo sele ob njeni koncni napaki.
                 if (!(!YoutubeZvok.jeYoutube(sk) || GlasbaStoritev.koncnaNapaka?.id == sk.id)) return
                 SpletniIgralec.zadnja = java.lang.ref.WeakReference(this@PredvajanjeActivity)
@@ -377,6 +377,8 @@ class PredvajanjeActivity : OsActivity() {
         // "Nadaljuj ogled" skoci na shranjeno mesto sele po zagonu: pomocnik naj zacne kar tam, ne od zacetka.
         if (pozicija < 1_500L) MediaNapredek.polozaj(this, sk).takeIf { it > 0 }?.let { pozicija = it }
         val trajanje = GlasbaStoritev.predvajalnik?.duration?.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L
+        // YouTube: jezik, ki igra, ali izvirnik (sicer bi pomocnik kot pri filmu vzel anglesko); v obliki ostane tudi ob previjanju.
+        if (YoutubeZvok.jeYoutube(sk)) oblika.put("audio_langs", org.json.JSONArray(ZvocneSledi.jezikZaPomocnika(GlasbaStoritev.predvajalnik)))
         val streznik = GlasbaStoritev.streznikTrenutni
         nalaganje.visibility = View.VISIBLE
         zbudi()

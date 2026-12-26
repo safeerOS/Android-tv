@@ -24,6 +24,22 @@ def koda(ime):
 
 g = koda("GlasbaStoritev.kt")
 s = koda("SpletniIgralec.kt")
+# 26. 12. 2026: jezik posnetka - pravila mora klicati tudi storitev in prosnja pomocniku.
+n = g[g.find("private fun nalozi("):]
+preveri("sled: rocna izbira se pri drugem posnetku pozabi", re.search(r"if \(!YoutubeZvokPravila\.izbiraSlediVelja\(posnetekSledi, posnetek\)\) \{\s*p\.trackSelectionParameters = ZvocneSledi\.brezIzbireYoutube\(p\.trackSelectionParameters\)\s*\}\s*posnetekSledi = posnetek", n) is not None)
+preveri("sled: posnetek YouTube nima zelje po anglescini", "if (YoutubeZvok.jeYoutube(prva)) emptyList() else TokIzbira.jezikiSledi(" in n)
+pa = koda("PredvajanjeActivity.kt")
+po = pa[pa.find("private fun prosiZaSprotniTok("):]
+preveri("sled: pomocnik dobi jezik posnetka pred prosnjo", re.search(r"if \(YoutubeZvok\.jeYoutube\(sk\)\) oblika\.put\(\"audio_langs\".*?SprotnaPomoc\.poskusi\(", po, re.S) is not None)
+preveri("sled: odpoved toka pomocnika ne odpre strani, ampak naslednjega pomocnika", "SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()" in pa)
+iz = koda("IzbiraZvocneSledi.kt")
+preveri("sled: izbirnik predvajalnika dobi izvirnik", re.search(r"super\.selectAudioTrack\([^)]*zIzvirnikom\(mappedTrackInfo, params\)\)", iz) is not None)
+zs = koda("ZvocneSledi.kt")
+preveri("sled: pozabi se samo sled YouTube, ne filmska", "p.overrides.keys.filter { YoutubeZvokPravila.jeImeSledi(" in zs)
+preveri("sled: izbira pri posnetku ohrani filmsko", "brezIzbireYoutube(p).buildUpon().addOverride(izbrana)" in zs and "p.trackSelectionParameters = zIzbiro(p.trackSelectionParameters," in zs)
+preveri("sled: meni kaze vsako sled enkrat", "ZvokPravila.vrsticeSledi(" in zs)
+sp = koda("SprotnaPomoc.kt")
+preveri("sled: jezik iz oblike preglasi filmskega", 0 < sp.find('p.put("audio_langs"') < sp.find("for (kljuc in oblika.keys()) p.put("))
 preveri("vrsta: enota spletnega vira gre skozi zacniEnoto", re.search(r"SpletniVir\.jeEnota\(sk\)\s*->\s*\{\s*zacniEnoto\(", g) is not None)
 preveri("zacniEnoto vprasa YoutubeVrstaPravila.pot", "YoutubeVrstaPravila.pot(" in g)
 preveri("zacniEnoto razresi vir YoutubeZvok in ga da Media3 (nalozi)", re.search(r"YoutubeZvok\.razresiDoma\(.*?nalozi\(listOf\(sk\.copy\(zvok = vir\.url", g, re.S) is not None)

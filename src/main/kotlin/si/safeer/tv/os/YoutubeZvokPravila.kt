@@ -184,6 +184,10 @@ object YoutubeZvokPravila {
     fun jezikIzvirnika(sledi: List<Pair<String?, String?>>): String? =
         sledi.firstOrNull { jeIzvirnik(it.first) && !it.second.isNullOrBlank() }?.second
 
+    /** Jezik za pomocnika v Linku iz sledi (ime, jezik, ali igra): kar zdaj igra, sicer izvirnik; prazno, ce ni znan. */
+    fun jezikZaPomocnika(sledi: List<Triple<String?, String?, Boolean>>): List<String> =
+        listOfNotNull((sledi.firstOrNull { it.third }?.second ?: jezikIzvirnika(sledi.map { it.first to it.second }))?.substringBefore('-'))
+
     fun jeIzvirnik(ime: String?): Boolean = ime?.endsWith(IZVIRNIK) == true
 
     /**
