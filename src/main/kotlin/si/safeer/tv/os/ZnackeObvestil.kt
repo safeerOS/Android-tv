@@ -89,7 +89,7 @@ class ZnackeObvestil : NotificationListenerService() {
             glavna.post {
                 if (novi == stevci) return@post
                 stevci = novi
-                poslusalci.toList().forEach { try { it() } catch (_: Throwable) { } }
+                poslusalci.map { it }.forEach { try { it() } catch (_: Throwable) { } }
             }
         }
 

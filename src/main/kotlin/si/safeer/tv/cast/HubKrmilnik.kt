@@ -521,7 +521,7 @@ object HubKrmilnik {
     private fun zavrnjeniHubi(): Set<String> {
         val meja = System.currentTimeMillis() - 600_000L
         zavrnitve.entries.removeAll { it.value < meja }
-        return zavrnitve.keys.toSet()
+        return zavrnitve.keys.map { it }.toSet()
     }
 
     /**

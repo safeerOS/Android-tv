@@ -334,7 +334,7 @@ object DomPreverjanje {
 
     /** Preverjevalec ne more: kar caka, preveri ta naprava sama; kar je bilo namenjeno na zalogo, gre v njeno vrsto. */
     private fun prevzemiSam(app: Context, zal: List<String>) {
-        for (k in cakajoci.keys.toList()) sprosti(k, null, sam = true)
+        for (k in cakajoci.keys.map { it }) sprosti(k, null, sam = true)
         val vse = synchronized(zaPoslati) { (zal + zaPoslati).also { zaPoslati.clear() } }
         if (vse.isEmpty()) return
         val t = zdaj()
@@ -364,7 +364,7 @@ object DomPreverjanje {
         var odgovorov = 0
         var odgovoriOb = 0L
         while (true) {
-            val kljuci = cakajoci.keys.toList().take(D.NAJVEC_OKNO)
+            val kljuci = cakajoci.keys.map { it }.take(D.NAJVEC_OKNO)
             val zal = synchronized(zaPoslati) { zaPoslati.take(D.NAJVEC_NAPREJ).also { zaPoslati.removeAll(it.toSet()) } }
             if (kljuci.isEmpty() && zal.isEmpty()) {
                 // Kratek pocitek, da naslednji naslov iste mreze ne zaganja nove niti; nato konec.

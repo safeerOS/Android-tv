@@ -85,7 +85,7 @@ object ZasebniKanali {
     /** Obdrzi samo zapise dodatkov [osnove] (dodatek, odstranjen na drugi napravi, izgine ob naslednjem odprtju mreze). */
     fun obdrzi(c: Context, osnove: Collection<String>) {
         val imena = osnove.map { KanaliPravila.odtisDodatka(it) }.toSet()
-        for (ime in zapisi.keys.toList()) if (ime !in imena) {
+        for (ime in zapisi.keys.map { it }) if (ime !in imena) {
             zapisi.remove(ime)
             try { File(mapa(c), ime).delete() } catch (_: Exception) { }
         }

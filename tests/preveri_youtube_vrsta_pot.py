@@ -139,6 +139,11 @@ preveri("pomocnik: skok tik pred odhodom z zaslona se ne izvede v ozadju, ob vrn
 preveri("pomocnik: ustavljen video na novem zaslonu vprasa pomocnika sele ob predvajanju",
         "Vrnitev.SLED -> if (p?.playWhenReady == true) { preveriSled = false; preveriSledi(p.currentTracks) }" in vr
         and "if (playWhenReady && preveriSled) { preveriSled = false; GlasbaStoritev.predvajalnik?.let { preveriSledi(it.currentTracks) } }" in pa)
+preveri("dotik: namig za daljinec se na telefonu in tablici ne pokaze", "namig.visibility = View.VISIBLE" not in pa
+        and pa.count("namig.visibility = if (dotik) View.GONE else View.VISIBLE") == 2)
+pz = telo_p("private fun prilagodiZaslonu")
+preveri("dotik: na ozkem telefonu se gumba Nazaj in Predvajaj na napravi ne prekrivata",
+        "nazaj.getChildAt(1).visibility = if (pokoncno && ozek) View.GONE else View.VISIBLE" in pz and "z.maxWidth = dp(sirinaDp - 96)" in pz)
 preveri("pomocnik: previjanje brez zaslona starega toka ne ustavi", 0 < prv.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return@koPovezan }") < prv.find("video.stream_stop"))
 preveri("pomocnik: ponovljena prosnja uporabi trenutno mesto posnetka", 0 < prs.find("val pozicijaMs = pozicija()") < prs.find("\"seek_ms\", pozicijaMs"))
 preveri("pomocnik: napaka toka, ki ga je ustavilo previjanje, ne zacne iskanja od starega mesta",

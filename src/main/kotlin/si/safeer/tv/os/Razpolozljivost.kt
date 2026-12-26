@@ -129,7 +129,7 @@ object Razpolozljivost {
         nalozi(c)
         if (zapisi.size > NAJVEC) {
             // Najstarejso polovico pozabimo (zapisi se sproti obnavljajo).
-            zapisi.entries.sortedBy { it.value.cas }.take(NAJVEC / 2).forEach { zapisi.remove(it.key) }
+            zapisi.entries.map { it }.sortedBy { it.value.cas }.take(NAJVEC / 2).forEach { zapisi.remove(it.key) }
         }
         zapisi[kljuc] = P.zapisi(zapisi[kljuc], izid, System.currentTimeMillis())
         zacasno.remove(kljuc)

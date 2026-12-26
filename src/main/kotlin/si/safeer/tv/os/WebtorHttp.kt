@@ -68,7 +68,7 @@ object WebtorHttp {
     /** DNS, ki pozna samo [gostitelj] in zanj vrne samo [naslovi] (ze preverjene): druga imena in nov DNS odgovor ne pridejo v igro. */
     fun pripet(gostitelj: String, naslovi: List<InetAddress>): Dns {
         val g = gostitelj.lowercase().trimEnd('.')
-        val n = naslovi.toList()
+        val n = naslovi.map { it }
         return object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
                 if (hostname.lowercase().trimEnd('.') == g && n.isNotEmpty()) n else throw UnknownHostException("ni pripet")

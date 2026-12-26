@@ -71,7 +71,7 @@ object IzvirniJeziki {
         try {
             // Prevec zapisov: najstarejsi gredo (cas je zadnji del zapisa).
             if (zapisi.size > NAJVEC_ZAPISOV) {
-                zapisi.entries.sortedBy { it.value.substringAfterLast(';').toLongOrNull() ?: 0L }
+                zapisi.entries.map { it }.sortedBy { it.value.substringAfterLast(';').toLongOrNull() ?: 0L }
                     .take(zapisi.size - NAJVEC_ZAPISOV * 9 / 10).forEach { zapisi.remove(it.key) }
             }
             val f = datoteka(c)

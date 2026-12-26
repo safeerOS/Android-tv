@@ -614,7 +614,7 @@ class PredvajanjeActivity : OsActivity() {
      *  in vedno odprta vrsta kartic namesto skritih tipk (lastnik, 29. 9. 2026: »tezava iti nazaj«). */
     private val dotik by lazy { si.safeer.tv.ChromiumEngineView.naDotik(this) }
     private var gumbPredvajaj: ImageButton? = null
-    private var gumbNazaj: View? = null
+    private var gumbNazaj: LinearLayout? = null
     private var gumbZvocnik: TextView? = null
     /** Naloga 104: -10 s in +10 s - pri prenosu v zivo skrita ([osveziCas]). */
     private var gumbNazaj10: View? = null
@@ -738,6 +738,9 @@ class PredvajanjeActivity : OsActivity() {
         val sirinaDp = resources.configuration.screenWidthDp
         val ozek = sirinaDp < 480
         (nazaj.parent as? android.view.ViewGroup)?.removeView(nazaj)
+        // Ozek telefon pokonci: napisa Nazaj in »Predvajaj na napravi« ne gresta v isto vrsto (26. 12. 2026), ostane puscica.
+        nazaj.getChildAt(1).visibility = if (pokoncno && ozek) View.GONE else View.VISIBLE
+        if (pokoncno && ozek) nazaj.setPadding(dp(8), dp(8), dp(8), dp(8)) else nazaj.setPadding(dp(6), dp(6), dp(16), dp(6))
         if (pokoncno) {
             // Pod zatemnitvijo (tema), da je zatemnjen zaslon res samo ura in naslov.
             koren.addView(nazaj, koren.indexOfChild(tema).coerceAtLeast(0), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { topMargin = dp(16); leftMargin = dp(16) })
@@ -752,6 +755,7 @@ class PredvajanjeActivity : OsActivity() {
         // Naloga 104: zvocnik je pokoncno in lezece na istem mestu - zgoraj desno.
         gumbZvocnik?.let { z ->
             (z.parent as? android.view.ViewGroup)?.removeView(z)
+            z.maxWidth = dp(sirinaDp - 96); z.ellipsize = android.text.TextUtils.TruncateAt.END
             koren.addView(z, koren.indexOfChild(tema).coerceAtLeast(0),
                 FrameLayout.LayoutParams(-2, dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(16); rightMargin = dp(16) })
         }
@@ -1140,7 +1144,7 @@ class PredvajanjeActivity : OsActivity() {
                 vrstaGumbov?.visibility = View.VISIBLE
                 cas.visibility = View.VISIBLE
                 potek.visibility = View.VISIBLE
-                namig.visibility = View.VISIBLE
+                namig.visibility = if (dotik) View.GONE else View.VISIBLE
             }
         }
         if (p == null || sk == null) {
@@ -1160,7 +1164,7 @@ class PredvajanjeActivity : OsActivity() {
             vrstaGumbov?.visibility = View.VISIBLE
             cas.visibility = View.VISIBLE
             potek.visibility = View.VISIBLE
-            namig.visibility = View.VISIBLE
+            namig.visibility = if (dotik) View.GONE else View.VISIBLE
         }
         if (prvaSlikaZa != sk.id) { prvaSlikaZa = sk.id; prvaSlika = p.playbackState == Player.STATE_READY && p.videoSize.width > 0 }
         posodobiNalaganje()

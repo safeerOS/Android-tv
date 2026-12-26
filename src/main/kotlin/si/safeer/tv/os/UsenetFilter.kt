@@ -60,7 +60,7 @@ object UsenetFilter {
                 val p = app.getSharedPreferences(DATOTEKA, Context.MODE_PRIVATE)
                 for ((k, v) in p.all) F.izNiza(v as? String)?.let { zapisi.putIfAbsent(k, it) }
                 if (zapisi.size > NAJVEC_ZAPISOV) {
-                    val stari = zapisi.entries.sortedBy { it.value.cas }.take(zapisi.size - NAJVEC_ZAPISOV).map { it.key }
+                    val stari = zapisi.entries.map { it }.sortedBy { it.value.cas }.take(zapisi.size - NAJVEC_ZAPISOV).map { it.key }
                     val e = p.edit(); stari.forEach { zapisi.remove(it); e.remove(it) }; e.apply()
                 }
                 pozabljeni.forEach { zapisi.remove(it) }

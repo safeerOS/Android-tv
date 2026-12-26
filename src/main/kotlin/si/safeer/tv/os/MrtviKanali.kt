@@ -107,7 +107,7 @@ object MrtviKanali {
     /** Naloga 90d: vrne vse kanale, ki jih je uporabnik skril (izbira v mrezi TV v zivo). */
     fun vrniSkrite(c: Context) {
         nalozi(c)
-        val vsi = skriti.toList()
+        val vsi = skriti.map { it }
         skriti.clear()
         c.applicationContext.getSharedPreferences(PREFS_SKRITI, Context.MODE_PRIVATE).edit().clear().apply()
         // Lastnik 4. 11. 2026: »Vrni vse skrite« velja v ozjem krogu (tudi za kanale, skrite na drugi napravi).

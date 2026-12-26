@@ -28,7 +28,7 @@ class AndroidInternetPoti(context: Context) : AutoCloseable {
 
     fun zaznane(): List<InternetPot> {
         osveziZnanaOmrezja()
-        return omrezja.values.sortedBy { it.id }
+        return omrezja.values.map { it }.sortedBy { it.id }
     }
 
     /** Zahteva mobilno pot ob aktivnem Wi-Fi. Klici sele po izrecnem dovoljenju uporabnika v Safeer UI. */

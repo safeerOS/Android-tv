@@ -524,7 +524,7 @@ class AndroidApplicationGateway(
     private fun zapriVse(razlog: String) = zapriKjer(razlog) { true }
 
     /** Povezava v Link se je prekinila: kosi na poti so izgubljeni, zato tokovi ne morejo naprej. */
-    fun povezavaIzgubljena() = tokovi.values.toList().forEach { zapri(it, "link", obvesti = false) }
+    fun povezavaIzgubljena() = tokovi.values.map { it }.forEach { zapri(it, "link", obvesti = false) }
 
     override fun close() {
         if (tekoci === this) tekoci = null

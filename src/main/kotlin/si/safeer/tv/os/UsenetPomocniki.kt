@@ -67,7 +67,7 @@ object UsenetPomocniki {
         val ocene = java.util.concurrent.ConcurrentHashMap<String, Long>()
         var cakam = kandidati.size
         val konec = AtomicBoolean(false)
-        fun izid() { if (konec.compareAndSet(false, true)) koncaj(ocene.entries.sortedByDescending { it.value }.map { it.key }, zdaj) }
+        fun izid() { if (konec.compareAndSet(false, true)) koncaj(ocene.entries.map { it }.sortedByDescending { it.value }.map { it.key }, zdaj) }
         // Ce kateri odgovor ne pride (ukaz brez povratnega klica), osvezitev ne obvisi: po roku vzamemo, kar imamo.
         glavna.postDelayed({ izid() }, UsenetPomocPravila.ROK_MS + 1_000L)
         for (n in kandidati) {

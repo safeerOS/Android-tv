@@ -991,8 +991,11 @@ class GlasbaActivity : OsActivity() {
             // CEZ mejo drsnika, brez prelivanja - ostra vodoravna crta. Spodaj obrezemo na mejo drsnika (preliv jo zakrije),
             // zgoraj in ob strani ostane prosto (povecava kartice s fokusom, pas Doma do roba zaslona).
             override fun dispatchDraw(canvas: android.graphics.Canvas) {
+                // Med drsenjem tudi zgoraj: vsebina se je risala cez naslov strani (26. 12. 2026, iskanje na telefonu).
+                // Na vrhu in za povecavo kartice s fokusom ostane prostor.
+                val vrh = if (scrollY <= 0) scrollY - 10_000f else (scrollY - if (isInTouchMode) 0 else dp(8)).toFloat()
                 val n = canvas.save()
-                canvas.clipRect(scrollX - 10_000f, scrollY - 10_000f, scrollX + width + 10_000f, (scrollY + height).toFloat())
+                canvas.clipRect(scrollX - 10_000f, vrh, scrollX + width + 10_000f, (scrollY + height).toFloat())
                 super.dispatchDraw(canvas)
                 canvas.restoreToCount(n)
             }
@@ -2311,7 +2314,8 @@ class GlasbaActivity : OsActivity() {
         val spodaj = zgoraj + drsnik.height
         uskladenPri = zgoraj
         var nepostavljenih = 0
-        for ((v, naslov) in slikeKartic.entries.toList()) {
+        // Ne toList(): sibka zbirka edini vnos lahko izgubi med stetjem in branjem (sesutje 26. 12. 2026).
+        for ((v, naslov) in slikeKartic.entries.map { it.key to it.value }) {
             if (!v.isAttachedToWindow || !v.isLaidOut || v.height == 0) { nepostavljenih++; continue }
             val ima = v.drawable is android.graphics.drawable.BitmapDrawable
             // Kartica zunaj drsnika (podstran, okno): slika kot doslej, takoj.
@@ -7577,7 +7581,17 @@ class GlasbaActivity : OsActivity() {
         }
     }
 
-    private fun novIskalnik() = EditText(this).apply {
+    private fun novIskalnik() = object : EditText(this) {
+        // Polje s kazalcem ob vsaki novi razporeditvi (nalozena slika) zahteva, da je na zaslonu: seznam zadetkov je po potegu
+        // skocil nazaj na vrh (26. 12. 2026). Dokler se besedilo ne spremeni, ostane, kjer ga je uporabnik pustil.
+        private var zadnje: String? = null
+        override fun bringPointIntoView(offset: Int): Boolean {
+            val t = text.toString()
+            if (isInTouchMode && t == zadnje && top < drsnik.scrollY) return false
+            zadnje = t
+            return super.bringPointIntoView(offset)
+        }
+    }.apply {
         id = View.generateViewId()
         hint = zasebnoIskanje?.let { getString(R.string.os_mediji_isci_v_dodatku, Stremio.imeIzPredpomnilnika(it) ?: (android.net.Uri.parse(Stremio.osnova(it)).host ?: "")) }
             ?: getString(R.string.os_glasba_isci_namig)

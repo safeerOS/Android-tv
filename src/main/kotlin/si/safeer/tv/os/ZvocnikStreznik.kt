@@ -105,7 +105,7 @@ class ZvocnikStreznik(ctx: Context) {
 
     /** Povezave starega vira (ali seje) zapremo: nit, ki pise zvocniku, ki ne bere vec, sicer visi. */
     private fun zapriOdjemalce() {
-        for (s in odjemalci.toList()) try { s.close() } catch (_: Exception) {}
+        for (s in odjemalci.map { it }) try { s.close() } catch (_: Exception) {}
         odjemalci.clear()
     }
 

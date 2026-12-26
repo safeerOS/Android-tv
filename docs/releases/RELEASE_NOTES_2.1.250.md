@@ -18,3 +18,9 @@
 - Če naprava pretvarjanje prekine, Safeer poskusi z naslednjo, nato se vrne na izvirnik na istem mestu.
 - Če se pretvarjanje prekine sredi epizode, se naslednja epizoda ne začne sama.
 - Če med iskanjem naprave izbereš drug posnetek ali predvajanje ustaviš, ga pozen odgovor naprave ne prekine.
+
+### Medijski center na telefonu in tablici
+- Medijski center se med nalaganjem slik ne sesuje več. Napaka je bila redka in je bila tudi v prejšnjih različicah, na vseh napravah.
+- Seznam zadetkov po hitrem potegu ne skoči več nazaj na vrh.
+- Vsebina se med drsenjem ne izriše več čez naslov strani.
+- V predvajalniku na ozkem telefonu se gumba »Nazaj« in »Predvajaj na napravi« ne prekrivata več, namig za daljinec pa se na dotik ne pokaže.
