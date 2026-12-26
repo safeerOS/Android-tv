@@ -2407,9 +2407,10 @@ object OsPravila {
      * ([radioAliKanal]: postaja, vgrajen kanal, kanal dodatka ali seznama IPTV).
      * TV 9. 11. 2026 (Usenet film): ob zacetku je okno se nadomestno ([nadomestek], Media3 PlaceholderTimeline je
      * vedno dinamicno), zato je film za trenutek kazal »V zivo«. Dinamicno okno steje samo, ko ni nadomestek.
+     * Tok pomocnika dolzine ne pove in ga Media3 steje za prenos v zivo: [posnetek] = vemo, da je izvirnik film ali epizoda.
      */
-    fun prikazVZivo(isLive: Boolean, dinamicno: Boolean, radioAliKanal: Boolean, nadomestek: Boolean = false): Boolean =
-        isLive || (dinamicno && !nadomestek) || radioAliKanal
+    fun prikazVZivo(isLive: Boolean, dinamicno: Boolean, radioAliKanal: Boolean, nadomestek: Boolean = false, posnetek: Boolean = false): Boolean =
+        radioAliKanal || (!posnetek && (isLive || (dinamicno && !nadomestek)))
 
     // ------------------------------------------------------------------ naloga 114: odlocitev kanala v zivo na enem mestu
 

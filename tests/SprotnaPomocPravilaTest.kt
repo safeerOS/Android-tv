@@ -103,6 +103,9 @@ fun main() {
         Triple("zadnji poskus", false, P.vprasajZnova(true, P.NAJVEC_POSKUSOV, 7)),
         Triple("nihce ni zaseden", false, P.vprasajZnova(false, 0, 7)),
         Triple("posnetek ni v vrsti: pozen tok bi zacel sam", false, P.vprasajZnova(true, 0, null)),
+        Triple("molk vseh naprav (mrtva povezava): vprasaj znova", true, P.vprasajZnova(false, 0, 7, molk = true)),
+        Triple("molk po novi povezavi: naprav res ni", false, P.vprasajZnova(false, P.NAJVEC_MOLKOV, 7, molk = true)),
+        Triple("zaseden ima prednost pred molkom", true, P.vprasajZnova(true, P.NAJVEC_MOLKOV, 7, molk = true)),
         Triple("cakanje skupaj najvec minuta", true, P.NAJVEC_POSKUSOV * P.PREMOR_MS <= 60_000L)))
         preveriEnako("zasedenost: $opis", pric, dob)
     // Vrnitev na zaslon predvajanja: stece natanko to, kar je odhod prekinil.

@@ -308,12 +308,15 @@ object SprotnaPomoc {
             if (razlog == ZDOMA) odsotni.add(n.id)
             else if (SprotnaPomocPravila.zacasnoZaseden(razlog)) zaseden.set(DatotekeActivity.lepoIme(n.ime).ifBlank { n.id })
         }
+        var molk = false
         val koncaj: (Izid) -> Unit = { izid ->
-            if (izid == Izid.NIHCE && namera.brezZaslona()) naKonec(Izid.ODSEL)
-            else if (izid != Izid.NIHCE || !SprotnaPomocPravila.vprasajZnova(zaseden.get().isNotEmpty(), poskus, namera.mesto)) naKonec(izid)
+            // Pozen odgovor starega iskanja ne sme oznaciti datoteke, ki jo je uporabnik medtem izbral znova.
+            if (izid == Izid.NIHCE && !namera.velja()) naKonec(Izid.ZAMENJANO)
+            else if (izid == Izid.NIHCE && namera.brezZaslona()) naKonec(Izid.ODSEL)
+            else if (izid != Izid.NIHCE || !SprotnaPomocPravila.vprasajZnova(zaseden.get().isNotEmpty(), poskus, namera.mesto, molk)) naKonec(izid)
             else {
-                Log.i(TAG, "Pomocnik je zaseden, vprasam znova (${poskus + 1}/${SprotnaPomocPravila.NAJVEC_POSKUSOV})")
-                naStanje("${zaseden.get()}: ${app.getString(R.string.os_moc_r_preobremenjen)} …")
+                Log.i(TAG, "${if (molk) "Nihce ni odgovoril" else "Pomocnik je zaseden"}, vprasam znova (${poskus + 1}/${SprotnaPomocPravila.NAJVEC_POSKUSOV})")
+                if (!molk) naStanje("${zaseden.get()}: ${app.getString(R.string.os_moc_r_preobremenjen)} …")
                 glavna.postDelayed({
                     // Povezava se ob vrnitvi na zaslon sele vzpostavlja.
                     koPovezan(link, 4_000) {
@@ -325,7 +328,7 @@ object SprotnaPomoc {
         if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return }
         // Brez zaslona naprav ne sprasujemo; zaslon ob vrnitvi vprasa znova.
         if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }
-        if (!link.povezan) { Log.i(TAG, "Pomocnika ne iscem: Link ni povezan"); naKonec(Izid.NIHCE); return }
+        if (!link.povezan) { Log.i(TAG, "Pomocnika ne iscem: Link ni povezan"); molk = poskus > 0; koncaj(Izid.NIHCE); return }
         // Tudi racunalnik (Safeer Control s ffmpeg) je pomocnik: host.info pove gpu.kodirniki, sicer ocena 0.
         val ze = neuspesni[sk.id].orEmpty()
         // Vodja 5. 11. 2026: vir z zetonom (nadomestek SkrivniDodatki, glave toka) in Usenet (racun lastnika) samo ozjemu krogu.
@@ -338,8 +341,10 @@ object SprotnaPomoc {
         naStanje(app.getString(R.string.os_sprotno_iscem))
         val ocene = ConcurrentHashMap<String, Long>()
         var cakam = kandidati.size
+        var odgovor = false
         fun izberi() {
             val vrsta = kandidati.filter { (ocene[it.id] ?: 0L) > 0 }.sortedByDescending { ocene[it.id] }
+            if (!odgovor) molk = true
             if (vrsta.isEmpty()) { Log.i(TAG, "Nobena naprava ne more pomagati: $ocene"); koncaj(Izid.NIHCE); return }
             prosi(app, link, vrsta, 0, sk, streznik, oblika, pozicija, trajanjeMs, naStanje, usenet, namera, naZavrnitev, koncaj)
         }
@@ -357,7 +362,7 @@ object SprotnaPomoc {
                         if (prost > 0 && (usenet == null || UsenetPomocniki.ustreza(info, prost, usenet.optString("ix")))) naZavrnitev(n, razlog)
                     }
                 }
-                glavna.post { if (--cakam == 0) izberi() }
+                glavna.post { if (izid != null) odgovor = true; if (--cakam == 0) izberi() }
             })
         }
     }

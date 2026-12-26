@@ -1635,6 +1635,11 @@ private fun preizkusPrikazaVZivo104() {
         OsPravila.prikazVZivo(isLive = false, dinamicno = true, radioAliKanal = false, nadomestek = true))
     preveriEnako("kanal v zivo ostane v zivo tudi z nadomestnim oknom", true,
         OsPravila.prikazVZivo(isLive = false, dinamicno = true, radioAliKanal = true, nadomestek = true))
+    // WP28 S 26. 12. 2026: tok pomocnika (dolzine ne pove) je film kazal kot »V zivo«, brez drsnika in previjanja.
+    preveriEnako("tok pomocnika za posnetek ni v zivo", false,
+        OsPravila.prikazVZivo(isLive = true, dinamicno = true, radioAliKanal = false, posnetek = true))
+    preveriEnako("tok pomocnika za kanal ostane v zivo", true,
+        OsPravila.prikazVZivo(isLive = true, dinamicno = false, radioAliKanal = true, posnetek = true))
 }
 
 private fun preizkusOdKdaj113() {

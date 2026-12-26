@@ -879,6 +879,14 @@ class GlasbaStoritev : Service() {
     /** Napake predvajalnika zapored (lastnik 27. 10. 2026: preskakovanje brez konca); nic, ko kaj zaigra. */
     private var zaporedneNapake = 0
 
+    /** Skok v toku pomocnika brez zaslona predvajanja: zaporedni skoki (drsnik) narocijo en sam nov tok. */
+    private var ciljToka: Pair<String, Long>? = null
+    private val previjTok = Runnable { ciljToka?.let { if (it.first == tokTu()?.izvirnik?.id) SprotnaPomoc.previj(this, it.second, {}, {}) } }
+    private fun skociVToku(ms: Long) {
+        ciljToka = tokTu()?.let { it.izvirnik.id to ms }
+        glavnaNit.removeCallbacks(previjTok); glavnaNit.postDelayed(previjTok, 700)
+    }
+
     /** Naloga 113: koliko spletnih strani je zapored obstalo (rok brez predvajanja); nic, ko kaj zaigra. */
     private var zaporedniZastoji = 0
 
@@ -1809,6 +1817,21 @@ class GlasbaStoritev : Service() {
             if (trenutna()?.id == id && p.playerError != null && (p.hasNextMediaItem() || vrstaImaNaslednjo())) p.prepare()
         }
 
+        /**
+         * Uporabnik je sam izbral datoteko seznama: pomocnike zanjo vprasamo znova (prej so bili lahko samo zasedeni). Po napaki
+         * prejsnje je predvajalnik ustavljen in izbrane sam ne nalozi (26. 12. 2026: Naprej med cakanjem na pomocnika).
+         * false = iskanje pomocnika zanjo ze tece, nov poskus tu bi ga samo zmotil z napako.
+         */
+        private fun poIzbiriVVrsti(): Boolean {
+            val id = trenutna()?.id ?: return true
+            if (naZvocniku()) return true
+            if (PredvajanjeActivity.rocnaIzbira(id)) return false
+            brezPomoci -= id
+            primerek?.zaporedneNapake = 0
+            predvajalnik?.let { if (it.playerError != null) it.prepare() }
+            return true
+        }
+
         /** Odlozeni seznam nadaljuje [korak] naprej ali nazaj; false = ga ni ali tja ne pelje. */
         private fun odlozenNa(ctx: Context, korak: Int): Boolean {
             val o = odlozen ?: return false
@@ -1925,9 +1948,12 @@ class GlasbaStoritev : Service() {
             else -> PlaybackState.STATE_PLAYING
         }
 
-        fun polozajMs(): Long = if (naZvocniku()) Zvocniki.polozaj() else predvajalnik?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        /** Tok pomocnika, ki igra tu: tece od zamika in trajanja sam ne pove. */
+        private fun tokTu(): SprotnaPomoc.Tok? = trenutna()?.let { SprotnaPomoc.tokZa(it) }
 
-        fun trajanjeMs(): Long = if (naZvocniku()) Zvocniki.stanje.trajanjeMs else predvajalnik?.duration?.takeIf { it > 0 } ?: 0L
+        fun polozajMs(): Long = if (naZvocniku()) Zvocniki.polozaj() else (tokTu()?.zamikMs ?: 0L) + (predvajalnik?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+
+        fun trajanjeMs(): Long = if (naZvocniku()) Zvocniki.stanje.trajanjeMs else tokTu()?.trajanjeMs?.takeIf { it > 0 } ?: predvajalnik?.duration?.takeIf { it > 0 } ?: 0L
 
         /**
          * Po predvajanju na zvocniku predvajalnik te naprave stoji (ne nalaga), dokler ga uporabnik spet ne potrebuje:
@@ -2006,10 +2032,12 @@ class GlasbaStoritev : Service() {
          */
         fun vZivo(): Boolean {
             val p = predvajalnik ?: return false
-            val sk = trenutna()
+            val tok = tokTu()
+            val sk = tok?.izvirnik ?: trenutna()
             return OsPravila.prikazVZivo(p.isCurrentMediaItemLive, p.isCurrentMediaItemDynamic,
                 sk != null && (sk.radio || sk.id.startsWith("tv:") || Stremio.jeVZivo(sk) || IptvSeznami.jeKanal(sk)),
-                nadomestnoOkno(p))
+                nadomestnoOkno(p), // Usenet prek pomocnika trajanja ne pozna, kanal pa nikoli ni.
+                posnetek = tok != null && (tok.usenet != null || tok.trajanjeMs > 0))
         }
 
         /** Ali je trenutno okno se nadomestno (Media3 ga pred pripravo vira oznaci kot dinamicno). Klic z glavne niti. */
@@ -2022,7 +2050,10 @@ class GlasbaStoritev : Service() {
         /** Skok (zaslon, seja sistema, ukaz daljinca): v zivo in pri neprevijalnem posnetku ga ni (pregled C5). */
         fun skoci(ms: Long) {
             if (vZivo()) return
-            if (naZvocniku()) Zvocniki.skoci(ms) else predvajalnik?.let { if (it.isCurrentMediaItemSeekable) it.seekTo(ms) }
+            val s = primerek
+            if (naZvocniku()) Zvocniki.skoci(ms)
+            else if (s != null && tokTu() != null) { if (!PredvajanjeActivity.skociVToku(ms)) s.skociVToku(ms) }
+            else predvajalnik?.let { if (it.isCurrentMediaItemSeekable) it.seekTo(ms) }
         }
 
         /** Hitrost za sejo sistema: dokler zvok na zvocniku se ne tece (zagon, pristajanje po preskoku), cas stoji. */
@@ -2042,8 +2073,9 @@ class GlasbaStoritev : Service() {
             val p = predvajalnik ?: return
             if (indeks !in 0 until p.mediaItemCount) return
             p.seekTo(indeks, 0L)
+            val nalozi = poIzbiriVVrsti()
             val s = primerek
-            if (s != null && naZvocniku()) s.poPremikuVVrsti() else { zbudiPredvajalnik(); p.play() }
+            if (s != null && naZvocniku()) s.poPremikuVVrsti() else { if (nalozi) zbudiPredvajalnik(); p.play() }
         }
 
         /**
@@ -2129,7 +2161,7 @@ class GlasbaStoritev : Service() {
             if (s != null && odlozenNa(s, 1)) return
             if (s != null && spletnaVrsta.size > spletniIndeks + 1) s.zacniElement(spletniIndeks + 1)
             // Na zvocniku: med premorom se naslednja samo nalozi (kot na tej napravi ostane premor).
-            else if (predvajalnik?.hasNextMediaItem() == true) predvajalnik?.let { it.seekToNextMediaItem(); s?.poPremikuVVrsti(false, !naZvocniku() || Zvocniki.stanje.zeliIgrati) }
+            else if (predvajalnik?.hasNextMediaItem() == true) predvajalnik?.let { it.seekToNextMediaItem(); poIzbiriVVrsti(); s?.poPremikuVVrsti(false, !naZvocniku() || Zvocniki.stanje.zeliIgrati) }
             // Zadnja skladba z YouTuba: Naprej nadaljuje s samodejnim mixom (lastnik 27. 10. 2026).
             else s?.nadaljujZMixom(koncajBrez = false)
         }
@@ -2154,12 +2186,12 @@ class GlasbaStoritev : Service() {
             }
             // Tok pomocnika tece od zamika: steje mesto v posnetku, zacetek posnetka pa pred zamikom da samo nov tok.
             val zamik = trenutna()?.let { SprotnaPomoc.tokZa(it) }?.zamikMs ?: 0L
-            fun naZacetek() { if (s != null && zamik > 0L) SprotnaPomoc.previj(s, 0L, {}, {}) else p?.seekTo(0) }
+            fun naZacetek() { if (s != null && zamik > 0L) SprotnaPomoc.previj(s, 0L, {}, {}) else { p?.seekTo(0); if (p?.playerError != null) poIzbiriVVrsti() } }
             if (zamik + (p?.currentPosition ?: 0L) > 5000) { naZacetek(); return }
             if (s != null && odlozenNa(s, -1)) return
             if (s != null && spletnaVrsta.isNotEmpty()) {
                 if (spletniIndeks == 0) naZacetek() else s.zacniElement(spletniIndeks - 1)
-            } else p?.let { if (!it.hasPreviousMediaItem()) naZacetek() else it.seekToPreviousMediaItem() }
+            } else p?.let { if (!it.hasPreviousMediaItem()) naZacetek() else { it.seekToPreviousMediaItem(); poIzbiriVVrsti() } }
         }
 
         /** Mesto v seznamu predvajanja (1-based) in dolzina, kadar igra seznam posnetkov; sicer null. */

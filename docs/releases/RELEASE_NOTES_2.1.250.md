@@ -10,6 +10,9 @@
 ### Pretvarjanje na drugi napravi (Safeer Link)
 - Seznam predvajanja se po pretvorjenem posnetku nadaljuje z naslednjim.
 - Datoteke, ki je naprava ne zna predvajati, seznam ne preskoči več takoj: najprej poišče napravo, ki jo zna pretvoriti.
+- »Naprej«, »Nazaj« in izbira v vrsti delujejo tudi, medtem ko Safeer išče napravo za pretvorbo. Datoteko, ki jo izbereš znova, Safeer znova poskusi pretvoriti.
+- Če povezava Link za trenutek zastane, Safeer naprave vpraša znova in ne javi takoj, da pomoči ni.
+- Film, ki ga pretvarja druga naprava, ni več označen »V živo«: ima drsnik, čas in previjanje.
 - Če je računalnik takrat zaseden, Safeer to pove in ga do eno minuto sprašuje znova, namesto da posnetek takoj preskoči.
 - Če med iskanjem pomoči odideš z zaslona predvajanja, se posnetek ne začne več sam v ozadju. Ko se vrneš, Safeer iskanje nadaljuje.
 - Film z zvokom Dolby TrueHD ali DTS, ki ga naprava ne podpira, najprej prevzame računalnik, ne telefon.

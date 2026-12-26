@@ -1026,6 +1026,16 @@ class PredvajanjeActivity : OsActivity() {
             val a = instanca?.get()?.takeIf { odprt && !it.isFinishing } ?: return
             GlasbaStoritev.predvajalnik?.playerError?.let { a.obNapaki(it, ciljMs) }
         }
+        /** Skok iz seje sistema ali z druge naprave: odprt zaslon ga izvede sam (cilj, kazalnik). false = zaslona ni. */
+        fun skociVToku(ms: Long): Boolean = instanca?.get()?.takeIf { odprt && !it.isFinishing }?.skociNa(ms) ?: false
+        /** Uporabnik je sam izbral [id] v vrsti: tudi ze preverjeno vprasamo znova. true = iskanje zanjo ze tece. */
+        fun rocnaIzbira(id: String): Boolean {
+            val a = instanca?.get()?.takeIf { odprt && !it.isFinishing } ?: return false
+            if (a.isceZa == (id to GlasbaStoritev.mestoVrste(id))) return true
+            a.sprotnoPreverjeno = ""
+            GlasbaStoritev.predvajalnik?.let { if (it.playerError == null) a.preveriSledi(it.currentTracks) }
+            return false
+        }
         /** Zaslon »Pripravljam«, ki ga je uporabnik zapustil (ne zaprl), ob vrnitvi pozene [znova]. */
         fun obVrnitviVPripravo(znova: () -> Unit) { instanca?.get()?.let { if (it.pripravljamNaslov != null && !it.isFinishing) it.prekinjenaPriprava = znova } }
         /** [potem]: izvede se, ko se zaslon z napako zapre; brez zaslona v pripravi takoj (pregled 5. 11. 2026, 8). */
@@ -1235,9 +1245,7 @@ class PredvajanjeActivity : OsActivity() {
         val igra = GlasbaStoritev.igra()          // ta naprava ali zvocnik v omrezju
         // Naloga 104: radio in kanal v zivo - »V zivo« namesto drsnika in casa, brez -10/+10 s.
         val sk = GlasbaStoritev.trenutna()
-        val vZivo = OsPravila.prikazVZivo(p.isCurrentMediaItemLive, p.isCurrentMediaItemDynamic,
-            sk != null && (sk.radio || sk.id.startsWith("tv:") || Stremio.jeVZivo(sk) || IptvSeznami.jeKanal(sk)),
-            GlasbaStoritev.nadomestnoOkno(p))
+        val vZivo = GlasbaStoritev.vZivo()
         val vidno = if (vZivo) View.GONE else View.VISIBLE
         if (potek.visibility != vidno) { potek.visibility = vidno; gumbNazaj10?.visibility = vidno; gumbNaprej10?.visibility = vidno }
         cas.text = (if (igra) "▶  " else "❚❚  ") + when {
@@ -2362,8 +2370,7 @@ class PredvajanjeActivity : OsActivity() {
         val kljuc = kljucPosnetka(sk) + "|" + vklop
         if (kljuc != preskokZa) {
             preskokZa = kljuc; preskokOdseki = emptyList(); preskokKoncani.clear(); preskokPrikazano.clear(); preskokCaka = null; skrijPreskok()
-            val vZivo = OsPravila.prikazVZivo(p.isCurrentMediaItemLive, p.isCurrentMediaItemDynamic,
-                sk.radio || sk.id.startsWith("tv:") || Stremio.jeVZivo(sk) || IptvSeznami.jeKanal(sk), GlasbaStoritev.nadomestnoOkno(p))
+            val vZivo = GlasbaStoritev.vZivo()
             val naslov = PreskokPravila.poizvedba(vklop, sk.video, vZivo, sk.imdbId, sk.season, sk.episode)
             val ref = java.lang.ref.WeakReference(this)
             if (naslov != null) TheIntroDb.pridobi(naslov) { odseki ->
@@ -2640,7 +2647,7 @@ class PredvajanjeActivity : OsActivity() {
             if (kljuc != naslednjaZa) ponastaviNaslednjo(kljuc)
             if (pripravljamNaslov != null) return
             val ep = SerijePravila.epizodaZaNadaljevanje(Stremio.razstavi(sk)?.second, sk.season, sk.episode, sk.naslov)
-            val vZivo = p.isCurrentMediaItemLive || Stremio.jeVZivo(sk)
+            val vZivo = p.isCurrentMediaItemLive && SprotnaPomoc.tokZa(sk) == null || Stremio.jeVZivo(sk)
             if (ep == null || !NaslednjaEpizodaPravila.jeEpizoda(sk.video, vZivo, ep.second) || PreizkusPravila.jePreizkus(sk.id)) return
             val (polozaj, trajanje) = polozajInTrajanje(p)
             if (epizodaTu?.first !== sk) epizodaTu = Triple(sk, ep.first, ep.second)
@@ -2721,7 +2728,7 @@ class PredvajanjeActivity : OsActivity() {
         }
         val sk = GlasbaStoritev.trenutna() ?: return
         val ep = SerijePravila.epizodaZaNadaljevanje(Stremio.razstavi(sk)?.second, sk.season, sk.episode, sk.naslov) ?: return
-        val vZivo = p.isCurrentMediaItemLive || Stremio.jeVZivo(sk)
+        val vZivo = p.isCurrentMediaItemLive && SprotnaPomoc.tokZa(sk) == null || Stremio.jeVZivo(sk)
         if (!NaslednjaEpizodaPravila.jeEpizoda(sk.video, vZivo, ep.second) || PreizkusPravila.jePreizkus(sk.id)) return
         val (polozaj, trajanje) = polozajInTrajanje(p)
         val kljuc = kljucPosnetka(sk)

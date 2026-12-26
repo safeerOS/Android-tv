@@ -70,9 +70,12 @@ object SprotnaPomocPravila {
     /** S poizvedbami vred priblizno minuta. */
     const val PREMOR_MS = 10_000L
     const val NAJVEC_POSKUSOV = 5
+    /** Nihce ni odgovoril: mrtvo povezavo s srediscem Link zazna sele po 15 s (WP28 S 26. 12. 2026), dlje pa ne cakamo zaman. */
+    const val NAJVEC_MOLKOV = 2
 
     /** Nihce ni prevzel, a kdo je samo zacasno zaseden. Brez znanega [mesto] ne: pozen tok bi zacel igrati sam od sebe. */
-    fun vprasajZnova(zaseden: Boolean, poskus: Int, mesto: Int?): Boolean = zaseden && poskus < NAJVEC_POSKUSOV && mesto != null
+    fun vprasajZnova(zaseden: Boolean, poskus: Int, mesto: Int?, molk: Boolean = false): Boolean =
+        mesto != null && (zaseden && poskus < NAJVEC_POSKUSOV || molk && poskus < NAJVEC_MOLKOV)
 
     /**
      * Seznam ob datoteki, ki je ta naprava ne zna predvajati: pred preskokom na naslednjo pocaka, da odprt zaslon vprasa

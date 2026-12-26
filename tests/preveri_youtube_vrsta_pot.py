@@ -86,7 +86,8 @@ preveri("pomocnik: zaseden racunalnik ni dokoncna zavrnitev - cez premor vprasa 
         and "naZavrnitev(n, ZDOMA)" in sp and "n.id !in zdoma" in pp)
 preveri("pomocnik: zamenjano ali opusceno iskanje se ne nadaljuje (vsako novo iskanje razveljavi prejsnje)",
         "fun velja() = st == iskanje.get() && GlasbaStoritev.naMestuVrste(mesto)" in sp and "if (!namera.velja()) { naKonec(Izid.ZAMENJANO); return }" in pp
-        and sp.count("if (!namera.velja())") == 4)
+        and sp.count("if (!namera.velja())") == 4
+        and "if (izid == Izid.NIHCE && !namera.velja()) naKonec(Izid.ZAMENJANO)" in pp)
 preveri("pomocnik: brez zaslona predvajanja se pozen tok ne zacne sam, iskanje pocaka na vrnitev",
         "if (izid == Izid.NIHCE && namera.brezZaslona()) naKonec(Izid.ODSEL)" in pp
         and 0 < pp.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }") < pp.find("if (!link.povezan)")
@@ -245,5 +246,26 @@ preveri("izpad povezave: ponovitev na mestu pred preskokom", 0 <= g.find("Youtub
 preveri("znak zavrnitve: znanoNe bere zavrnitev vseh in te skladbe", "znak.velja(" in yz and "(if (hls) znakHls else znak).zavrni(" in yz)
 preveri("zavrnjen neposredni naslov se v razresiDoma ne ponovi (zanka)", re.search(r"fun razresiDoma\(.*?takeIf \{ !slika && !znak\.velja\(", yz, re.S) is not None)
 preveri("uspesno predvajanje ponastavi stevec zavrnitev", "(if (hls) znakHls else znak).uspeh()" in yz and re.search(r"if \(isPlaying\) \{ zacelo = true; trenutna\(\)\?\.let \{ YoutubeZvok\.tokUspel\(it, jeHls\(it\)\)", g) is not None)
+# WP28 S 26. 12. 2026: Naprej med cakanjem na pomocnika je datoteko izbral, nalozil pa je ni (predvajalnik po napaki ostane IDLE).
+def telo(ime, do):
+    return g[g.index(f"fun {ime}("):g.index(do, g.index(f"fun {ime}("))]
+preveri("Naprej in Prejsnja po napaki datoteko nalozita",
+        re.search(r"it\.seekToNextMediaItem\(\); poIzbiriVVrsti\(\)", telo("naslednjaTu", "fun prejsnja()")) is not None
+        and re.search(r"it\.seekToPreviousMediaItem\(\); poIzbiriVVrsti\(\)", telo("prejsnjaTu", "fun mestoVVrsti")) is not None
+        and "p?.seekTo(0); if (p?.playerError != null) poIzbiriVVrsti()" in telo("prejsnjaTu", "fun mestoVVrsti")
+        and "playerError != null" in g[g.find("private fun poIzbiriVVrsti("):][:700])
+pa_zivo = koda("PredvajanjeActivity.kt")
+preveri("pomocnik: tok filma ni v zivo (drsnik, previjanje, naslednja epizoda)",
+        "posnetek = tok != null && (tok.usenet != null || tok.trajanjeMs > 0))" in g and "OsPravila.prikazVZivo(" not in pa_zivo
+        and pa_zivo.count("p.isCurrentMediaItemLive && SprotnaPomoc.tokZa(sk) == null || Stremio.jeVZivo(sk)") == 2)
+preveri("pomocnik: seja sistema, mini predvajalnik in daljinec poznajo zamik in trajanje izvirnika",
+        "zamikMs" in telo("polozajMs", "fun trajanjeMs()") and "trajanjeMs?.takeIf" in telo("trajanjeMs", "private fun zbudiPredvajalnik")
+        and "PredvajanjeActivity.skociVToku(ms)) s.skociVToku(ms)" in telo("skoci", "fun zvocnikImaNadaljevanje")
+        and re.search(r"previjTok = Runnable \{[^\n]*== tokTu\(\)\?\.izvirnik\?\.id\b[^\n]*SprotnaPomoc\.previj\(", g) is not None)
+preveri("rocna izbira zacne steti napake znova", "zaporedneNapake = 0" in g[g.find("private fun poIzbiriVVrsti("):][:900])
+preveri("pomocnik: molk vseh naprav ni zavrnitev", "if (!odgovor) molk = true" in pp and "molk = poskus > 0; koncaj(Izid.NIHCE)" in pp and "namera.mesto, molk)" in pp)
+preveri("rocno izbrana datoteka pomocnike vprasa znova", "poIzbiriVVrsti()" in telo("predvajajIzVrste", "fun naZvocnik(")
+        and "PredvajanjeActivity.rocnaIzbira(id)" in g and re.search(r"fun rocnaIzbira\(.*?isceZa == .*?sprotnoPreverjeno = \"\".*?preveriSledi\(", koda("PredvajanjeActivity.kt"), re.S) is not None
+        and "brezPomoci -= " in g[g.find("private fun poIzbiriVVrsti("):][:700])
 print("VSE OK" if napak == 0 else f"NAPAK: {napak}")
 sys.exit(1 if napak else 0)
