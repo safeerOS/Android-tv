@@ -8,6 +8,7 @@
     <string name="os_mediji_naprej_10">Naprej 10 s</string>
     <string name="os_mediji_zvocna_sled">Zvočna sled</string>
     <string name="os_mediji_zvocna_sled_st">Zvok %1$d</string>
+    <string name="os_mediji_zvocna_sled_izvirnik">%1$s (izvirnik)</string>
     <string name="os_mediji_slika_v_sliki">Slika v sliki</string>
     <string name="os_mediji_nazaj_v_knjiznico">Nazaj v knjižnico</string>
 </resources>

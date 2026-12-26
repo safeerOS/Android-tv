@@ -30,6 +30,11 @@ object ZvocneSledi {
 
     fun ime(a: Activity, g: Tracks.Group, i: Int, k: Int): String {
         val f = g.getTrackFormat(i)
+        if (YoutubeZvokPravila.jeImeSledi(f.label) && !f.language.isNullOrBlank()) {
+            val jezikNaprave = a.resources.configuration.locales[0]
+            val jezik = java.util.Locale.forLanguageTag(f.language!!).getDisplayName(jezikNaprave).replaceFirstChar { it.titlecase(jezikNaprave) }
+            return if (YoutubeZvokPravila.jeIzvirnik(f.label)) a.getString(R.string.os_mediji_zvocna_sled_izvirnik, jezik) else jezik
+        }
         // Jezik ali ime sledi, kanali in zapis (»Angleščina · 5.1 · Dolby Atmos«): uporabnik ve, katero sled izbira.
         // Naloga 104: s kakovostjo (»AAC 128 kb/s«), da se sledi istega jezika in zapisa razlocijo.
         return ZvokPravila.opisSledi(f.label?.ifBlank { null } ?: Podnapisi.imeJezika(a, f.language.orEmpty()),
@@ -39,11 +44,20 @@ object ZvocneSledi {
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
         val posnetki = posnetki(p)
         if (posnetki.size < 2 || !imaIzbiro(p)) return
-        val imena = posnetki.mapIndexed { k, (g, i) -> ime(a, g, i, k) }
-        val trenutni = posnetki.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+        val skupine = posnetki.map { it.first }.distinct()
+        val vrstice = ZvokPravila.vrsticeSledi(posnetki.mapIndexed { k, (g, i) ->
+            val f = g.getTrackFormat(i)
+            // Zvok HLS nima bitne hitrosti: kakovost stopnjuje stevilka skupine v oznaki (»234:English - original«).
+            val kakovost = f.bitrate.takeIf { it > 0 } ?: f.id?.substringBefore(':')?.toIntOrNull() ?: -1
+            ZvokPravila.Vrstica(k, skupine.indexOf(g), ime(a, g, i, k), kakovost, YoutubeZvokPravila.jeIzvirnik(f.label))
+        }, a.resources.configuration.locales[0])
+        val igra = posnetki.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+        // Igra lahko druga kakovost iste sledi, kot je v vrstici.
+        val trenutni = vrstice.indexOfFirst { it.indeks == igra }.takeIf { it >= 0 }
+            ?: vrstice.indexOfFirst { igra >= 0 && it.skupina == skupine.indexOf(posnetki[igra].first) }
         AlertDialog.Builder(a).setTitle(R.string.os_mediji_zvocna_sled)
-            .setSingleChoiceItems(imena.toTypedArray(), trenutni) { d, k ->
-                val (g, i) = posnetki[k]
+            .setSingleChoiceItems(vrstice.map { it.ime }.toTypedArray(), trenutni) { d, k ->
+                val (g, i) = posnetki[vrstice[k].indeks]
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
                     .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))

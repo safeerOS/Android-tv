@@ -8,6 +8,7 @@
     <string name="os_mediji_naprej_10">Adelante 10 s</string>
     <string name="os_mediji_zvocna_sled">Pista de audio</string>
     <string name="os_mediji_zvocna_sled_st">Audio %1$d</string>
+    <string name="os_mediji_zvocna_sled_izvirnik">%1$s (original)</string>
     <string name="os_mediji_slika_v_sliki">Imagen en imagen</string>
     <string name="os_mediji_nazaj_v_knjiznico">Volver a la biblioteca</string>
 </resources>

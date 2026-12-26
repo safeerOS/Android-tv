@@ -182,7 +182,12 @@ object YoutubeZvokPravila {
      * ima vse sledi DEFAULT=NO, izvirnik pove samo ime (»English - original«; izmerjeno 26. 12. 2026).
      */
     fun jezikIzvirnika(sledi: List<Pair<String?, String?>>): String? =
-        sledi.firstOrNull { it.first?.endsWith(IZVIRNIK) == true && !it.second.isNullOrBlank() }?.second
+        sledi.firstOrNull { jeIzvirnik(it.first) && !it.second.isNullOrBlank() }?.second
+
+    fun jeIzvirnik(ime: String?): Boolean = ime?.endsWith(IZVIRNIK) == true
+
+    /** Ime sledi je YouTubovo (»العربية - dubbed«): v izbiri ga nadomesti ime jezika v jeziku naprave. */
+    fun jeImeSledi(ime: String?): Boolean = jeIzvirnik(ime) || ime?.endsWith(" - dubbed") == true || ime?.endsWith(" - dubbed-auto") == true
 
     /**
      * Naslov zvocne sledi iz glavnega seznama: glasba ne prenasa slike. Najprej izvirna sled, nato privzeta, nato najvisja

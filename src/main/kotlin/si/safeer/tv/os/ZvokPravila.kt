@@ -163,4 +163,18 @@ object ZvokPravila {
      * predvajalnik izbere sam (najboljso za napravo in povezavo) in gumba ne pokazemo.
      */
     fun imaIzbiroSledi(kljuci: List<String>): Boolean = kljuci.size > 1 && kljuci.distinct().size > 1
+
+    /** Vrstica izbire sledi; [skupina]: ista sled v vec kakovostih, [kakovost]: vecja je boljsa. */
+    data class Vrstica(val indeks: Int, val skupina: Int, val ime: String, val kakovost: Int, val izvirnik: Boolean)
+
+    /**
+     * Posnetek z oznacenim izvirnikom (YouTube) ima lahko 26 jezikov v dveh kakovostih in izvirnik na dnu: vsako sled
+     * pokazemo enkrat (najboljsa kakovost, sicer zadnja nasteta), izvirnik prvi, ostale po abecedi. Drugi viri nespremenjeno.
+     */
+    fun vrsticeSledi(vse: List<Vrstica>, jezik: java.util.Locale): List<Vrstica> {
+        if (vse.none { it.izvirnik }) return vse
+        val abeceda = java.text.Collator.getInstance(jezik)
+        return vse.groupBy { it.skupina }.values.map { s -> s.maxWith(compareBy({ it.kakovost }, { it.indeks })) }
+            .sortedWith(compareBy<Vrstica> { !it.izvirnik }.thenComparator { a, b -> abeceda.compare(a.ime, b.ime) })
+    }
 }

@@ -100,5 +100,12 @@ fun main() {
     check(z.imaIzbiroSledi(listOf(aac, z.kljucSledi(null, 6, "audio/ac3"))))
     check(!z.imaIzbiroSledi(listOf(aac)))
     check(!z.imaIzbiroSledi(listOf(z.kljucSledi("EN", 2, "audio/mp4a-latm"), z.kljucSledi("en ", 2, "AUDIO/MP4A-LATM"))))
+    // 26. 12. 2026: posnetek YouTube s 26 jeziki v dveh kakovostih - vsak jezik enkrat, izvirnik prvi.
+    fun v(i: Int, skupina: Int, ime: String, kakovost: Int = -1, izvirnik: Boolean = false) = ZvokPravila.Vrstica(i, skupina, ime, kakovost, izvirnik)
+    val yt = listOf(v(0, 0, "Slovenščina"), v(1, 0, "Slovenščina"), v(2, 1, "Češčina", 128), v(3, 1, "Češčina", 48),
+        v(4, 2, "Angleščina", izvirnik = true), v(5, 2, "Angleščina", izvirnik = true), v(6, 3, "Danščina"))
+    check(z.vrsticeSledi(yt, java.util.Locale("sl")).map { it.indeks } == listOf(5, 2, 6, 1)) { z.vrsticeSledi(yt, java.util.Locale("sl")) }
+    val film = listOf(v(0, 0, "Nemščina", 64), v(1, 0, "Nemščina", 128), v(2, 1, "Angleščina"))
+    check(z.vrsticeSledi(film, java.util.Locale("sl")) == film) { "brez oznake izvirnika ostane seznam nespremenjen" }
     println("ZvokPravilaTest: OK")
 }
