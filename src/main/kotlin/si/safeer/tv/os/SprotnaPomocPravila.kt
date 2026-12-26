@@ -28,6 +28,35 @@ object SprotnaPomocPravila {
      */
     fun tokKoncan(polozajMs: Long, trajanjeMs: Long): Boolean = trajanjeMs <= 0L || polozajMs >= trajanjeMs - 10_000L
 
+    enum class PoToku { CAKAJ, NAPREJ, KONEC, VPRASAJ }
+
+    /** Tok pomocnika se je koncal: previjanje caka na novega; pred koncem posnetka pove pomocnik, ali je pretvoril vse. */
+    fun poToku(previja: Boolean, polozajMs: Long, trajanjeMs: Long): PoToku = when {
+        previja -> PoToku.CAKAJ
+        tokKoncan(polozajMs, trajanjeMs) -> PoToku.NAPREJ
+        else -> PoToku.VPRASAJ
+    }
+
+    /** Odgovor video.stream_status; [pretvorjen] null = naprava ne odgovori, toka nima ali ukaza ne pozna. */
+    fun poOdgovoru(pretvorjen: Boolean?, napaka: String): PoToku =
+        if (pretvorjen == true && napaka.isBlank()) PoToku.NAPREJ else PoToku.KONEC
+
+    enum class Seznam { ODLOZI, OHRANI, OBNOVI, POCISTI }
+
+    /**
+     * Seznam datotek (iz mape) ob zagonu predvajanja [id]: ko eno prevzame pomocnik, seznam pocaka in se nadaljuje po njej
+     * ali ob vrnitvi na izvirnik. [odlozen] in [trenutni] sta id-ja datoteke cakajocega seznama in tega, kar igra.
+     */
+    fun seznam(id: String, velikost: Int, odlozen: String?, trenutni: String?, velikostTrenutnega: Int): Seznam {
+        val izvirnik = izvirniId(id)
+        return when {
+            velikost != 1 -> Seznam.POCISTI
+            odlozen == izvirnik -> if (id == izvirnik) Seznam.OBNOVI else Seznam.OHRANI
+            id != izvirnik && trenutni == izvirnik && velikostTrenutnega > 1 -> Seznam.ODLOZI
+            else -> Seznam.POCISTI
+        }
+    }
+
     /** Naslov sam nosi skrivnost: nadomestek SkrivniDodatki ali po zgradbi skrivni naslov (dodatek, tok, zeton v poizvedbi). */
     fun skrivnostVNaslovu(zvok: String): Boolean =
         SkrivnostiPravila.jeNadomestek(zvok) || SkrivnostiPravila.jeSkrivenNaslov(zvok) || !SkrivnostiPravila.smeMedVseNaprave(zvok)

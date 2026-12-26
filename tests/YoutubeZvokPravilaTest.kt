@@ -170,8 +170,9 @@ fun main() {
     preveri(YoutubeZvokPravila.izbiraSlediVelja("m94OMx1eBy0", null), "film in serija nespremenjeno")
     // Pomocnik v Linku (naprava slike ne zna prebrati) dobi jezik, ki igra, sicer izvirnik - ne anglescine kot pri filmu.
     val sledi = listOf(Triple("English - dubbed", "en", false), Triple("Espanol - original", "es-419", false), Triple("Deutsch - dubbed", "de", false))
-    preveri(YoutubeZvokPravila.jezikZaPomocnika(sledi) == listOf("es"), "pomocnik: izvirnik, ne anglescina")
+    preveri(YoutubeZvokPravila.jezikZaPomocnika(sledi) == listOf("es-419", "es"), "pomocnik: izvirnik, ne anglescina")
     preveri(YoutubeZvokPravila.jezikZaPomocnika(sledi.map { if (it.second == "de") it.copy(third = true) else it }) == listOf("de"), "pomocnik: rocno izbran jezik ostane")
+    preveri(YoutubeZvokPravila.jezikZaPomocnika(listOf(Triple("Español (Latinoamérica) - dubbed", "es-419", true))) == listOf("es-419", "es"), "pomocnik: razlicica jezika in osnovni jezik za starejse naprave")
     preveri(YoutubeZvokPravila.jezikZaPomocnika(listOf(Triple("Default", null, true))).isEmpty(), "pomocnik: ena sled brez jezika")
     println("YoutubeZvokPravilaTest: OK")
 }

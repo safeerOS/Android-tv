@@ -37,9 +37,21 @@ ob = pa[pa.find("override fun onPlayerError("):pa.find("private var sprotnoPreve
 zv = g[g.find("private fun zapustiVrsto("):]
 preveri("pomocnik: tok posnetka iz vrste vrste ne konca", re.search(r"zapustiVrsto\(idToka: String\) \{\s*val id = SprotnaPomocPravila\.izvirniId\(idToka\)", zv) is not None)
 preveri("pomocnik: odpoved toka ob odprtem zaslonu ne preskoci posnetka", "val resiZaslon = enota != null && SprotnaPomoc.jeSprotniTok(enota) && PredvajanjeActivity.odprt" in g
-        and "val vrstaNaprej = !resiZaslon && spletnaVrsta.size > spletniIndeks + 1" in g and "} else if (vrstaNaprej) {" in g)
+        and "val vrstaNaprej = !resiZaslon && vrstaImaNaslednjo()" in g and "} else if (vrstaNaprej) {" in g)
 pk2 = g[g.find("private fun poKoncu()"):g.find("private var nalagaMix")]
-preveri("pomocnik: prekinjen tok (previjanje) ni konec posnetka", 0 < pk2.find("SprotnaPomoc.previja || !SprotnaPomocPravila.tokKoncan(") < pk2.find("zacniElement(") and "if (!SprotnaPomoc.previja) konec()" in pk2)
+preveri("pomocnik: prekinjen tok (previjanje) ni konec posnetka", 0 < pk2.find("SprotnaPomocPravila.poToku(SprotnaPomoc.previja, ") < pk2.find("zacniElement(") and "SprotnaPomoc.previja || trenutna()" in pk2)
+pr = g[g.find("fun predvajaj(ctx: Context, seznam: List<Jamendo.Skladba>"):g.find("fun osveziKartico")]
+preveri("pomocnik: seznam iz mape pocaka in se obnovi", "SprotnaPomocPravila.seznam(seznam[0].id, seznam.size, o?.id, trenutna()?.id, vrsta.size)" in pr and "o.indeks, streznik)" in pr)
+preveri("pomocnik: seznam iz mape ne prezivi ustavitve ali druge vrste", len(re.findall(r"odlozen = null", g)) == 4)
+preveri("pomocnik: Naprej, Nazaj, konec in napaka poznajo odlozeni seznam", len(re.findall(r"odlozenNa\((?:s|this|this@GlasbaStoritev), -?1\)", g)) == 4)
+preveri("pomocnik: druga datoteka seznama razveljavi pozen tok", re.search(r"onMediaItemTransition\([^)]*\) \{[^}]*?vrsta\.size > 1 && [^\n]*zetonVrste\+\+", g) is not None)
+pt = g[g.find("fun prejsnjaTu()"):g.find("fun prejsnjaTu()") + 2200]
+preveri("pomocnik: Nazaj steje mesto v posnetku, ne v toku", "SprotnaPomoc.tokZa(it) }?.zamikMs" in pt and "SprotnaPomoc.previj(s, 0L" in pt and "if (zamik + (p?.currentPosition ?: 0L) > 5000)" in pt)
+preveri("pomocnik: ponavljaj vse gre po seznamu naprej", re.search(r"MEDIA_ITEM_TRANSITION_REASON_REPEAT && [^\n]*REPEAT_MODE_ALL && !SprotnaPomoc\.previja", g) is not None and "(o.indeks + 1) % o.seznam.size" in g)
+zv = g[g.find("private fun zapustiVrsto"):g.find("private fun zapustiVrsto") + 500]
+preveri("pomocnik: drug posamezen film zavrze pozen tok", re.search(r"spletnaVrsta\.isEmpty\(\)\) \{ if \(id != [^\n]*zetonVrste\+\+", zv) is not None
+        and "trenutna()?.id?.let(SprotnaPomocPravila::izvirniId) == id" in g)
+preveri("pomocnik: vrnitev na izvirnik na istem mestu", 0 < pa.find("GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija") < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)"))
 preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!GlasbaStoritev\.naMestuVrste\(mesto\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@Odgovor\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
 preveri("pomocnik: mesto vrste zajeto ob zacetku iskanja, ne ob prosnji", "mestoVrste(" not in sp[sp.find("private fun prosi("):] and "mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)" in sp[sp.find("fun poskusi("):sp.find("private fun poskusiPovezan(")]
         and 0 < sp.find("val mesto = GlasbaStoritev.mestoVrste(t.izvirnik.id)") < sp.find("koPovezan(link, 4_000)", sp.find("fun previj(")))

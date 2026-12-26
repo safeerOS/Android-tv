@@ -11,6 +11,12 @@ package si.safeer.tv.link
  * predpona NAT64 64:ff9b:1::/48, RFC 8215 - kot SondaVeriga.zasebenCilj; pregled 6. 11. 2026, P4).
  */
 object PretokPravila {
+    private val JEZIK = Regex("[a-z]{2,3}(-[a-z0-9]{2,8}){0,2}")
+
+    /** audio_langs iz zahteve: najvec 4 oznake jezika (en, slv, es-419, zh-Hans); drugo zavrzemo. */
+    fun jezikiZvoka(polje: List<String>): List<String> =
+        polje.take(4).map { it.trim().lowercase() }.filter { JEZIK.matches(it) }.distinct()
+
     private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
 
     /** Ali je ime gostitelja ta naprava sama (localhost in *.localhost, kot RFC 6761). */

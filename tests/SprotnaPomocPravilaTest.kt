@@ -43,6 +43,33 @@ fun main() {
     preveriEnako("tok, ustavljen sredi posnetka, ni konec", false, P.tokKoncan(60_000, 300_000))
     preveriEnako("tok pri koncu posnetka je konec", true, P.tokKoncan(298_000, 300_000))
     preveriEnako("neznano trajanje: konec", true, P.tokKoncan(60_000, 0))
+    // 26. 12. 2026: konec toka - stanje x dogodek. Trajanje vira je lahko napacno, zato o koncu odloci pomocnik.
+    val N = SprotnaPomocPravila.PoToku.NAPREJ; val K = SprotnaPomocPravila.PoToku.KONEC; val C = SprotnaPomocPravila.PoToku.CAKAJ; val V = SprotnaPomocPravila.PoToku.VPRASAJ
+    for ((opis, pric, dob) in listOf(
+        Triple("previjanje sredi", C, P.poToku(true, 60_000, 300_000)),
+        Triple("previjanje pri koncu", C, P.poToku(true, 299_000, 300_000)),
+        Triple("previjanje, trajanje neznano", C, P.poToku(true, 60_000, 0)),
+        Triple("pri koncu", N, P.poToku(false, 299_000, 300_000)),
+        Triple("trajanje neznano", N, P.poToku(false, 60_000, 0)),
+        Triple("pred koncem: vprasaj", V, P.poToku(false, 60_000, 300_000))))
+        preveriEnako("konec toka: $opis", pric, dob)
+    for ((opis, pric, dob) in listOf(
+        Triple("pretvorjen do konca (trajanje vira je napacno)", N, P.poOdgovoru(true, "")),
+        Triple("pomocnik javi napako", K, P.poOdgovoru(true, "napaka")),
+        Triple("se pretvarja (obstal)", K, P.poOdgovoru(false, "")),
+        Triple("ni odgovora ali toka", K, P.poOdgovoru(null, ""))))
+        preveriEnako("odgovor pomocnika: $opis", pric, dob)
+    // Seznam datotek iz mape, dokler eno od njih predvaja pomocnik.
+    val S = SprotnaPomocPravila.Seznam.ODLOZI; val O = SprotnaPomocPravila.Seznam.OHRANI; val B = SprotnaPomocPravila.Seznam.OBNOVI; val X = SprotnaPomocPravila.Seznam.POCISTI
+    for ((opis, pric, dob) in listOf(
+        Triple("pomocnik prevzame datoteko iz seznama", S, P.seznam("b#live", 1, null, "b", 3)),
+        Triple("nov tok iste datoteke (previjanje)", O, P.seznam("b#live", 1, "b", "b#live", 1)),
+        Triple("vrnitev na izvirnik", B, P.seznam("b", 1, "b", "b#live", 1)),
+        Triple("drug posamezen posnetek", X, P.seznam("x", 1, "b", "b#live", 1)),
+        Triple("nov seznam", X, P.seznam("b", 3, "b", "b#live", 1)),
+        Triple("pomocnik za posamezen film", X, P.seznam("f#live", 1, null, "f", 1)),
+        Triple("pomocnik za drug posnetek kot igra", X, P.seznam("x#live", 1, null, "b", 3))))
+        preveriEnako("seznam: $opis", pric, dob)
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("Vse v redu.")
 }

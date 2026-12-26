@@ -355,6 +355,7 @@ class PredvajanjeActivity : OsActivity() {
                         if (!GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread
                         if (uspeh) { izvirnikSprotnega = izvirnik; return@runOnUiThread }
                         izvajalec.text = izvirnik.izvajalec
+                        GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija
                         GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik), 0, streznik)
                     } })
             } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id != sprotnoPreverjeno) {

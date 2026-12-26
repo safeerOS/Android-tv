@@ -56,6 +56,8 @@ object Pretok {
         /** Zapre odjemalca vira (PretokVir.Tovarna) - ob koncu, napaki ali ustavitvi (P5). */
         @Volatile var zapriVir: (() -> Unit)? = null
         @Volatile var koncano = false
+        /** Pretvorjen do konca vira; [koncano] velja tudi za ustavljen tok. */
+        @Volatile var cel = false
         @Volatile var napaka = ""
         @Volatile var zadnjiBralec = System.currentTimeMillis()
         @Volatile var bralcev = 0
@@ -67,13 +69,6 @@ object Pretok {
     @Volatile private var zadnjaRezerva = -1L
     private val tokovi = ConcurrentHashMap<String, Tok>()
     private val glavna = Handler(Looper.getMainLooper())
-
-    /** audio_langs iz zahteve: najvec 4 kode ISO 639 (2-3 crke); drugo zavrzemo. */
-    internal fun jezikiZvoka(polje: org.json.JSONArray?): List<String> {
-        if (polje == null) return emptyList()
-        return (0 until minOf(polje.length(), 4)).map { polje.optString(it).trim().lowercase() }
-            .filter { it.length in 2..3 && it.all { z -> z in 'a'..'z' } }.distinct()
-    }
 
     // Pregled 10. 11. 2026 (4.1): v dnevniku je tok oznacen z zadnjimi znaki svoje nakljucne oznake, ne z imenom datoteke.
     fun zacni(context: Context, p: JSONObject, posiljatelj: String): Daljinec.Izid {
@@ -91,7 +86,7 @@ object Pretok {
         val mime = p.optString("mime"); val w = p.optInt("width"); val h = p.optInt("height")
         val glave = glaveZahteve(p.optJSONObject("headers"))
         // Jezik zvocne sledi, ki ga gledalec zeli (lastnik, 11. 10. 2026: pretvorba je vzela privzeto, ne angleske).
-        val jeziki = jezikiZvoka(p.optJSONArray("audio_langs"))
+        val jeziki = PretokPravila.jezikiZvoka(p.optJSONArray("audio_langs")?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty())
         if (mime.startsWith("video/") && w > 0 && h > 0 && !znaDekodirati(MediaFormat.createVideoFormat(mime, w, h)))
             return Daljinec.Izid(false, "Naprava tega videa ne zna prebrati", koda = "ne_zna_dekodirati")
         val pomoc = Zmogljivost.porocilo(context).optJSONObject("pomoc")
@@ -149,6 +144,12 @@ object Pretok {
         return Daljinec.Izid(true, "Pretvarjam sproti", JSONObject().put("id", t.id)
             .put("url", streznik.optString("base_url") + "/live/" + t.id)
             .put("fp", streznik.optString("fp")).put("token", streznik.optString("token")))
+    }
+
+    /** Kot Linux link_sprotno.Tok.json: naprava, ki gleda, loci konec posnetka od prekinjenega toka. */
+    fun stanje(id: String): Daljinec.Izid {
+        val t = tokovi[id] ?: return Daljinec.Izid(false, "Ni takega toka", koda = "ni_opravila")
+        return Daljinec.Izid(true, "Stanje toka", JSONObject().put("id", t.id).put("done", t.cel).put("error", t.napaka))
     }
 
     fun ustaviUkaz(id: String): Daljinec.Izid {
@@ -256,7 +257,7 @@ object Pretok {
                 .setMuxerFactory(InAppFragmentedMp4Muxer.Factory(2_000L))
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        Log.i(TAG, "Tok ${t.id.takeLast(6)} koncan (${t.datoteka.length()} B)"); t.koncano = true; t.transformer = null
+                        Log.i(TAG, "Tok ${t.id.takeLast(6)} koncan (${t.datoteka.length()} B)"); t.cel = true; t.koncano = true; t.transformer = null
                         zapriVir(t)
                     }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {

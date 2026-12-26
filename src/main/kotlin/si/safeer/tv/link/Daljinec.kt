@@ -69,7 +69,7 @@ object Daljinec {
         // Grafika: pretvorba videa na napravi z najboljsim strojnim kodirnikom (Pretvorba).
         "video.transcode", "video.status",
         // Sprotno pretvarjanje za napravo, ki videa ne zna predvajati (Pretok).
-        "video.stream", "video.stream_stop",
+        "video.stream", "video.stream_stop", "video.stream_status",
         // "Nadaljuj na drugi napravi": kaj ta naprava predvaja (ali je nazadnje gledala) in kje; pavza, ce cilj tako izbere (Predaja).
         "play.state", "play.stop", "play.offer",
         // »Zahtevaj poln dostop«: prosnja in odgovor v ozjem krogu (os/KrogProsnja).
@@ -227,6 +227,7 @@ object Daljinec {
         if (d == "video.transcode") return Pretvorba.zacni(context, parametri)
         if (d == "video.status") return Pretvorba.stanje(parametri.optString("id"))
         if (d == "video.stream") return Pretok.zacni(context, parametri, parametri.optString(PARAM_POSILJATELJ, ""))
+        if (d == "video.stream_status") return Pretok.stanje(parametri.optString("id"))
         if (d == "video.stream_stop") return Pretok.ustaviUkaz(parametri.optString("id"))
         if (d == si.safeer.tv.os.SeznamiSink.DEJANJE) return Izid(true, "Seznami", si.safeer.tv.os.SeznamiSink.izvoz(context, parametri))
         // Odgovor caka na dodatke, zato ga sprejemnik da z delovne niti (CastReceiverService); na glavni niti ga ni.

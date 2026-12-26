@@ -192,5 +192,45 @@ function stanjeVrha(v) {
     preveri('5 (N-E): okvir brez kljuca: brez znaka', {}, stanjeVrha(v3));
 }
 
+// 6. Posnetek YouTube s sinhronizacijami (26. 12. 2026, izmerjeno na m.youtube.com in /embed/): izvirnik ima v oznaki sledi
+// acont=original. Posrednik ga izbere enkrat na posnetek, samo na YouTubu.
+{
+    const sled = (vrsta, jezik) => ({ id: '251;' + Buffer.from('\n\u0005acont\u0012' + vrsta + '\n\u0004lang\u0012' + jezik, 'latin1').toString('base64').replace(/=+$/, '') });
+    const de = sled('dubbed', 'de'), en = sled('original', 'en');
+    const stran = (gost, sledi, zdaj, vrh) => {
+        const w = okno(vrh, 'https://' + gost); w.location.hostname = gost; w.atob = (s) => Buffer.from(s, 'base64').toString('latin1');
+        const p = { sledi, zdaj, id: 'a', klici: 0, getAvailableAudioTracks() { return this.sledi; }, getAudioTrack() { return this.zdaj; },
+            setAudioTrack(t) { this.klici++; this.zdaj = t; }, getVideoData() { return { video_id: this.id }; } };
+        w.document.getElementById = (i) => (i === 'movie_player' ? p : null);
+        vm.runInContext(JS, w);
+        return { p, tik: () => w.intervali.forEach((f) => { try { f(); } catch (_) {} }) };
+    };
+    for (const [opis, gost, vrh] of [['mobilna stran', 'm.youtube.com', null], ['vgradni predvajalnik', 'www.youtube.com', okno()]]) {
+        const s = stran(gost, [de, en], de, vrh); s.tik();
+        preveri('6: ' + opis + ': sinhronizacija -> izvirnik', [true, 1], [s.p.zdaj === en, s.p.klici]);
+        s.p.zdaj = de; s.tik();
+        preveri('6: ' + opis + ': enkrat na posnetek', 1, s.p.klici);
+        s.p.id = 'b'; s.tik();
+        preveri('6: ' + opis + ': naslednji posnetek spet', 2, s.p.klici);
+    }
+    const ze = stran('m.youtube.com', [de, en], en); ze.tik();
+    preveri('6: izvirnik ze igra: brez preklopa', 0, ze.p.klici);
+    const oglas = stran('m.youtube.com', [de, en], de); let gluh = 2;
+    oglas.p.setAudioTrack = function (t) { this.klici++; if (gluh-- <= 0) this.zdaj = t; };
+    for (let i = 0; i < 5; i++) oglas.tik();
+    preveri('6: preklop med oglasom ne prime: poskusi znova', [true, 3], [oglas.p.zdaj === en, oglas.p.klici]);
+    const nikoli = stran('m.youtube.com', [de, en], de); nikoli.p.setAudioTrack = function () { this.klici++; };
+    for (let i = 0; i < 90; i++) nikoli.tik();
+    preveri('6: preklop nikoli ne prime: neha po minuti', 60, nikoli.p.klici);
+    const pozno = stran('m.youtube.com', [], { id: 'und' }); pozno.tik(); pozno.p.sledi = [de, en]; pozno.tik();
+    preveri('6: sledi pridejo pozneje (po zacetku predvajanja)', [true, 1], [pozno.p.zdaj === en, pozno.p.klici]);
+    const ena = stran('m.youtube.com', [de], de); ena.tik();
+    preveri('6: brez izvirnika med sledmi: nic', 0, ena.p.klici);
+    for (const g of ['primer.test', 'youtube.com.napad.test', 'notyoutube.com']) {
+        const t = stran(g, [de, en], de); t.tik();
+        preveri('6: druga stran (' + g + '): nic', 0, t.p.klici);
+    }
+}
+
 if (padle) { console.log('igralec_posrednik_test: PADLO ' + padle + ' (uspelo ' + stevilo + ')'); process.exit(1); }
 console.log('igralec_posrednik_test: OK (' + stevilo + ')');

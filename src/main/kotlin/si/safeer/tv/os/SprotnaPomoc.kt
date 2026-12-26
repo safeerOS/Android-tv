@@ -155,6 +155,15 @@ object SprotnaPomoc {
         }
     }
 
+    /** Tok se je koncal pred koncem posnetka: ali ga je pomocnik pretvoril do konca (trajanje vira je napacno) ali prekinil. */
+    fun vprasajKonec(ctx: Context, t: Tok, odgovor: (SprotnaPomocPravila.PoToku) -> Unit) {
+        LinkUpravitelj.pridobi(ctx.applicationContext).ukaz(t.pomocnik, "video.stream_status", JSONObject().put("id", t.id), 5_000,
+            LinkOdjemalec.Odgovor { izid, _ ->
+                val d = izid?.optJSONObject("data")
+                odgovor(SprotnaPomocPravila.poOdgovoru(d?.takeIf { it.has("done") }?.optBoolean("done"), d?.optString("error").orEmpty()))
+            })
+    }
+
     /** Ali je naprava [id] v ozjem krogu TE naprave (DostopPravila.OZJI_KROG); napaka = ne. */
     private fun vOzjemKrogu(app: Context, id: String): Boolean = try {
         si.safeer.tv.cast.Dostop.zmoznosti(app, id).containsAll(si.safeer.tv.cast.DostopPravila.OZJI_KROG)

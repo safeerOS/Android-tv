@@ -436,6 +436,8 @@ open class SpletniIgralec protected constructor(
          * sprejme stanje in napako samo z izvora same sebe ali vgradnega predvajalnika ([IZVORI_PREDVAJALNIKA]).
          * Cetrti slepi pregled 5. 11. 2026 (N-E): okvir drugega izvora (predvajalnik na CDN), ki igra, postavi samo cas
          * __safeerOkvirNepreverjenCas in stevila t, d, cas prejema - Kotlin z njimi le odlozi zastoj ([nepreverjeno]).
+         * 26. 12. 2026: YouTube posnetku s sinhronizacijami jezik izbere sam; posrednik enkrat na posnetek vklopi izvirnik (oznaka
+         * sledi nosi acont=original; izmerjeno na m.youtube.com in /embed/). Med oglasom preklop morda ne prime: ponavlja do minute.
          */
         internal const val POSREDNIK_JS = """(function(){'use strict';var Z='__safeerAgent_'+'__SAFEER_NONCE_AGENTA__',K='__SAFEER_KLJUC_AGENTA__';
           try{if(Object.getOwnPropertyDescriptor(window,Z))return;Object.defineProperty(window,Z,{__proto__:null,value:1,writable:false,configurable:false,enumerable:false});}catch(x){return;}
@@ -462,6 +464,11 @@ open class SpletniIgralec protected constructor(
                 s.textContent='html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;background:#000!important;overflow:hidden!important}body>*:not([data-safeer-only-video]){visibility:hidden!important}video[data-safeer-only-video]{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;background:#000!important;z-index:2147483647!important}';}
             }
             for(var i=0;i<window.frames.length;i++){try{window.frames[i].postMessage(d,'*');}catch(x){}}});
+          if(/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname||'')){var IZ='',PV='',PN=0;setInterval(function(){try{
+            var p=document.getElementById('movie_player'),l=p.getAvailableAudioTracks(),v=p.getVideoData().video_id;if(!v||v===IZ||l.length<2)return;
+            var o=function(t){try{return atob((t.id+'').split(';')[1].replace(/-/g,'+').replace(/_/g,'/')).indexOf('original')>=0;}catch(x){return false;}};
+            if(v!==PV){PV=v;PN=0;}
+            var i=l.filter(o)[0];if(i&&!o(p.getAudioTrack())){p.setAudioTrack(i);PN++;}if(!i||PN>=60||o(p.getAudioTrack()))IZ=v;}catch(x){}},1000);}
           if(window.top!==window){setInterval(function(){
             var er=document.querySelector('.ytp-error');if(er&&er.offsetWidth>0){try{window.top.postMessage({safeer:'napaka',k:K},'*');}catch(x){}}
             var m=glavni();if(m){try{window.top.postMessage({safeer:'stanje',k:K,

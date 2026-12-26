@@ -226,6 +226,12 @@ class GlasbaStoritev : Service() {
         p.addAnalyticsListener(HitrostPovezave.poslusalec(this))
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Druga datoteka seznama: pozen tok pomocnika za prejsnjo ne velja vec ([naMestuVrste]).
+                if (vrsta.size > 1 && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)) zetonVrste++
+                // Ponavljaj vse: tok pomocnika je seznam z eno datoteko, zato bi se ponavljala samo ta.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && predvajalnik?.repeatMode == Player.REPEAT_MODE_ALL && !SprotnaPomoc.previja) odlozen?.let { o ->
+                    glavnaNit.post { if (odlozen === o && primerek === this@GlasbaStoritev) predvajaj(this@GlasbaStoritev, o.seznam, (o.indeks + 1) % o.seznam.size, o.streznik) }
+                }
                 // Nedavno predvajano (plosca Safeer Media): shranljive skladbe, postaje in videi - sele, ko res tecejo.
                 // Kanal ali film, ki se ni zacel, ne sodi med »nazadnje predvajano« (izmerjeno 5. 10. 2026: kanal brez
                 // streznika je bil tam z gumbom »Nadaljuj«).
@@ -351,7 +357,7 @@ class GlasbaStoritev : Service() {
                 }
                 // Odpoved toka pomocnika resuje odprt zaslon (naslednji pomocnik, izvirnik): vrsta medtem ne gre naprej.
                 val resiZaslon = enota != null && SprotnaPomoc.jeSprotniTok(enota) && PredvajanjeActivity.odprt
-                val vrstaNaprej = !resiZaslon && spletnaVrsta.size > spletniIndeks + 1
+                val vrstaNaprej = !resiZaslon && vrstaImaNaslednjo()
                 // Pregled TV 242 (B3): izpad povezave sredi skladbe najprej ponovi na istem mestu, sele nato preskok na naslednjo.
                 // Lastnik 21. 11. 2026: tezava s povezavo sredi predvajanja - cez 1 s se predvajalnik znova poveze z ISTIM tokom
                 // na istem mestu, da uporabnik tezave ne opazi. Ce tudi to odpove, sledi drug vir (rezerva, druga izdaja) na istem
@@ -382,7 +388,7 @@ class GlasbaStoritev : Service() {
                     p.seekToNextMediaItem(); p.prepare(); p.play()
                 } else if (vrstaNaprej) {
                     obvesti(getString(R.string.os_media_napaka_naslednja, ime.ifBlank { "?" }))
-                    zacniElement(spletniIndeks + 1)
+                    if (!odlozenNa(this@GlasbaStoritev, 1)) zacniElement(spletniIndeks + 1)
                 } else {
                     // Dnevnik TV 28. 10. 2026 09:08: TV je preklopil na vhod (zaslon predvajanja je odsel, povrsina izgubljena),
                     // dekoder je zato javil napako - to ni okvara vira. Prej je v ozadju zacela druga izdaja in prepisala
@@ -524,6 +530,7 @@ class GlasbaStoritev : Service() {
         preklicPonovitveVZivo()
         prekinjenaPonovitevVZivo = false      // naloga 103 (pregled 102, tocka 3)
         spletnaVrsta = emptyList(); zetonVrste++
+        odlozen = null
         izbir++
         Zvocniki.ustavi {}
         predvajalnik?.stop()
@@ -608,15 +615,28 @@ class GlasbaStoritev : Service() {
     /** Posnetek je pri koncu: v vrsti posnetkov s strani (seznam predvajanja) zacne naslednji, sicer je konec. */
     private fun poKoncu() {
         Log.i("SafeerOsMedia", "poKoncu: indeks=$spletniIndeks vrsta=${spletnaVrsta.size}")
-        val tok = trenutna()?.let { SprotnaPomoc.tokZa(it) }
-        if (tok != null && (SprotnaPomoc.previja || !SprotnaPomocPravila.tokKoncan(tok.zamikMs + (predvajalnik?.currentPosition ?: 0L), tok.trajanjeMs))) {
-            Log.i("SafeerOsMedia", "tok pomocnika prekinjen pred koncem posnetka, previjanje=${SprotnaPomoc.previja}")
-            if (!SprotnaPomoc.previja) konec()
-            return
+        val tok = trenutna()?.let { SprotnaPomoc.tokZa(it) } ?: return naprejPoKoncu()
+        when (SprotnaPomocPravila.poToku(SprotnaPomoc.previja, tok.zamikMs + (predvajalnik?.currentPosition ?: 0L), tok.trajanjeMs)) {
+            SprotnaPomocPravila.PoToku.CAKAJ -> Log.i("SafeerOsMedia", "tok pomocnika koncan med previjanjem: cakam na novega")
+            SprotnaPomocPravila.PoToku.NAPREJ -> naprejPoKoncu()
+            SprotnaPomocPravila.PoToku.KONEC -> konec()
+            SprotnaPomocPravila.PoToku.VPRASAJ -> {
+                val moj = zetonVrste
+                SprotnaPomoc.vprasajKonec(this, tok) { odgovor -> glavnaNit.post {
+                    // Uporabnik je medtem previl, sel naprej ali ustavil.
+                    if (primerek !== this || moj != zetonVrste || SprotnaPomoc.previja || trenutna()?.let { SprotnaPomoc.tokZa(it) } !== tok ||
+                        predvajalnik?.playbackState != Player.STATE_ENDED) return@post
+                    Log.i("SafeerOsMedia", "tok pomocnika koncan pred trajanjem posnetka: $odgovor")
+                    if (odgovor == SprotnaPomocPravila.PoToku.NAPREJ) naprejPoKoncu() else konec()
+                } }
+            }
         }
+    }
+
+    private fun naprejPoKoncu() {
         // Lastnik 27. 10. 2026: stikali »Samodejno naslednja skladba« in »… naprej po koncu albuma« (privzeto vklopljeni).
-        when (MiniPredvajalnikPravila.poKoncuSkladbe(samodejnoNaslednja(this), samodejnoAlbum(this), spletnaVrsta.size > spletniIndeks + 1)) {
-            MiniPredvajalnikPravila.PO_KONCU_NASLEDNJA -> android.os.Handler(mainLooper).post { zacniElement(spletniIndeks + 1) }
+        when (MiniPredvajalnikPravila.poKoncuSkladbe(samodejnoNaslednja(this), samodejnoAlbum(this), vrstaImaNaslednjo())) {
+            MiniPredvajalnikPravila.PO_KONCU_NASLEDNJA -> android.os.Handler(mainLooper).post { if (!odlozenNa(this, 1)) zacniElement(spletniIndeks + 1) }
             MiniPredvajalnikPravila.PO_KONCU_MIX -> if (!nadaljujZMixom(koncajBrez = true)) konec()
             else -> konec()
         }
@@ -1699,7 +1719,7 @@ class GlasbaStoritev : Service() {
         // ostalo »igra« do naslednjega predvajanja (casovnik izklopa med predvajanjem: pregled kanalov se ne bi vec zacel).
         if (primerek === this) igraZadnje = false
         if (primerek === this) primerek = null
-        spletnaVrsta = emptyList(); zetonVrste++
+        spletnaVrsta = emptyList(); zetonVrste++; odlozen = null
         seja?.release(); seja = null
         koncajSplet()
         exo?.release(); exo = null; predvajalnik = null
@@ -1752,8 +1772,25 @@ class GlasbaStoritev : Service() {
         private var trenutniIdVrste = ""
         private var cakajocaVrsta: Pair<List<Jamendo.Skladba>, Int>? = null
 
-        /** Mesto vrste, ce je pri posnetku [id]; null = posnetek ni iz vrste. Za [naMestuVrste] po dolgem iskanju pomocnika. */
-        fun mestoVrste(id: String): Int? = if (spletnaVrsta.getOrNull(spletniIndeks)?.id == id) zetonVrste else null
+        /** Mesto, ce zdaj igra posnetek [id] (v vrsti, seznamu ali sam); null = se ne igra. Za [naMestuVrste] po dolgem iskanju pomocnika. */
+        fun mestoVrste(id: String): Int? = zetonVrste.takeIf {
+            spletnaVrsta.getOrNull(spletniIndeks)?.id == id || odlozen?.id == id || trenutna()?.id?.let(SprotnaPomocPravila::izvirniId) == id }
+
+        /** Seznam datotek, katerega datoteko [indeks] zdaj predvaja pomocnik ([SprotnaPomocPravila.seznam]). */
+        private class Odlozen(val seznam: List<Jamendo.Skladba>, val indeks: Int, val streznik: DatotekeActivity.Streznik?) {
+            val id: String get() = seznam[indeks].id
+        }
+        @Volatile private var odlozen: Odlozen? = null
+
+        /** Odlozeni seznam nadaljuje [korak] naprej ali nazaj; false = ga ni ali tja ne pelje. */
+        private fun odlozenNa(ctx: Context, korak: Int): Boolean {
+            val o = odlozen ?: return false
+            if (o.indeks + korak !in o.seznam.indices) return false
+            predvajaj(ctx, o.seznam, o.indeks + korak, o.streznik)
+            return true
+        }
+
+        private fun vrstaImaNaslednjo(): Boolean = spletnaVrsta.size > spletniIndeks + 1 || odlozen?.let { it.indeks + 1 < it.seznam.size } == true
 
         /** Uporabnik medtem ni izbral drugega posnetka v vrsti in predvajanja ni ustavil (zunaj vrste vedno da). */
         fun naMestuVrste(mesto: Int?): Boolean = mesto == null || mesto == zetonVrste
@@ -1769,7 +1806,9 @@ class GlasbaStoritev : Service() {
         /** Novo predvajanje zunaj vrste jo konca; ponovni zagon ISTEGA posnetka (drug nacin, podnapisi) je ne. */
         private fun zapustiVrsto(idToka: String) {
             val id = SprotnaPomocPravila.izvirniId(idToka)   // sprotni tok pomocnika je isti posnetek
-            if (spletnaVrsta.isEmpty() || id == trenutniIdVrste || id == spletnaVrsta.getOrNull(spletniIndeks)?.id) return
+            // Drug posamezen posnetek: pozen tok pomocnika za prejsnjega ga ne sme prekiniti.
+            if (spletnaVrsta.isEmpty()) { if (id != trenutna()?.id?.let(SprotnaPomocPravila::izvirniId)) zetonVrste++; return }
+            if (id == trenutniIdVrste || id == spletnaVrsta.getOrNull(spletniIndeks)?.id) return
             spletnaVrsta = emptyList(); zetonVrste++
         }
 
@@ -1780,7 +1819,7 @@ class GlasbaStoritev : Service() {
         fun predvajajVrsto(ctx: Context, seznam: List<Jamendo.Skladba>, od: Int) {
             if (seznam.isEmpty()) return
             rezerve = emptyList()
-            cakajoci = null; cakajociSplet = null
+            cakajoci = null; cakajociSplet = null; odlozen = null
             cakajocaVrsta = seznam to od.coerceIn(0, seznam.size - 1)
             stevecZagonov.incrementAndGet()
             val namen = Intent(ctx, GlasbaStoritev::class.java)
@@ -1816,7 +1855,7 @@ class GlasbaStoritev : Service() {
         }
 
         /** Ali Naprej kam pelje: naslednja skladba navadne vrste ali naslednji posnetek seznama. */
-        fun imaNaslednjo(): Boolean = spletnaVrsta.size > spletniIndeks + 1 || predvajalnik?.hasNextMediaItem() == true
+        fun imaNaslednjo(): Boolean = vrstaImaNaslednjo() || predvajalnik?.hasNextMediaItem() == true
 
         /** Ali gumb Naprej kam pelje - tudi zadnja glasba z YouTuba (samodejni mix). Za gumbe; vrsta sama gleda [imaNaslednjo]. */
         fun imaNaprej(): Boolean = imaNaslednjo() || spletnaVrsta.getOrNull(spletniIndeks)?.let {
@@ -2060,6 +2099,7 @@ class GlasbaStoritev : Service() {
 
         fun naslednjaTu() {
             val s = primerek
+            if (s != null && odlozenNa(s, 1)) return
             if (s != null && spletnaVrsta.size > spletniIndeks + 1) s.zacniElement(spletniIndeks + 1)
             // Na zvocniku: med premorom se naslednja samo nalozi (kot na tej napravi ostane premor).
             else if (predvajalnik?.hasNextMediaItem() == true) predvajalnik?.let { it.seekToNextMediaItem(); s?.poPremikuVVrsti(false, !naZvocniku() || Zvocniki.stanje.zeliIgrati) }
@@ -2085,9 +2125,14 @@ class GlasbaStoritev : Service() {
                 else { p?.seekToPreviousMediaItem(); s?.poPremikuVVrsti(false, Zvocniki.stanje.zeliIgrati) }
                 return
             }
+            // Tok pomocnika tece od zamika: steje mesto v posnetku, zacetek posnetka pa pred zamikom da samo nov tok.
+            val zamik = trenutna()?.let { SprotnaPomoc.tokZa(it) }?.zamikMs ?: 0L
+            fun naZacetek() { if (s != null && zamik > 0L) SprotnaPomoc.previj(s, 0L, {}, {}) else p?.seekTo(0) }
+            if (zamik + (p?.currentPosition ?: 0L) > 5000) { naZacetek(); return }
+            if (s != null && odlozenNa(s, -1)) return
             if (s != null && spletnaVrsta.isNotEmpty()) {
-                if ((p?.currentPosition ?: 0L) > 5000 || spletniIndeks == 0) p?.seekTo(0) else s.zacniElement(spletniIndeks - 1)
-            } else p?.let { if (it.currentPosition > 5000 || !it.hasPreviousMediaItem()) it.seekTo(0) else it.seekToPreviousMediaItem() }
+                if (spletniIndeks == 0) naZacetek() else s.zacniElement(spletniIndeks - 1)
+            } else p?.let { if (!it.hasPreviousMediaItem()) naZacetek() else it.seekToPreviousMediaItem() }
         }
 
         /** Mesto v seznamu predvajanja (1-based) in dolzina, kadar igra seznam posnetkov; sicer null. */
@@ -2106,7 +2151,7 @@ class GlasbaStoritev : Service() {
             }
             koncajDaljinec()
             zapustiVrsto(sk.id)
-            cakajocaVrsta = null
+            cakajocaVrsta = null; odlozen = null
             cakajociSplet = sk to dovoliPrevzem
             stevecZagonov.incrementAndGet()
             val namen = Intent(ctx, GlasbaStoritev::class.java)
@@ -2182,7 +2227,15 @@ class GlasbaStoritev : Service() {
             menjanoPocasen = false
             obOdpovedi = null
             obOdpovediSredi = null
-            cakajoci = Triple(seznam, od, streznik)
+            val o = odlozen
+            val dejanje = SprotnaPomocPravila.seznam(seznam[0].id, seznam.size, o?.id, trenutna()?.id, vrsta.size)
+            odlozen = when (dejanje) {
+                SprotnaPomocPravila.Seznam.ODLOZI -> Odlozen(vrsta, predvajalnik?.currentMediaItemIndex ?: 0, streznikTrenutni)
+                SprotnaPomocPravila.Seznam.OHRANI -> o
+                else -> null
+            }
+            cakajoci = if (dejanje == SprotnaPomocPravila.Seznam.OBNOVI && o != null)
+                Triple(o.seznam.toMutableList().also { it[o.indeks] = seznam[0] }, o.indeks, streznik) else Triple(seznam, od, streznik)
             stevecZagonov.incrementAndGet()
             val namen = Intent(ctx, GlasbaStoritev::class.java)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(namen) else ctx.startService(namen)

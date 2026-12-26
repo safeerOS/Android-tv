@@ -24,6 +24,10 @@ fun main() {
         preveriEnako("prepovedan NAT64 lokalno: $g", true, P.gostiteljPrepovedan(g))
     preveriEnako("NAT64 lokalno z javnim naslovom ni prepovedan", false, P.gostiteljPrepovedan("64:ff9b:1::808:808"))
 
+    // 26. 12. 2026: razlicica jezika (es-419, zh-Hans) ostane; druga vsebina ne.
+    preveriEnako("jeziki zvoka", listOf("es-419", "es", "zh-hans"), P.jezikiZvoka(listOf("es-419", " ES ", "zh-Hans", "es", "de")))
+    preveriEnako("jeziki zvoka: neveljavno", emptyList<String>(), P.jezikiZvoka(listOf("x", "es_419", "es-", "../a")))
+
     // Pregled 6. 11. 2026 (P3): z odtisom (zeton naprave) samo https.
     val fp = "a".repeat(64)
     preveriEnako("zahteva: https z odtisom", true, P.zahtevaVeljavna("https://192.168.1.5:8443/d/1", fp))
