@@ -41,6 +41,10 @@ object SprotnaPomocPravila {
     fun poOdgovoru(pretvorjen: Boolean?, napaka: String): PoToku =
         if (pretvorjen == true && napaka.isBlank()) PoToku.NAPREJ else PoToku.KONEC
 
+    /** Ali je z zaustavljenim tokom koncan tudi posnetek; [pretvorjen] = pomocnik je potrdil, da je pretvoril vse. */
+    fun posnetekKoncan(previja: Boolean, polozajMs: Long, trajanjeMs: Long, pretvorjen: Boolean): Boolean =
+        when (poToku(previja, polozajMs, trajanjeMs)) { PoToku.NAPREJ -> true; PoToku.VPRASAJ -> pretvorjen; else -> false }
+
     enum class Seznam { ODLOZI, OHRANI, OBNOVI, POCISTI }
 
     /**

@@ -155,6 +155,9 @@ object SprotnaPomoc {
         }
     }
 
+    /** Id toka, za katerega je pomocnik potrdil, da je pretvoril ves posnetek. */
+    @Volatile var pretvorjen: String? = null
+
     /** Tok se je koncal pred koncem posnetka: ali ga je pomocnik pretvoril do konca (trajanje vira je napacno) ali prekinil. */
     fun vprasajKonec(ctx: Context, t: Tok, odgovor: (SprotnaPomocPravila.PoToku) -> Unit) {
         LinkUpravitelj.pridobi(ctx.applicationContext).ukaz(t.pomocnik, "video.stream_status", JSONObject().put("id", t.id), 5_000,

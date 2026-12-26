@@ -45,6 +45,11 @@ fun main() {
     preveriEnako("neznano trajanje: konec", true, P.tokKoncan(60_000, 0))
     // 26. 12. 2026: konec toka - stanje x dogodek. Trajanje vira je lahko napacno, zato o koncu odloci pomocnik.
     val N = SprotnaPomocPravila.PoToku.NAPREJ; val K = SprotnaPomocPravila.PoToku.KONEC; val C = SprotnaPomocPravila.PoToku.CAKAJ; val V = SprotnaPomocPravila.PoToku.VPRASAJ
+    // Kartica naslednje epizode in njen samodejni zacetek: samo, ko je posnetek res koncan.
+    preveriEnako("epizoda: konec toka med previjanjem ni konec", false, P.posnetekKoncan(true, 2_590_000L, 2_600_000L, true))
+    preveriEnako("epizoda: prekinjen tok sredi epizode ni konec", false, P.posnetekKoncan(false, 1_200_000L, 2_600_000L, false))
+    preveriEnako("epizoda: pomocnik potrdi, da je pretvoril vse", true, P.posnetekKoncan(false, 1_200_000L, 2_600_000L, true))
+    preveriEnako("epizoda: konec pri koncu", true, P.posnetekKoncan(false, 2_595_000L, 2_600_000L, false))
     for ((opis, pric, dob) in listOf(
         Triple("previjanje sredi", C, P.poToku(true, 60_000, 300_000)),
         Triple("previjanje pri koncu", C, P.poToku(true, 299_000, 300_000)),

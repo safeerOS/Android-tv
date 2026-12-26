@@ -113,7 +113,7 @@ class PredvajanjeActivity : OsActivity() {
     private var vlecenje = false
     private var pripet: Player? = null
     private var zadnjaSlika = ""
-    private val poslusalec: () -> Unit = { glavna.post { osvezi(); if (GlasbaStoritev.ponudbaNadaljevanja != null && !isFinishing) ponudiNadaljevanje() } }
+    private val poslusalec: () -> Unit = { glavna.post { SprotnaPomoc.pretvorjen?.let { preveriNaslednjo(odstej = false) }; osvezi(); if (GlasbaStoritev.ponudbaNadaljevanja != null && !isFinishing) ponudiNadaljevanje() } }
 
     /**
      * Zaslon je med onStart in onStop. Osvezitev, ki jo poslusalec poslje v vrsto, se lahko izvede sele po onStop (pavza v
@@ -2562,7 +2562,9 @@ class PredvajanjeActivity : OsActivity() {
             val (polozaj, trajanje) = polozajInTrajanje(p)
             if (epizodaTu?.first !== sk) epizodaTu = Triple(sk, ep.first, ep.second)
             if (trajanje > 0) trajanjeTu = trajanje
-            val koncano = p.playbackState == Player.STATE_ENDED
+            // Prekinjen tok pomocnika ali previjanje ni konec epizode: naslednja se ne sme zaceti sama.
+            val koncano = p.playbackState == Player.STATE_ENDED && SprotnaPomoc.tokZa(sk)?.let {
+                SprotnaPomocPravila.posnetekKoncan(SprotnaPomoc.previja, polozaj, trajanje, SprotnaPomoc.pretvorjen == it.id) } != false
             if (koncano && !konecEpizode) {
                 konecEpizode = true
                 // CodeRabbit 8. 11.: rok ponujene epizode tece od konca epizode, ne od odprtja kartice med predvajanjem.

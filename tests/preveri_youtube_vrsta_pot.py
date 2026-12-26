@@ -51,6 +51,10 @@ preveri("pomocnik: ponavljaj vse gre po seznamu naprej", re.search(r"MEDIA_ITEM_
 zv = g[g.find("private fun zapustiVrsto"):g.find("private fun zapustiVrsto") + 500]
 preveri("pomocnik: drug posamezen film zavrze pozen tok", re.search(r"spletnaVrsta\.isEmpty\(\)\) \{ if \(id != [^\n]*zetonVrste\+\+", zv) is not None
         and "trenutna()?.id?.let(SprotnaPomocPravila::izvirniId) == id" in g)
+preveri("pomocnik: prekinjen tok ne zacne naslednje epizode", "SprotnaPomocPravila.posnetekKoncan(SprotnaPomoc.previja, polozaj, trajanje, SprotnaPomoc.pretvorjen == it.id)" in pa
+        and "SprotnaPomoc.pretvorjen = tok.id" in pk2)
+preveri("pomocnik: potrjen konec epizode zaslon izve pred koncem storitve", 0 < pk2.find("SprotnaPomoc.pretvorjen = tok.id") < pk2.find("poslusalci.toList().forEach { it() }") < pk2.find("naprejPoKoncu() } else konec()")
+        and re.search(r"poslusalec: \(\) -> Unit = \{ glavna\.post \{ SprotnaPomoc\.pretvorjen\?\.let \{ preveriNaslednjo\(odstej = false\) \}; osvezi\(\)", pa) is not None)
 preveri("pomocnik: vrnitev na izvirnik na istem mestu", 0 < pa.find("GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija") < pa.find("GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik)"))
 preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!GlasbaStoritev\.naMestuVrste\(mesto\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@Odgovor\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
 preveri("pomocnik: mesto vrste zajeto ob zacetku iskanja, ne ob prosnji", "mestoVrste(" not in sp[sp.find("private fun prosi("):] and "mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)" in sp[sp.find("fun poskusi("):sp.find("private fun poskusiPovezan(")]
