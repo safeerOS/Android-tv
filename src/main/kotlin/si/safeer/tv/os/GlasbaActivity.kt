@@ -699,6 +699,7 @@ class GlasbaActivity : OsActivity() {
 
     override fun onDestroy() {
         odprtih = (odprtih - 1).coerceAtLeast(0)
+        GlasbaStoritev.menjavaNiUspela(this)   // iskanje drugega vira tece v tem zaslonu
         synchronized(iskanjeNiti) { iskanjeNiti.forEach { it.cancel(true) }; iskanjeNiti.clear() }
         iskanjeDelavec.shutdownNow()
         slikeDelavec.shutdownNow()
@@ -11981,8 +11982,11 @@ class GlasbaActivity : OsActivity() {
                 "url" -> {
                     // Glave, ki jih tok zahteva (proxyHeaders), veljajo za gostitelja toka, dokler ne pride drug tok z istega.
                     SpletniVir.zapomniGlaveToka(t.url, t.glave)
+                    val menjava = menjavaUrl.also { menjavaUrl = Preklop() }
                     
                     fun pozeni() {
+                        if (!menjava.velja()) return
+                        val premor = menjava.stariId.isNotEmpty() && !GlasbaStoritev.zeliIgrati()
                         val najden = najdenPodnapis
                         val p = if (najden != null) listOf(Podnapisi.izDodatka(this@GlasbaActivity, najden)) else emptyList()
                         if (najden != null) {
@@ -11993,7 +11997,12 @@ class GlasbaActivity : OsActivity() {
                             if (p.isNotEmpty()) it.copy(podnapisi = (it.podnapisi + p).distinctBy { x -> x.url }) else it
                         }
                         GlasbaStoritev.predvajajZRezervami(this@GlasbaActivity, r, rezerve.map { skladbaToka(it) to it.glave })
-                        if (r.video) { nadaljujKoPripravljen(r, sk); startActivity(Intent(this@GlasbaActivity, PredvajanjeActivity::class.java)) }
+                        if (premor) GlasbaStoritev.zacniVPremoru = true
+                        if (menjava.mesto > 0L) predajaPolozaj = r.id to menjava.mesto
+                        if (r.video) {
+                            nadaljujKoPripravljen(r, sk)
+                            if (menjava.stariId.isEmpty() || PredvajanjeActivity.cezVesZaslon) startActivity(Intent(this@GlasbaActivity, PredvajanjeActivity::class.java))
+                        }
                     }
 
                     if (!podnapisIskanjeVTeKu || podnapisIskanjeKonec) pozeni()
@@ -12018,28 +12027,33 @@ class GlasbaActivity : OsActivity() {
                 "torrent" -> {
                     // Grok 9, Z2 (lastnik 23. 10.: brez debrida opozorilo, PREDEN se naprava poveze z rojem): tudi torrent iz
                     // kataloga in povratek po napaki debrida gresta v roj sele po opozorilu ([opozoriPredRojem]).
-                    val naslednji = { rezerve.firstOrNull { it.vrsta == "torrent" }?.let { odpri(it, rezerve.filter { x -> x !== it }); true } ?: false }
+                    // Sredi menjave naprave naslednji torrent prevzame mesto in izlocene naprave ([Preklop]).
+                    val preklop = prevzetiPreklop.also { prevzetiPreklop = Preklop() }
+                    val naslednji = { p: Preklop -> rezerve.firstOrNull { it.vrsta == "torrent" }?.let { prevzetiPreklop = p; odpri(it, rezerve.filter { x -> x !== it }); true } ?: false }
                     fun bajti(x: Stremio.Tok) = (TokIzbira.opisi(x.ime + " " + x.opis).gb * 1024.0 * 1024.0 * 1024.0).toLong()
                     // Lastnik 16. 12. 2026 (Jexi): pomocnik hkrati poskusi do 3 torrentov in predvaja prvega, ki dobi podatke; eno soglasje velja za vse tri.
                     val tekmeci = (listOf(t) + rezerve.filter { it.vrsta == "torrent" }).take(MagnetPravila.NAJVEC_HKRATI).filter { (MagnetMotor.hash(it.url) ?: btih(it.url)) != null }.map { Triple(it.url, it.datoteka, bajti(it)) }
                     val tekma = tekmeci.size > 1 && tekmeci.first().first == t.url && racunalnikiZaPomoc().any { it.id !in NE_ZNA_TORRENTA }
-                    val brez = { opozoriPredRojem(t.url, skupina = if (tekma) tekmeci.map { it.first } else emptyList()) { torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka,
-                        velikost = bajti(t), naslednji = if (tekma) null else naslednji, tekmeci = if (tekma) tekmeci else emptyList()) } }
+                    // Med menjavo je predvajalnik nad tem zaslonom: ce torrent se ni potrjen, se zapre, da je opozorilo vidno.
+                    val brez = { if (preklop.velja()) opozoriPredRojem(t.url, zapriPredvajalnik = preklop.poOknu().stariId.isNotEmpty(), skupina = if (tekma) tekmeci.map { it.first } else emptyList()) {
+                        torrentPrekRacunalnika(sk, naslov, t.url, t.datoteka, velikost = bajti(t), naslednji = if (tekma) null else naslednji, tekmeci = if (tekma) tekmeci else emptyList(),
+                            preklop = if (preklop.velja()) preklop.poOknu() else Preklop(preklop.odpovedali, preklop.mesto)) } }
+                    fun odpriPo(x: Stremio.Tok) { if (preklop.velja()) { menjavaUrl = preklop.poOknu(); odpri(x) } }
                     fun prekTorrenta() {
                         // Naloga 119: s kljucem TorBox gre torrent prek TorBoxa (zasebnost, hitrejsi tok); brez kljuca obstojeca pot.
-                        if (aktivniDebrid() != null) prekDebrida(t.url, t.datoteka, { cdn -> odpri(t.copy(vrsta = "url", url = cdn, glave = emptyMap())) }, brez)
+                        if (aktivniDebrid() != null) prekDebrida(t.url, t.datoteka, { cdn -> odpriPo(t.copy(vrsta = "url", url = cdn, glave = emptyMap())) }, brez, obOknu = { preklop.zapriPredOknom(this@GlasbaActivity) })
                         else {
                             // Pregled A5: kljuc je vpisan, a neberljiv (Keystore) - ne tiho na neposredni torrent (naslov IP).
                             // Varovalo racunov: enako, ce kljuc ne velja ali je racun zaklenjen (Safeer ga ne klice).
                             val neberljiva = Debrid.neberljiva(this) ?: Debrid.ustavljena(this)
-                            if (neberljiva != null) kljucNeberljiv(neberljiva, brez) else brez()
+                            if (neberljiva != null) { preklop.zapriPredOknom(this); kljucNeberljiv(neberljiva, brez) } else brez()
                         }
                     }
                     // Webtor rezerva: izdaja, ki je nas debrid nima pripravljene (⚡), gre najprej prek Webtorja (ista izdaja:
                     // infoHash + fileIdx) - brez cakanja na prenos; ce Webtor ne da toka (402/404/429, prvi bajt po 15 s), kot
                     // doslej (TorBox s cakanjem). Ob zacetku toka Webtor gre torrent v ozadju v TorBox (naslednjic ⚡).
                     val w = if (TorBoxPravila.hashIzMagneta(t.url)?.lowercase() in predpomnjeni) null else webtorZa(t)
-                    val zacel = w != null && sondaWebtor(listOf(w), { x -> odpri(x); webtorVTorBox(t.url, false) }, {
+                    val zacel = w != null && sondaWebtor(listOf(w), { x -> odpriPo(x); webtorVTorBox(t.url, false) }, {
                         Toast.makeText(this, R.string.os_webtor_rezerva, Toast.LENGTH_SHORT).show(); prekTorrenta()
                     })
                     if (!zacel) prekTorrenta()
@@ -12182,16 +12196,18 @@ class GlasbaActivity : OsActivity() {
                 // Ce se Usenet ne zacne (TV 28. 10. 2026: izdaja, ki je predvajalnik ne prebere), gre izbira naprej brez Useneta.
                 val brezUseneta = vsiTokovi.filter { it.vrsta != UsenetPravila.VRSTA }
                 if (brezUseneta.isNotEmpty()) GlasbaStoritev.obOdpovedi = {
-                    if (!isFinishing && !isDestroyed) izberiTok(sk, naslov, brezUseneta, rocno, Pripravljeno(pripravljeno.predpomnjeni), obNeuspehu = obNeuspehu)
+                    if (isFinishing || isDestroyed) false
+                    else { izberiTok(sk, naslov, brezUseneta, rocno, Pripravljeno(pripravljeno.predpomnjeni), obNeuspehu = obNeuspehu); true }
                 }
                 // Lastnik 20./21. 11. 2026: ce Usenet odpove sredi filma, gre izbira na naslednjo izdajo Useneta (nato drug vir)
                 // in nadaljuje na istem mestu; odpovedana izdaja se preskoci.
                 GlasbaStoritev.obOdpovediSredi = { mesto ->
-                    if (!isFinishing && !isDestroyed) {
+                    if (isFinishing || isDestroyed) false else {
                         preklopMesto = mesto
                         glavna.postDelayed({ preklopMesto = -1L }, 60_000)
                         izberiTok(sk, naslov, vsiTokovi, rocno, Pripravljeno(pripravljeno.predpomnjeni), izkljuciUsenet = izkljuciUsenet + t.url,
                             obNeuspehu = obNeuspehu)
+                        true
                     }
                 }
                 return
@@ -12290,11 +12306,12 @@ class GlasbaActivity : OsActivity() {
                 prekDebrida(t.url, t.datoteka, { cdn ->
                     odpri(t.copy(vrsta = "url", url = cdn, glave = emptyMap()))
                     GlasbaStoritev.obOdpovediSredi = { mesto ->
-                        if (!isFinishing && !isDestroyed) {
+                        if (isFinishing || isDestroyed) false else {
                             preklopMesto = mesto
                             glavna.postDelayed({ preklopMesto = -1L }, 60_000)
                             izberiTok(sk, naslov, vsiTokovi, rocno, Pripravljeno(pripravljeno.predpomnjeni), izkljuciUsenet = izkljuciUsenet + t.url,
                                 obNeuspehu = obNeuspehu)
+                            true
                         }
                     }
                 }, null,
@@ -12429,7 +12446,9 @@ class GlasbaActivity : OsActivity() {
                             /** Naloga 141: [magnet] je id toka Usenet, to je ime izdaje (za TorBox). */
                             usenetIme: String? = null,
                             /** Naloga 141: samodejna izbira - ob neuspehu brez okna naprej (naslednji vir). */
-                            obNeuspehu: ((String) -> Unit)? = null) {
+                            obNeuspehu: ((String) -> Unit)? = null,
+                            /** Tik pred oknom z vprasanjem (menjava vira: nad tem zaslonom je predvajalnik). */
+                            obOknu: () -> Unit = {}) {
         // Pregled 1: Activity, ki je ze unicena (ponovno ustvarjena ob spremembi nastavitev), ne zacne nicesar - njen bazen
         // niti je ustavljen (prej RejectedExecutionException in sesutje).
         if (isFinishing || isDestroyed || debridDelavec.isShutdown) return
@@ -12485,6 +12504,7 @@ class GlasbaActivity : OsActivity() {
                     obNeuspehu(izid.napaka); return@obdelaj
                 }
                 PredvajanjeActivity.zapriZNapako()
+                obOknu()
                 // Pregled A4: sporocilo imenuje storitev, ki je res padla (TorBox, Real-Debrid, AllDebrid, indeksator Usenet).
                 val storitev = imeStoritveNapake(izid)
                 val sporocilo = DebridBesedila.sporocilo(this, izid, storitev)
@@ -12496,7 +12516,7 @@ class GlasbaActivity : OsActivity() {
                 when (izid.napaka) {
                     TorBoxPravila.NAPAKA_KLJUC, TorBoxPravila.NAPAKA_ZAKLENJEN, UsenetPravila.NAPAKA_INDEKSATOR -> g.setNeutralButton(R.string.os_torbox_popravi) { _, _ -> nastavitveDebrida() }
                     DebridPravila.NAPAKA_NI_PREDPOMNJENO -> g.setNeutralButton(R.string.os_debrid_pocakaj) { _, _ ->
-                        prekDebrida(magnet, datoteka, naprej, brez, samoTakoj = false, usenetIme = usenetIme) }
+                        prekDebrida(magnet, datoteka, naprej, brez, samoTakoj = false, usenetIme = usenetIme, obOknu = obOknu) }
                 }
                 val okno = g.create()
                 // Privzeti gumb je Preklici: zadrzan OK ne sme takoj odpreti torrenta brez zasebnosti.
@@ -12536,7 +12556,8 @@ class GlasbaActivity : OsActivity() {
 
     private fun izvediIzidDebrida(rod: Int, dejanje: () -> Unit) {
         if (rodDebrida.get() != rod || isFinishing || isDestroyed) return
-        if (!vOspredju) { odlozenIzidDebrida = rod to dejanje; return }
+        // Med menjavo vira je nad tem zaslonom nas predvajalnik (tudi slika v sliki): aplikacija je vidna, izid ne caka na Nazaj.
+        if (!vOspredju && !(GlasbaStoritev.menjava && PredvajanjeActivity.odprt)) { odlozenIzidDebrida = rod to dejanje; return }
         odlozenIzidDebrida = null
         dejanje()
     }
@@ -13132,6 +13153,42 @@ class GlasbaActivity : OsActivity() {
     }
 
     /**
+     * Lastnik 26. 12. 2026 (telefon je film posiljal, nato je ostal brez napajanja): naprava, ki posilja, sredi filma izgine.
+     * [odpovedali]: fizicne naprave, ki jih za ta film ne prosimo vec; [mesto] (ms): kje se nadaljuje; [stariId]: film, ki ga
+     * menjamo - ce uporabnik medtem odpre drugega ali predvajanje zapre, zamenjave ni ("" = predvajalnik smo zaprli sami).
+     */
+    private class Preklop(val odpovedali: Set<String> = emptySet(), val mesto: Long = 0L, val stariId: String = "") {
+        private val zagon = GlasbaStoritev.zagonov
+        private fun jeMenjava() = stariId.isNotEmpty() || odpovedali.isNotEmpty() || mesto > 0L
+        /** Predvajalnik smo med to menjavo zaprli sami, da je okno z vprasanjem vidno. */
+        private var zaprli = false
+        /** Uporabnik medtem ni zagnal, izbral ali zaprl nicesar. Zavrnjena menjava ne pozira vec napak starega toka. */
+        fun velja(): Boolean {
+            if (!jeMenjava()) return true
+            val da = (stariId.isEmpty() || zaprli || GlasbaStoritev.trenutna()?.id == stariId) &&
+                zagon == GlasbaStoritev.zagonov && !PredvajanjeActivity.pripravljaNovo
+            if (!da && zagon == GlasbaStoritev.zagonov) GlasbaStoritev.opustiMenjavo()
+            return da
+        }
+        /** Okno z vprasanjem: predvajalnik nad njim se zapre; pomanjsan film pove, zakaj stoji, ce uporabnik okno preklice. */
+        fun zapriPredOknom(ctx: android.content.Context) {
+            if (stariId.isEmpty() || !velja()) return
+            if (!PredvajanjeActivity.cezVesZaslon) { GlasbaStoritev.menjavaNiUspela(ctx); return }
+            zaprli = true
+            GlasbaStoritev.ustavi(ctx); PredvajanjeActivity.instanca?.get()?.finish()
+        }
+        /** Po [zapriPredOknom] se film odpre na novo (z zaslonom), na istem mestu in brez odpovedanih naprav. */
+        fun poOknu() = if (zaprli) Preklop(odpovedali, mesto) else this
+        fun sme(id: String) = LinkUpravitelj.fizicnaNaprava(id) !in odpovedali
+    }
+    /** [Preklop] za torrent, ki ga `naslednji` odpre takoj zatem; porabi se enkrat. */
+    private var prevzetiPreklop = Preklop()
+    /** Isto za neposredni tok (debrid, Webtor), ki med menjavo nadomesti torrent. */
+    private var menjavaUrl = Preklop()
+    /** Zadnji zagnani tok pomocnika: rok prejsnjega (isti film z druge naprave) ne sme presojati novega. */
+    private var zagonToka = 0
+
+    /**
      * Zakon solidarnosti v Linku: torrent prenasa in pretaka racunalnik (Safeer Control, `magnet.stream`),
      * ta naprava dobi le sproten tok kot pri spletnem videu - nic se ne prenasa in ne shranjuje nanjo.
      * Brez racunalnika televizor torrenta ne prenasa; telefon in tablica ga lahko, ce uporabnik izbere.
@@ -13140,12 +13197,12 @@ class GlasbaActivity : OsActivity() {
                                        /** Velikost datoteke po opisu toka (bajti), 0 = neznana. */
                                        velikost: Long = 0L,
                                        /** Torrent ni stekel nikjer (pomocniki in TV): poskusi naslednji torrent iste izdaje; true = poskusen. */
-                                       naslednji: (() -> Boolean)? = null,
+                                       naslednji: ((Preklop) -> Boolean)? = null,
                                        /** Torrenti iste izdaje, ki jih izbrani pomocnik poskusi hkrati (magnet, datoteka, velikost): prvi z metapodatki zmaga. */
-                                       tekmeci: List<Triple<String, Int, Long>> = emptyList()) {
+                                       tekmeci: List<Triple<String, Int, Long>> = emptyList(), preklop: Preklop = Preklop()) {
         if (prednost.isBlank()) { GlasbaStoritev.merimOd = android.os.SystemClock.uptimeMillis(); merim("izbran torrent, racunalnikov v krogu: ${racunalnikiZaPomoc().size}") }
         // Racunalnika, ki je ze odgovoril, da pretakanja torrentov ne pozna (Safeer za Windows), ne sprasujemo znova.
-        val vsi = racunalnikiZaPomoc().filter { it.id !in NE_ZNA_TORRENTA }
+        val vsi = racunalnikiZaPomoc().filter { it.id !in NE_ZNA_TORRENTA && preklop.sme(it.id) }
             .sortedWith(compareByDescending<LinkOdjemalec.Naprava> { it.id == prednost }.thenBy { it.id in SLABI_POMOCNIKI }.thenByDescending { it.zmoznosti.contains("desktop") })
         // Nadzornik solidarnosti: (1) ce ima kateri racunalnik ta film ze (magnet.list), ga pretaka on -
         // ista vsebina se ne prenasa dvakrat na razlicne naprave; (2) sicer dobi delo racunalnik z najvec
@@ -13161,7 +13218,7 @@ class GlasbaActivity : OsActivity() {
                 val izbran = MagnetPravila.izberiPomocnika(znajo.map { it.id }, zeIma, SLABI_POMOCNIKI, proste)?.let { id -> znajo.firstOrNull { it.id == id } }
                 merim("racunalnik izbran: ${izbran?.ime ?: "nobeden"}")
                 // Noben racunalnik ne zna: "prednost" je ta naprava sama (ni v seznamu racunalnikov) - gremo naravnost naprej.
-                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost, naslednji, tekmeci)
+                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, izbran?.id ?: Identiteta.id(this), velikost, naslednji, tekmeci, preklop)
             }
             for (r in vsi) {
                 link.ukaz(r.id, "host.info", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
@@ -13179,10 +13236,10 @@ class GlasbaActivity : OsActivity() {
         }
         val racunalniki = vsi
         // Brez racunalnika (ali ce noben ne more): naprava predvaja sama ali prosi drugo napravo v krogu - brez okna.
-        if (racunalniki.isEmpty()) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, "", naslednji = naslednji); return }
+        if (racunalniki.isEmpty()) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, "", naslednji = naslednji, preklop = preklop); return }
         var zadnjaNapaka = ""
         fun poskusi(k: Int) {
-            if (k >= racunalniki.size || !MagnetPravila.poskusiNaslednjegaPomocnika(k)) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka, naslednji = naslednji); return }
+            if (k >= racunalniki.size || !MagnetPravila.poskusiNaslednjegaPomocnika(k)) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, velikost, zadnjaNapaka, naslednji = naslednji, preklop = preklop); return }
             val r = racunalniki[k]
             val ime = DatotekeActivity.lepoIme(r.ime).ifBlank { r.id }
             Toast.makeText(this, getString(R.string.os_stremio_racunalnik_pripravlja, ime), Toast.LENGTH_LONG).show()
@@ -13217,7 +13274,8 @@ class GlasbaActivity : OsActivity() {
                 if (!zmaga.compareAndSet(false, true)) return@Odgovor   // poznejsi poraznik: pospravi zmagovalec
                 merim("racunalnik $ime pripravljen")
                 SLABI_POMOCNIKI -= r.id
-                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji)
+                predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji,
+                    preklop = preklop, ostali = tek.filter { it.first != magnet })
                 if (tek.size > 1) pospraviPoraznike(r, tek.map { it.first }, magnet, prejSeznam.get())
             }) }
             if (tek.size > 1) link.ukaz(r.id, "magnet.list", org.json.JSONObject(), 2_500, LinkOdjemalec.Odgovor { izid, _ ->
@@ -13258,6 +13316,18 @@ class GlasbaActivity : OsActivity() {
         glavna.postDelayed({ krog() }, 150_000)
     }
 
+    /** Zacne tok torrenta; pri menjavi naprave ostane premor premor, zaprt zaslon ali okence pa se ne odpre cez ves zaslon. */
+    private fun zacniTok(pr: Jamendo.Skladba, s: DatotekeActivity.Streznik?, preklop: Preklop) {
+        val menjava = preklop.stariId.isNotEmpty()
+        val premor = menjava && !GlasbaStoritev.zeliIgrati()
+        GlasbaStoritev.ponastaviSteklo()
+        GlasbaStoritev.predvajaj(this, listOf(pr), 0, s)
+        GlasbaStoritev.zacniVPremoru = premor
+        if (preklop.mesto > 0L) predajaPolozaj = pr.id to preklop.mesto
+        nadaljujKoPripravljen(pr)
+        if (!menjava || PredvajanjeActivity.cezVesZaslon) startActivity(Intent(this, PredvajanjeActivity::class.java))
+    }
+
     /** Tok, ki ga pretaka naprava v Linku (racunalnik ali Safeer OS na telefonu, tablici, TV): pripet streznik + pot. */
     private fun predvajajTokPomocnika(sk: Jamendo.Skladba, naslov: String, magnet: String, r: LinkOdjemalec.Naprava, srv: org.json.JSONObject, pot: String,
                                       /** Pomocnik je racunalnik (Safeer Control); sicer naprava s Safeer OS - oznaka "#tn" za napis vira. */
@@ -13265,7 +13335,10 @@ class GlasbaActivity : OsActivity() {
                                       /** Podnapisi iz istega torrenta (`subs` v odgovoru `magnet.stream`): tokovi z istega streznika. */
                                       podnapisi: org.json.JSONArray? = null, imeVidea: String = "", datoteka: Int = -1,
                                       /** Tok ne tece (racunalnik je pripravljen, a slika ne pride): naslednji torrent iste izdaje. */
-                                      naslednji: (() -> Boolean)? = null) {
+                                      naslednji: ((Preklop) -> Boolean)? = null, preklop: Preklop = Preklop(),
+                                      /** Drugi torrenti iz tekme: zmagovalec ima metapodatke, a morda nobenega kosa filma. */
+                                      ostali: List<Triple<String, Int, Long>> = emptyList()) {
+        if (!preklop.velja()) return
         val s = DatotekeActivity.Streznik(srv.optString("base_url").trimEnd('/'), srv.optString("fp"), srv.optString("token"), r.id)
         val url = s.osnova + pot
         val pod = KnjiznicaKroga.podnapisiToka((0 until (podnapisi?.length() ?: 0)).mapNotNull { i ->
@@ -13279,20 +13352,62 @@ class GlasbaActivity : OsActivity() {
         // ce pomocnik opisa ne zna hraniti (starejsa razlicica); zasebnega na polici ni.
         zapomniPrenos(magnet, opisZa(sk, naslov))
         zapomniZasebnega(magnet, sk, naslov)
-        GlasbaStoritev.ponastaviSteklo()
-        GlasbaStoritev.predvajaj(this, listOf(pr), 0, s)
-        nadaljujKoPripravljen(pr)
-        startActivity(Intent(this, PredvajanjeActivity::class.java))
+        zacniTok(pr, s, preklop)
+        fun zamenjaj(mesto: Long, izloci: Boolean = true): Boolean {
+            if (isFinishing || isDestroyed || GlasbaStoritev.trenutna()?.id != pr.id) return false
+            zagonToka++   // rok spodaj ne zacne se drugega iskanja
+            GlasbaStoritev.menjavaTece()
+            android.util.Log.i("SafeerOsMediji", "naprava, ki posilja film, je odpovedala: drug vir od $mesto ms")
+            opozoriPredRojem(magnet, zapriPredvajalnik = true) {
+                torrentPrekRacunalnika(sk, naslov, magnet, datoteka, naslednji = naslednji, preklop = Preklop(
+                    if (izloci) preklop.odpovedali + LinkUpravitelj.fizicnaNaprava(r.id) else preklop.odpovedali, mesto, if (GlasbaStoritev.trenutna()?.id == pr.id) pr.id else ""))
+            }
+            return true
+        }
+        // Samo izpad povezave: napako dekodiranja resuje zaslon predvajanja (sprotna pretvorba), druga naprava bi poslala isto.
+        GlasbaStoritev.obOdpovediSredi = { mesto -> GlasbaStoritev.izpadPovezave() && zamenjaj(mesto) }
+        GlasbaStoritev.obOdpovedi = { GlasbaStoritev.izpadPovezave() && zamenjaj(preklop.mesto) }
+        // Film stoji: naprava, ki se odziva, samo caka na podatke; naprava, ki se ne, je ugasnjena ali brez omrezja.
+        var vprasano = 0L
+        var brezPovezave = 0
+        GlasbaStoritev.obZastojuPomocnika = { mesto ->
+            val zdaj = android.os.SystemClock.uptimeMillis()
+            if (vprasano == 0L || zdaj - vprasano > MagnetPravila.RAZMIK_PREVERBE_POMOCNIKA_MS) {
+                vprasano = zdaj
+                link.ukaz(r.id, "host.info", org.json.JSONObject(), MagnetPravila.ROK_PREVERBE_POMOCNIKA_MS, LinkOdjemalec.Odgovor { izid, napaka ->
+                    // »ni_povezave« je nasa povezava s srediscem, ne nujno ta naprava: sele tretjic zapored.
+                    val nedosegljiva = when { izid != null -> 0; else -> if (napaka == "ni_povezave") ++brezPovezave else 3 }
+                    if (izid != null) brezPovezave = 0
+                    if (nedosegljiva >= 3 && GlasbaStoritev.stoji(pr.id) && zamenjaj(mesto, izloci = napaka != "ni_povezave")) Toast.makeText(this, R.string.os_media_drug_vir, Toast.LENGTH_LONG).show()
+                })
+            }
+        }
         // Racunalnik je »pripravljen«, tok pa ne tece (brez virov / sam caka): po roku film predvaja TV sam, ne napaka.
-        if (racunalnik) android.os.Handler(mainLooper).postDelayed({
-            if (isFinishing) return@postDelayed
+        val tokSt = ++zagonToka
+        val rok = android.os.Handler(mainLooper)
+        if (racunalnik) rok.postDelayed(object : Runnable { override fun run() {
+            if (isFinishing || isDestroyed || tokSt != zagonToka || GlasbaStoritev.steklo(pr.id)) return
+            // Uporabnik je ustavil ali zaprl, preden je steklo: ne odpiramo mu drugega vira, preverimo spet pozneje.
+            if (!GlasbaStoritev.zeliIgrati() && GlasbaStoritev.trenutna()?.id == pr.id) { rok.postDelayed(this, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS); return }
             if (MagnetPravila.preklopiNaTv(GlasbaStoritev.trenutna()?.id == pr.id, GlasbaStoritev.steklo(pr.id))) {
+                val zdaj = Preklop(preklop.odpovedali, preklop.mesto, pr.id)
+                GlasbaStoritev.menjavaTece()
+                if (ostali.isNotEmpty()) {
+                    // 26. 12. 2026: zmagovalec tekme je imel metapodatke, a 0 kosov; drugi torrent iz tekme je tekel s 3 MB/s.
+                    merim("torrent brez podatkov ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - drugi iz tekme")
+                    val (m, d, v) = ostali.first()
+                    btih(m)?.lowercase()?.let { ZMAGOVALCI_TEKEM += it }   // pospravljanje prejsnje tekme ga ne odstrani
+                    opozoriPredRojem(m, zapriPredvajalnik = true) { torrentPrekRacunalnika(sk, naslov, m, d, velikost = v, naslednji = naslednji,
+                        tekmeci = if (ostali.size > 1) ostali else emptyList(), preklop = Preklop(zdaj.odpovedali, zdaj.mesto, if (GlasbaStoritev.trenutna()?.id == pr.id) pr.id else "")) }
+                    return
+                }
                 merim("tok racunalnika ne tece ${MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS / 1000} s - predvaja TV sam")
                 // CodeRabbit 14. 12. 2026: TV se pridruzi roju s svojim IP - brez potrditve za ta torrent (npr. iz police
                 // »Preneseno«) ga prej vprasamo; ze potrjen torrent opozorila ne ponovi.
-                opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA, naslednji = naslednji) }
+                opozoriPredRojem(magnet, zapriPredvajalnik = true) { torrentBrezRacunalnika(sk, naslov, magnet, datoteka, 0L, "tok_ne_tece", samoNaprava = TA_NAPRAVA, naslednji = naslednji,
+                    preklop = Preklop(zdaj.odpovedali, zdaj.mesto, if (GlasbaStoritev.trenutna()?.id == pr.id) pr.id else "")) }
             }
-        }, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS)
+        } }, MagnetPravila.ROK_PRVEGA_PREDVAJANJA_MS)
     }
 
     /**
@@ -13317,6 +13432,8 @@ class GlasbaActivity : OsActivity() {
         // 47 s cakal, po Nazaj pa videl »ni na voljo«. Zaslon se zapre (priprave tecejo naprej), okno je vidno takoj.
         PredvajanjeActivity.zapriCePripravlja(prekliciPriprave = false)
         // Preklop z zataknjenega toka racunalnika: predvajalnik (crn zaslon) je nad tem oknom - zapre se skupaj z zataknjenim tokom.
+        // Slika v sliki nad drugo aplikacijo: okno caka v Safeerju, zato kratko sporocilo pove, zakaj je film izginil.
+        if (zapriPredvajalnik && PredvajanjeActivity.odprt && !PredvajanjeActivity.cezVesZaslon) Toast.makeText(this, R.string.os_media_drug_vir, Toast.LENGTH_LONG).show()
         if (zapriPredvajalnik) { GlasbaStoritev.ustavi(this); PredvajanjeActivity.instanca?.get()?.finish() }
         okno.show()
     }
@@ -13330,13 +13447,16 @@ class GlasbaActivity : OsActivity() {
     private fun torrentBrezRacunalnika(sk: Jamendo.Skladba, naslov: String, magnet: String, datoteka: Int, velikost: Long, napakaRacunalnika: String,
                                        /** Polica »Preneseno«: film hrani ta naprava ([TA_NAPRAVA]) ali naprava s tem id - predvajamo od tam. */
                                        samoNaprava: String = "",
-                                       naslednji: (() -> Boolean)? = null) {
-        val drugi = if (samoNaprava.isBlank() || samoNaprava == TA_NAPRAVA) napraveZaTorrent() else napraveZaTorrent().filter { it.id == samoNaprava }
+                                       naslednji: ((Preklop) -> Boolean)? = null, preklop: Preklop = Preklop()) {
+        val drugi = (if (samoNaprava.isBlank() || samoNaprava == TA_NAPRAVA) napraveZaTorrent() else napraveZaTorrent().filter { it.id == samoNaprava })
+            .filter { preklop.sme(it.id) }
         fun konec(koda: String) {
-            if (isFinishing) return
+            if (isFinishing || !preklop.velja()) return
             android.util.Log.i("SafeerOsMediji", "torrent ni stekel: $koda")
             // Lastnik 16. 12. 2026 (Jexi): en mrtev torrent od 107 ne sme ustaviti filma - najprej naslednji torrent iste izdaje.
-            if (koda != "ni_prostora" && koda != "ni_podprto" && koda != "ni_diska" && naslednji?.invoke() == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
+            if (koda != "ni_prostora" && koda != "ni_podprto" && koda != "ni_diska" && naslednji?.invoke(preklop) == true) { merim("torrent ni stekel ($koda) - poskusam naslednjega"); return }
+            // Menjava ni uspela: naslednja napaka starega toka je spet koncna (z razlogom na zaslonu).
+            GlasbaStoritev.menjavaNiUspela(this)
             Toast.makeText(this, when (koda) {
                 "ni_prostora" -> getString(R.string.os_stremio_ni_prostora_nikjer)
                 "ni_diska" -> getString(R.string.os_stremio_ni_diska)
@@ -13357,7 +13477,7 @@ class GlasbaActivity : OsActivity() {
                 val srv = podatki?.optJSONObject("server")
                 when {
                     podatki != null && srv != null -> { merim("naprava ${r.ime} pripravljena"); predvajajTokPomocnika(sk, naslov, magnet, r, srv, podatki.optString("path"), racunalnik = false,
-                        podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name")) }
+                        podnapisi = podatki.optJSONArray("subs"), imeVidea = podatki.optString("name"), datoteka = datoteka, naslednji = naslednji, preklop = preklop) }
                     // Naprava se bere metapodatke torrenta (do minute): vprasamo znova - na 0,7 s (prej 2 s), da
                     // pripravljen tok ne caka na naslednje vprasanje.
                     podatki?.optBoolean("pending") == true && android.os.SystemClock.uptimeMillis() - od < MagnetPravila.ROK_DRUGE_NAPRAVE_MS ->
@@ -13376,7 +13496,7 @@ class GlasbaActivity : OsActivity() {
         Thread({
             val r: Any = try { MagnetMotor.pripraviTok(app, magnet, datoteka) } catch (e: Throwable) { e.message ?: "napaka" }
             glavna.post {
-                if (isFinishing || isDestroyed) return@post
+                if (isFinishing || isDestroyed || !preklop.velja()) return@post
                 if (r is MagnetMotor.Pripravljen) {
                     merim("sam pripravljen")
                     // Knjiznica kroga: druge naprave vidijo, kaj ta naprava hrani (zasebnega ne).
@@ -13390,9 +13510,7 @@ class GlasbaActivity : OsActivity() {
                         Podnapisi.Podnapis(url, d.ime.substringAfterLast('/'), jezik, oznaka, Podnapisi.mime(d.ime))
                     }
                     val pr = sk.copy(id = sk.id + "#t" + magnet.hashCode(), naslov = naslov, zvok = r.url, povezava = r.url, video = true, podnapisi = podnapisi)
-                    GlasbaStoritev.predvajaj(this, listOf(pr), 0, null)
-                    nadaljujKoPripravljen(pr)
-                    startActivity(Intent(this, PredvajanjeActivity::class.java))
+                    zacniTok(pr, null, preklop)
                 } else prosi(0, r as String)
             }
         }, "safeer-torrent-tukaj").apply { isDaemon = true; start() }

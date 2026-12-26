@@ -44,6 +44,9 @@ object MagnetPravila {
 
     /** Lastnik 14. 12. 2026: racunalnik je javil »pripravljen«, a TV 80 s ni dobil podatkov (SocketTimeout) - ni prehoda na TV. */
     const val ROK_PRVEGA_PREDVAJANJA_MS = 30_000L
+    /** Film stoji: tako dolgo naprava, ki ga posilja, lahko molci, preden velja za izgubljeno; vprasamo jo najvec na [RAZMIK_PREVERBE_POMOCNIKA_MS]. */
+    const val ROK_PREVERBE_POMOCNIKA_MS = 5_000L
+    const val RAZMIK_PREVERBE_POMOCNIKA_MS = 10_000L
     /** Po [ROK_PRVEGA_PREDVAJANJA_MS] tok racunalnika se vedno ni zacel (isti film je se na sporedu, ne tece): TV predvaja sam. */
     fun preklopiNaTv(trenutnaJeTa: Boolean, deluje: Boolean): Boolean = trenutnaJeTa && !deluje
 

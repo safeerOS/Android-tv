@@ -261,7 +261,8 @@ class GlasbaStoritev : Service() {
                 // ga mora pripraviti znova na istem mestu, sicer gumb kaze predvajanje, slike in zvoka pa ni.
                 // Ne med sejo na zvocniku (posljiNaZvocnik ustavi lokalnega - play() ne sme zaigrati se tu).
                 if (predvajalnik === p && !naZvocniku() &&
-                    OsPravila.pripraviObPredvajaj(playWhenReady, p.playbackState == Player.STATE_IDLE, p.mediaItemCount, p.playerError != null)) p.prepare()
+                    OsPravila.pripraviObPredvajaj(playWhenReady, p.playbackState == Player.STATE_IDLE, p.mediaItemCount,
+                        p.playerError != null && odpovedMedPremorom != trenutna()?.id)) p.prepare()
                 narociSprostitev(); osvezi()
             }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) = preveriDekoderje(p, tracks)
@@ -323,7 +324,7 @@ class GlasbaStoritev : Service() {
                     napakeOkvirja = id to n
                     if (n <= NAJVEC_NAPAK_OKVIRJA) {
                         Log.i("SafeerOsMedia", "pokvarjen zvocni okvir: naprej 1 s ($n/$NAJVEC_NAPAK_OKVIRJA)")
-                        p.seekTo(p.currentPosition + 1_000); p.prepare(); p.play()
+                        p.seekTo(p.currentPosition + 1_000); p.prepare()
                         return
                     }
                 }
@@ -372,7 +373,8 @@ class GlasbaStoritev : Service() {
                     val idPon = enota.id
                     Log.i("SafeerOsMedia", "povezava odpovedala (koda=${error.errorCode}): ponovni poskus istega toka cez 1 s, mesto=$mestoPon")
                     android.os.Handler(mainLooper).postDelayed({
-                        if (exo === p && trenutna()?.id == idPon) { p.seekTo(mestoPon); p.prepare(); p.play() }
+                        // Brez play(): kdor je film medtem ustavil ali zaprl, ga ne dobi nazaj; sicer tece sam naprej.
+                        if (exo === p && trenutna()?.id == idPon) { p.seekTo(mestoPon); p.prepare() }
                     }, 1_000)
                     return
                 }
@@ -405,6 +407,14 @@ class GlasbaStoritev : Service() {
                         p.pause()
                         return
                     }
+                    // Film v premoru (ali zaprt z Nazaj), ki mu vir odpove: drugega vira zdaj ne odpremo, sicer bi zaigral sam. Pritisk
+                    // (okno »Nadaljuj od« ni premor uporabnika) na predvajaj isti vir pripravi znova; ce se vedno ne dela, gre po poti spodaj (pregled 26. 12. 2026).
+                    if (enota != null && !p.playWhenReady && ponudbaNadaljevanja?.id != enota.id && (rezerve.isNotEmpty() || (if (zacelo) obOdpovediSredi else obOdpovedi) != null)) {
+                        odpovedMedPremorom = enota.id
+                        Log.i("SafeerOsMedia", "vir odpovedal med premorom (koda=${error.errorCode}): drug vir sele ob predvajanju")
+                        osvezi()
+                        return
+                    }
                     // Film iz dodatka ima rezervne tokove (naslednji najboljsi): poskusimo jih po vrsti, brez vprasanj.
                     if (naRezervo(p, 0, "napaka ${error.errorCode}",
                             "${error.errorCodeName}${httpKoda(error).takeIf { it > 0 }?.let { ", HTTP $it" } ?: ""}")) return
@@ -412,21 +422,17 @@ class GlasbaStoritev : Service() {
                     // koncna napaka. Zdaj izbira gre samodejno na naslednji vir in nadaljuje na istem mestu.
                     val sredi = obOdpovediSredi
                     val mestoSredi = p.currentPosition   // samo ce je zacelo: po previjanju nazaj zacetek poskusa ne velja
-                    if (sredi != null && zacelo && mestoSredi > 5_000) {
+                    if (sredi != null && zacelo) {
                         obOdpovediSredi = null
                         obOdpovedi = null
                         Log.i("SafeerOsMedia", "tok odpovedal sredi filma (koda=${error.errorCode}): naslednji vir od $mestoSredi ms")
-                        obvesti(getString(R.string.os_media_drug_vir))
-                        sredi(mestoSredi)
-                        return
+                        if (sredi(mestoSredi)) { obvesti(getString(R.string.os_media_drug_vir)); return }
                     }
                     val druga = obOdpovedi
                     if (druga != null && !zacelo) {
                         obOdpovedi = null
                         Log.i("SafeerOsMedia", "tok odpovedal pred zacetkom (koda=${error.errorCode}): druga pot izbire toka")
-                        obvesti(getString(R.string.os_media_drug_vir))
-                        druga()
-                        return
+                        if (druga()) { obvesti(getString(R.string.os_media_drug_vir)); return }
                     }
                     // Koncna napaka. Kanal ali postaja, ki pri viru ne dela, dobi stavek z razlogom in je do jutri skrit
                     // ([MrtviKanali]); ce se sploh ni zacel, predvajanje zapremo - prej je ostal crn predvajalnik brez
@@ -842,8 +848,10 @@ class GlasbaStoritev : Service() {
         else {
             zastojFilma.zacetek(zdaj)
             val i = ZastojFilma.rezerva(enota.zvok, rezerve.map { it.first.zvok })
-            if (i < 0) return
-            if (zastojFilma.menjaj(zdaj) && naRezervo(p, i, "vir je prepocasen", "prepocasen vir")) {
+            val pomocnik = obZastojuPomocnika
+            if (i < 0 && pomocnik == null) return
+            if (i < 0) { if (zastojFilma.menjaj(zdaj)) pomocnik?.invoke(p.currentPosition) }
+            else if (zastojFilma.menjaj(zdaj) && naRezervo(p, i, "vir je prepocasen", "prepocasen vir")) {
                 menjanoPocasen = true
                 // Pocasen tok se vedno dela: ostane zadnja rezerva.
                 rezerve = rezerve + (enota to SpletniVir.glaveToka(enota.zvok))
@@ -1147,8 +1155,13 @@ class GlasbaStoritev : Service() {
             return
         }
         p.prepare()
-        p.play()
+        val vPremoru = zacniVPremoru
+        zacniVPremoru = false
+        if (!vPremoru) p.play()
     }
+
+    /** Film, ki mu je vir odpovedal med premorom: pritisk na predvajaj ga pripravi znova. */
+    private var odpovedMedPremorom = ""
 
     /**
      * Zaporedna stevilka izbire (nalaganje vrste, stran, konec predvajanja): zagon te naprave, ki caka na Stop zvocnika,
@@ -1737,6 +1750,8 @@ class GlasbaStoritev : Service() {
         // ostalo »igra« do naslednjega predvajanja (casovnik izklopa med predvajanjem: pregled kanalov se ne bi vec zacel).
         if (primerek === this) igraZadnje = false
         if (primerek === this) primerek = null
+        // Povratni klici drzijo zaslon, ki je film odprl. Ce novo predvajanje ze caka na zagon, so ze njegovi.
+        if (cakajoci == null) { obOdpovedi = null; obOdpovediSredi = null; obZastojuPomocnika = null }
         spletnaVrsta = emptyList(); zetonVrste++; odlozen = null
         seja?.release(); seja = null
         koncajSplet()
@@ -1868,6 +1883,7 @@ class GlasbaStoritev : Service() {
          */
         fun predvajajVrsto(ctx: Context, seznam: List<Jamendo.Skladba>, od: Int) {
             if (seznam.isEmpty()) return
+            opustiMenjavo()
             rezerve = emptyList()
             cakajoci = null; cakajociSplet = null; odlozen = null
             cakajocaVrsta = seznam to od.coerceIn(0, seznam.size - 1)
@@ -1930,6 +1946,10 @@ class GlasbaStoritev : Service() {
         @Volatile private var stekloZa: String? = null
         fun steklo(id: String): Boolean = stekloZa == id
         fun ponastaviSteklo() { stekloZa = null }
+        /** Zadnja napaka je izpad povezave ali vira (kode 2xxx), ne napaka oblike ali dekodiranja. */
+        fun izpadPovezave(): Boolean = predvajalnik?.playerError?.let { it.errorCode in 2000..2999 } == true
+        /** Ta film se vedno caka na podatke (uporabnik ga ni ustavil in se ni spet zacel). */
+        fun stoji(id: String): Boolean = trenutna()?.id == id && predvajalnik?.let { it.playWhenReady && it.playbackState == Player.STATE_BUFFERING } == true
 
         fun igra(): Boolean = when {
             naZvocniku() -> Zvocniki.stanje.zeliIgrati
@@ -2208,6 +2228,7 @@ class GlasbaStoritev : Service() {
             if (YoutubeVrstaPravila.posameznoPrekMedia3(YoutubeZvok.jeYoutube(sk), dovoliPrevzem) && SpletniVir.jeEnota(sk)) {
                 predvajajVrsto(ctx, listOf(sk), 0); return
             }
+            opustiMenjavo()
             koncajDaljinec()
             zapustiVrsto(sk.id)
             cakajocaVrsta = null; odlozen = null
@@ -2268,13 +2289,45 @@ class GlasbaStoritev : Service() {
          * NullPointerException), rezerv ni bilo - »koncna napaka«, ceprav je bilo 44 drugih tokov. [obOdpovedi] velja za zadnje
          * zagnano predvajanje: ce prvi tok odpove pred zacetkom in rezerv ni vec, izbira toka poskusi drugo pot (enkrat).
          */
-        @Volatile var obOdpovedi: (() -> Unit)? = null
+        @Volatile var obOdpovedi: (() -> Boolean)? = null   // false = izbire ni vec (zaslon je zaprt): pokazi napako
 
         /** Film je zaradi pocasnosti ze zamenjal vir: ce je pocasna domaca povezava, ne porabimo vseh rezerv. */
         @Volatile private var menjanoPocasen = false
 
         /** Kot [obOdpovedi], a ko je tok odpovedal po zacetku (sredi filma): izbira poskusi drug vir od podanega mesta (ms). */
-        @Volatile var obOdpovediSredi: ((Long) -> Unit)? = null
+        @Volatile var obOdpovediSredi: ((Long) -> Boolean)? = null
+
+        /** Film, ki ga posilja naprava v Linku, stoji: izbira preveri, ali je naprava se dosegljiva (klic vsako sekundo zastoja). */
+        @Volatile var obZastojuPomocnika: ((Long) -> Unit)? = null
+
+        /** Naslednje nalaganje pripravi, a ne zaigra: uporabnik je film ustavil, medtem ko smo iskali drugo napravo. */
+        var zacniVPremoru = false
+
+        /** Uporabnik zeli, da tece (tudi, ce tok ravno stoji ali je odpovedal). */
+        fun zeliIgrati(): Boolean = predvajalnik?.playWhenReady == true
+
+        /** Drug vir ze iscemo: pozna napaka starega toka ne zacne drugega iskanja in ne pokaze koncne napake. */
+        fun menjavaTece() {
+            menjava = true
+            obOdpovedi = { menjavaTece(); true }; obOdpovediSredi = { menjavaTece(); true }; obZastojuPomocnika = null
+        }
+        var menjava = false
+            private set
+
+        /** Menjave ni vec (uporabnik je izbral drugo): stari tok svoje napake spet pokaze sam. */
+        fun opustiMenjavo() {
+            if (!menjava) return
+            menjava = false; obOdpovedi = null; obOdpovediSredi = null
+        }
+
+        /** Drugega vira ni (ali ga nima vec kdo iskati): ce je stari tok ze odpovedal, zaslon pove zakaj; naslednja napaka je koncna. */
+        fun menjavaNiUspela(ctx: Context) {
+            if (!menjava) return
+            opustiMenjavo()
+            val napaka = predvajalnik?.playerError ?: return
+            koncnaNapaka = KoncnaNapaka(trenutna()?.id.orEmpty(), napaka.errorCode, 0, ctx.getString(napakaZaUporabnika(napaka.errorCode)))
+            poslusalci.toList().forEach { it() }
+        }
 
         fun predvajaj(ctx: Context, seznam: List<Jamendo.Skladba>, od: Int, streznik: DatotekeActivity.Streznik? = null) {
         Pomnilnik.pocistiOzadje(ctx, nasePredvajanje = true)
@@ -2284,8 +2337,11 @@ class GlasbaStoritev : Service() {
             cakajocaVrsta = null
             rezerve = emptyList()
             menjanoPocasen = false
+            zacniVPremoru = false
+            menjava = false
             obOdpovedi = null
             obOdpovediSredi = null
+            obZastojuPomocnika = null
             brezPomoci = emptySet()
             val o = odlozen
             val dejanje = SprotnaPomocPravila.seznam(seznam[0].id, seznam.size, o?.id, trenutna()?.id, vrsta.size)

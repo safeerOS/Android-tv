@@ -1075,6 +1075,10 @@ class PredvajanjeActivity : OsActivity() {
         private var zagnanih = 0
         /** Ali je kak zaslon predvajanja odprt (med onStart in onStop) - za GlasbaActivity.vrniZaslonVidea. */
         val odprt: Boolean get() = zagnanih > 0
+        /** Zaslon predvajanja je odprt cez ves zaslon; slika v sliki ni (nov zagon bi okence raztegnil cez drugo aplikacijo). */
+        val cezVesZaslon: Boolean get() = odprt && instanca?.get()?.isInPictureInPictureMode != true
+        /** Zaslon »Pripravljam« za vsebino, ki jo je uporabnik izbral po zadnjem zagonu predvajanja. */
+        val pripravljaNovo: Boolean get() = instanca?.get()?.let { !it.isFinishing && it.pripravljamNaslov != null && it.zagonovObOdprtju == GlasbaStoritev.zagonov } == true
     }
 
     override fun onDestroy() {

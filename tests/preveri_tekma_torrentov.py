@@ -4,7 +4,7 @@ import pathlib, sys
 r = pathlib.Path(__file__).resolve().parent.parent
 t = (r / "src/main/kotlin/si/safeer/tv/os/GlasbaActivity.kt").read_text()
 napake = []
-for s in ("opozoriPredRojem(t.url, skupina = if (tekma) tekmeci.map { it.first } else emptyList())",
+for s in ("opozoriPredRojem(t.url, zapriPredvajalnik = preklop.poOknu().stariId.isNotEmpty(), skupina = if (tekma) tekmeci.map { it.first } else emptyList())",
           "naslednji = if (tekma) null else naslednji",   # rezerve so ze v tekmi: noben torrent se ne poskusi dvakrat
           "MagnetActivity.potrjenP2p.containsAll(hashi)", "MagnetActivity.potrjenP2p.addAll(hashi)",
           "zmaga.compareAndSet(false, true)", "pospraviPoraznike(r, tek.map { it.first }, magnet, prejSeznam.get())",
