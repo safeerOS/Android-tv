@@ -164,5 +164,9 @@ fun main() {
     preveri(izvirnik("العربية - dubbed-auto" to "ar", "es-US - original" to "es-US") == "es-US", "izvirnik ni nujno angleski")
     preveri(izvirnik("Default" to null) == null && izvirnik() == null && izvirnik(null to "en", "English - original" to null) == null,
         "brez oznake izvirnika izbira ostane nespremenjena")
+    preveri(!YoutubeZvokPravila.izbiraSlediVelja("m94OMx1eBy0", "hUYP14z7zOQ"), "izbira jezika se ne prenese na drug posnetek")
+    preveri(!YoutubeZvokPravila.izbiraSlediVelja(null, "hUYP14z7zOQ"), "tudi ne po filmu ali skladbi")
+    preveri(YoutubeZvokPravila.izbiraSlediVelja("m94OMx1eBy0", "m94OMx1eBy0"), "ob ponovnem nalaganju istega ostane")
+    preveri(YoutubeZvokPravila.izbiraSlediVelja("m94OMx1eBy0", null), "film in serija nespremenjeno")
     println("YoutubeZvokPravilaTest: OK")
 }

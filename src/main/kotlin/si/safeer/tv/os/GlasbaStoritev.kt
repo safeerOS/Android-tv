@@ -964,6 +964,9 @@ class GlasbaStoritev : Service() {
         return 0
     }
 
+    /** Posnetek YouTube, za katerega velja rocno izbrana zvocna sled. */
+    private var posnetekSledi: String? = null
+
     private fun nalozi(seznam: List<Jamendo.Skladba>, od: Int, s: DatotekeActivity.Streznik?) {
         val p = exo ?: return
         val mojaIzbira = ++izbir
@@ -1064,6 +1067,11 @@ class GlasbaStoritev : Service() {
         zacetnoMesto = null
         poskusOd = android.os.SystemClock.uptimeMillis()
         val prva = seznam.getOrNull(od.coerceIn(0, (seznam.size - 1).coerceAtLeast(0)))
+        val posnetek = prva?.let { YoutubeZvok.videoId(it) }
+        if (!YoutubeZvokPravila.izbiraSlediVelja(posnetekSledi, posnetek)) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build()
+        }
+        posnetekSledi = posnetek
         // Tok z vec zvocnimi sledmi: film v anglescini, slovenski film v slovenscini (TokIzbira.jezikiSledi).
         if (prva != null && prva.video) {
             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()

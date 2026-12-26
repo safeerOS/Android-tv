@@ -186,6 +186,12 @@ object YoutubeZvokPravila {
 
     fun jeIzvirnik(ime: String?): Boolean = ime?.endsWith(IZVIRNIK) == true
 
+    /**
+     * Rocno izbrana sled velja za posnetek [prejsnji] (ob ponovnem nalaganju istega ostane). Sledi dveh posnetkov imajo isto
+     * ime in obliko, zato bi Media3 izbiro sicer prenesel naprej (26. 12. 2026: 17 od 17 skupnih jezikov).
+     */
+    fun izbiraSlediVelja(prejsnji: String?, novi: String?): Boolean = novi == null || prejsnji == novi
+
     /** Ime sledi je YouTubovo (»العربية - dubbed«): v izbiri ga nadomesti ime jezika v jeziku naprave. */
     fun jeImeSledi(ime: String?): Boolean = jeIzvirnik(ime) || ime?.endsWith(" - dubbed") == true || ime?.endsWith(" - dubbed-auto") == true
 
