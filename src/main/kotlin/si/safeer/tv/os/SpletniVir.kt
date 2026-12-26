@@ -389,11 +389,11 @@ object SpletniVir {
         pocistiStareKataloge(a)
         val zapis = MedijskiPredpomnilnik.katalog(a, url)
         val shranjeno = zapis?.second
-        val veljavnost = if (shranjeno != null && try { JSONArray(shranjeno).length() == 0 } catch (_: Exception) { false })
-            PRAZEN_KATALOG_VELJA_MS else KATALOG_VELJA_MS
-        if (zapis != null && shranjeno != null && System.currentTimeMillis() - zapis.first < veljavnost) {
+        val zadetki = shranjeno?.let { pretvori(vir, it) }
+        val veljavnost = if (zadetki != null && zadetki.isEmpty()) PRAZEN_KATALOG_VELJA_MS else KATALOG_VELJA_MS
+        if (zapis != null && zadetki != null && System.currentTimeMillis() - zapis.first < veljavnost) {
             android.util.Log.i(TAG, "${URL(url).host}: predpomnilnik")
-            return pretvori(vir, shranjeno)
+            return zadetki
         }
         val izid = AtomicReference("[]")
         val gotovo = CountDownLatch(1)
@@ -448,7 +448,7 @@ object SpletniVir {
 
     private fun pretvori(vir: MedijskiViri.Vir, surovo: String): List<Jamendo.Skladba> {
         val d = try { JSONArray(surovo) } catch (_: Exception) { return emptyList() }
-        return (0 until d.length()).mapNotNull { d.optJSONObject(it) }.map { o ->
+        return (0 until d.length()).mapNotNull { d.optJSONObject(it) }.filter { SpletniVirPravila.predvajljivZadetek(it.optString("h")) }.map { o ->
             val (surovNaslov, izvajalec) = Relevantnost.razdeli(o.optString("t"), "")
             // Odstranimo splosni SEO ovoj strani; uporabnik vidi naslov vsebine, ne spletnega oglasa.
             val naslov = surovNaslov

@@ -47,6 +47,12 @@ object SpletniVirPravila {
         return izhod.toByteArray()
     }
 
+    /** Stran kanala YouTuba: ime, /channel/, /c/ ali /user/ z zavihkom ali brez. Naslov /live (prenos v zivo) in YouTube Music nista tu. */
+    private val RX_KANAL = Regex("(?i)^https?://(?:(?:www|m)\\.)?youtube\\.com/(?:@|channel/|c/|user/)[^/?#]+(?!/live(?:[/?#]|$))(?:[/?#].*)?$")
+
+    /** Zadetek, ki ga lahko odpremo kot posnetek: stran kanala nima cesa predvajati in se je odprla s crno sliko. */
+    fun predvajljivZadetek(povezava: String): Boolean = !RX_KANAL.matches(povezava.trim())
+
     /** Visina pomanjsane ikone pri sirini [cilj]; nikoli manj kot 1 (createScaledBitmap z 0 vrze izjemo). */
     fun visinaIkone(cilj: Int, sirina: Int, visina: Int): Int = (cilj * visina / sirina).coerceAtLeast(1)
 }

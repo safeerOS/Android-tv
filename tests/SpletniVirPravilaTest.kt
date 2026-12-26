@@ -35,5 +35,15 @@ fun main(args: Array<String>) {
     preveri("SpletniVirPravila.beriDo(" in vir && ".readText().take(1_000_000)" !in vir, "4: beri() bere omejeno")
     preveri("SpletniVirPravila.beriDo(" in File(os, "TmdbDodatek.kt").readText(), "12: TMDB bere omejeno")
     preveri("SpletniVirPravila.visinaIkone(" in File(os, "SpletneAplikacije.kt").readText(), "15: ikona uporablja pravilo")
+    // Kanal YouTuba ni posnetek: odprl se je kot film s crno sliko, ki se nikoli ne zacne (WP28 S, 26. 12. 2026, iskanje »Sintel«).
+    for (h in listOf("https://m.youtube.com/channel/UC0123456789012345678901", "https://m.youtube.com/@Sintel", "https://www.youtube.com/@Sintel/videos",
+        "https://youtube.com/c/Sintel/", "https://m.youtube.com/user/Sintel?app=m", "https://m.youtube.com/@livefilm"))
+        preveri(!P.predvajljivZadetek(h), "kanal ni zadetek: $h")
+    for (h in listOf("https://m.youtube.com/watch?v=eRsGyueVLvQ&pp=x", "https://m.youtube.com/watch?v=eRsGyueVLvQ&list=PL0123456789", "https://www.youtube.com/shorts/eRsGyueVLvQ",
+        "https://youtu.be/eRsGyueVLvQ", "https://www.youtube.com/live/eRsGyueVLvQ", "https://www.youtube.com/@Sintel/live", "https://www.youtube.com/playlist?list=PL0123456789",
+        "https://music.youtube.com/watch?v=eRsGyueVLvQ", "https://music.youtube.com/channel/UC0123456789012345678901", "https://music.youtube.com/browse/MPREb_0123",
+        "https://peertube.example/w/abc", "https://example.com/@film", "https://notyoutube.com/@film"))
+        preveri(P.predvajljivZadetek(h), "posnetek, seznam in drug vir ostanejo: $h")
+    preveri(".filter { SpletniVirPravila.predvajljivZadetek(it.optString(\"h\")) }" in vir.substringAfter("private fun pretvori(").substringBefore("\n    }\n"), "pretvori() izpusti kanale")
     println("SpletniVirPravilaTest: OK ($stevilo preverb)")
 }
