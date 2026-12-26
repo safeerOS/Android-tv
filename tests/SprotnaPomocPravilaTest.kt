@@ -37,6 +37,12 @@ fun main() {
         preveriEnako("H2: surov skrivni naslov zunaj ozjega kroga nic", null, P.naslov(surov, false, dejanski))
         preveriEnako("H2: surov skrivni naslov ozji krog dobi", surov, P.naslov(surov, true, dejanski))
     }
+    // 26. 12. 2026: posnetek iz vrste prek pomocnika.
+    preveriEnako("tok je isti posnetek", "splet:a", P.izvirniId("splet:a#live"))
+    preveriEnako("navaden id ostane", "splet:a", P.izvirniId("splet:a"))
+    preveriEnako("tok, ustavljen sredi posnetka, ni konec", false, P.tokKoncan(60_000, 300_000))
+    preveriEnako("tok pri koncu posnetka je konec", true, P.tokKoncan(298_000, 300_000))
+    preveriEnako("neznano trajanje: konec", true, P.tokKoncan(60_000, 0))
     if (napak > 0) { println("NAPAK: $napak"); kotlin.system.exitProcess(1) }
     println("Vse v redu.")
 }

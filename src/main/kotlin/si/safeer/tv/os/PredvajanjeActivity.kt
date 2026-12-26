@@ -216,7 +216,7 @@ class PredvajanjeActivity : OsActivity() {
         zbudi()
         SprotnaPomoc.previj(this, cilj,
             naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
-            naKonec = { uspeh -> runOnUiThread {
+            obKoncu = { uspeh -> runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 if (st != previjSt) return@runOnUiThread       // izid starejsega previjanja: novejse ze tece
                 ciljSprotnega = -1L
@@ -329,27 +329,33 @@ class PredvajanjeActivity : OsActivity() {
         }
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             val sk = GlasbaStoritev.trenutna()
+            val t = sk?.let { SprotnaPomoc.tokZa(it) }
+            // Zaslon, odprt na novo med tokom, izvirnik pozna samo iz toka (Usenet brez zaslona ureja izbira vira).
+            val izvirnik = t?.takeIf { izvirnikSprotnega != null || (it.usenet == null && !isceDrugega) }?.izvirnik
             if (sk != null && SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()) {
                 // YouTube: izpad povezave in drugo pot resuje storitev; stran odpremo sele ob njeni koncni napaki.
                 if (!(!YoutubeZvok.jeYoutube(sk) || GlasbaStoritev.koncnaNapaka?.id == sk.id)) return
                 SpletniIgralec.zadnja = java.lang.ref.WeakReference(this@PredvajanjeActivity)
                 GlasbaStoritev.predvajajSplet(this@PredvajanjeActivity, sk.copy(zvok = ""), dovoliPrevzem = false)
-            } else if (sk != null && SprotnaPomoc.jeSprotniTok(sk) && izvirnikSprotnega != null) {
+            } else if (t != null && izvirnik != null) {
                 // Sprotni tok pomocnika je odpovedal (npr. tudi on ne zna prebrati izvirnika): ta pomocnik za ta video
                 // odpade, prosimo naslednjega; sele ko nihce ne more, nazaj na izvirnik (morda zatika, a tece).
-                val izvirnik = izvirnikSprotnega!!; izvirnikSprotnega = null
+                izvirnikSprotnega = null; isceDrugega = true
+                val streznik = t.streznikIzvirnika
+                val mesto = GlasbaStoritev.mestoVrste(izvirnik.id)
                 sprotnoPreverjeno = izvirnik.id
-                val t = SprotnaPomoc.tokZa(sk)
-                if (t != null) SprotnaPomoc.zabeleziNeuspeh(izvirnik.id, t.pomocnik)
-                val pozicija = t?.let { it.zamikMs + (GlasbaStoritev.predvajalnik?.currentPosition ?: 0L).coerceAtLeast(0L) } ?: 0L
+                SprotnaPomoc.zabeleziNeuspeh(izvirnik.id, t.pomocnik)
+                val pozicija = t.zamikMs + (GlasbaStoritev.predvajalnik?.currentPosition ?: 0L).coerceAtLeast(0L)
                 nalaganje.visibility = View.VISIBLE
-                SprotnaPomoc.poskusi(this@PredvajanjeActivity, izvirnik, streznikSprotnega, t?.oblika ?: org.json.JSONObject(), pozicija, t?.trajanjeMs ?: 0L,
+                SprotnaPomoc.poskusi(this@PredvajanjeActivity, izvirnik, streznik, t.oblika, pozicija, t.trajanjeMs,
                     naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
                     naKonec = { uspeh -> runOnUiThread {
+                        isceDrugega = false
                         if (isFinishing) return@runOnUiThread
+                        if (!GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread
                         if (uspeh) { izvirnikSprotnega = izvirnik; return@runOnUiThread }
                         izvajalec.text = izvirnik.izvajalec
-                        GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik), 0, streznikSprotnega)
+                        GlasbaStoritev.predvajaj(this@PredvajanjeActivity, listOf(izvirnik), 0, streznik)
                     } })
             } else if (sk != null && SprotnaPomoc.jeNapakaDekodiranja(error) && !SprotnaPomoc.jeSprotniTok(sk) && sk.id != sprotnoPreverjeno) {
                 // Ta naprava videa ne zna predvajati: naprava v Linku z boljsim kodirnikom ga sproti pretvarja za nas.
@@ -368,9 +374,10 @@ class PredvajanjeActivity : OsActivity() {
 
     /** Skladba, za katero smo ze preverili zmoznosti (da ne prosimo dvakrat). */
     private var sprotnoPreverjeno = ""
-    /** Izvirnik in njegov streznik, dokler tece sprotni tok pomocnika (ce tok odpove, se vrnemo nanj). */
+    /** Po odpovedi toka ze iscemo naslednjega pomocnika: nova napaka istega toka iskanja ne podvoji. */
+    private var isceDrugega = false
+    /** Izvirnik, dokler tece sprotni tok pomocnika (ce tok odpove, se vrnemo nanj). */
     private var izvirnikSprotnega: Jamendo.Skladba? = null
-    private var streznikSprotnega: DatotekeActivity.Streznik? = null
 
     private fun prosiZaSprotniTok(sk: Jamendo.Skladba, oblika: org.json.JSONObject) {
         var pozicija = GlasbaStoritev.predvajalnik?.currentPosition?.coerceAtLeast(0L) ?: 0L
@@ -385,7 +392,7 @@ class PredvajanjeActivity : OsActivity() {
         SprotnaPomoc.poskusi(this, sk, streznik, oblika, pozicija, trajanje,
             naStanje = { b -> runOnUiThread { if (!isFinishing) izvajalec.text = b } },
             naKonec = { uspeh -> runOnUiThread {
-                if (uspeh) { izvirnikSprotnega = sk; streznikSprotnega = streznik }
+                if (uspeh) { izvirnikSprotnega = sk }
                 if (isFinishing || uspeh) return@runOnUiThread
                 // Nihce ne more pomagati: ce predvajanje vseeno tece (zatikajoce), ga pustimo; sicer napaka.
                 val tece = GlasbaStoritev.predvajalnik?.let { it.isPlaying || it.playbackState == Player.STATE_BUFFERING } == true

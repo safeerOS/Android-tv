@@ -17,6 +17,17 @@ package si.safeer.tv.os
  *   SkrivnostiPravila po zgradbi - tudi tak gre samo ozjemu krogu.
  */
 object SprotnaPomocPravila {
+    /** Koncnica id-ja skladbe, ki igra iz sprotnega toka pomocnika. */
+    const val PRIPONA = "#live"
+
+    fun izvirniId(id: String): String = id.removeSuffix(PRIPONA)
+
+    /**
+     * Konec toka je res konec posnetka: tok se konca tudi, ko ga pomocnik ustavi (previjanje) ali odpove, takrat pa vrsta
+     * ne sme na naslednji posnetek. Neznano trajanje = konec.
+     */
+    fun tokKoncan(polozajMs: Long, trajanjeMs: Long): Boolean = trajanjeMs <= 0L || polozajMs >= trajanjeMs - 10_000L
+
     /** Naslov sam nosi skrivnost: nadomestek SkrivniDodatki ali po zgradbi skrivni naslov (dodatek, tok, zeton v poizvedbi). */
     fun skrivnostVNaslovu(zvok: String): Boolean =
         SkrivnostiPravila.jeNadomestek(zvok) || SkrivnostiPravila.jeSkrivenNaslov(zvok) || !SkrivnostiPravila.smeMedVseNaprave(zvok)

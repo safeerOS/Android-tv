@@ -26,19 +26,33 @@ g = koda("GlasbaStoritev.kt")
 s = koda("SpletniIgralec.kt")
 # 26. 12. 2026: jezik posnetka - pravila mora klicati tudi storitev in prosnja pomocniku.
 n = g[g.find("private fun nalozi("):]
-preveri("sled: rocna izbira se pri drugem posnetku pozabi", re.search(r"if \(!YoutubeZvokPravila\.izbiraSlediVelja\(posnetekSledi, posnetek\)\) \{\s*p\.trackSelectionParameters = ZvocneSledi\.brezIzbireYoutube\(p\.trackSelectionParameters\)\s*\}\s*posnetekSledi = posnetek", n) is not None)
+preveri("sled: rocna izbira se pri drugem posnetku pozabi", re.search(r"if \(!YoutubeZvokPravila\.izbiraSlediVelja\(posnetekSledi, posnetek\)\) \{\s*p\.trackSelectionParameters = ZvocneSledi\.brezIzbireYoutube\(p\.trackSelectionParameters\)\s*\}", n) is not None)
 preveri("sled: posnetek YouTube nima zelje po anglescini", "if (YoutubeZvok.jeYoutube(prva)) emptyList() else TokIzbira.jezikiSledi(" in n)
 pa = koda("PredvajanjeActivity.kt")
 po = pa[pa.find("private fun prosiZaSprotniTok("):]
 preveri("sled: pomocnik dobi jezik posnetka pred prosnjo", re.search(r"if \(YoutubeZvok\.jeYoutube\(sk\)\) oblika\.put\(\"audio_langs\".*?SprotnaPomoc\.poskusi\(", po, re.S) is not None)
 preveri("sled: odpoved toka pomocnika ne odpre strani, ampak naslednjega pomocnika", "SpletniVir.jeEnota(sk) && !SprotnaPomoc.jeSprotniTok(sk) && sk.zvok.isNotBlank()" in pa)
+sp = koda("SprotnaPomoc.kt")
+ob = pa[pa.find("override fun onPlayerError("):pa.find("private var sprotnoPreverjeno")]
+zv = g[g.find("private fun zapustiVrsto("):]
+preveri("pomocnik: tok posnetka iz vrste vrste ne konca", re.search(r"zapustiVrsto\(idToka: String\) \{\s*val id = SprotnaPomocPravila\.izvirniId\(idToka\)", zv) is not None)
+preveri("pomocnik: odpoved toka ob odprtem zaslonu ne preskoci posnetka", "val resiZaslon = enota != null && SprotnaPomoc.jeSprotniTok(enota) && PredvajanjeActivity.odprt" in g
+        and "val vrstaNaprej = !resiZaslon && spletnaVrsta.size > spletniIndeks + 1" in g and "} else if (vrstaNaprej) {" in g)
+pk2 = g[g.find("private fun poKoncu()"):g.find("private var nalagaMix")]
+preveri("pomocnik: prekinjen tok (previjanje) ni konec posnetka", 0 < pk2.find("SprotnaPomoc.previja || !SprotnaPomocPravila.tokKoncan(") < pk2.find("zacniElement(") and "if (!SprotnaPomoc.previja) konec()" in pk2)
+preveri("pomocnik: pozen tok ne prekine drugega posnetka", re.search(r"if \(!GlasbaStoritev\.naMestuVrste\(mesto\)\) \{\s*link\.ukaz\(n\.id, \"video\.stream_stop\".*?return@Odgovor\s*\}.*?GlasbaStoritev\.predvajaj\(", sp, re.S) is not None)
+preveri("pomocnik: mesto vrste zajeto ob zacetku iskanja, ne ob prosnji", "mestoVrste(" not in sp[sp.find("private fun prosi("):] and "mesto: Int? = GlasbaStoritev.mestoVrste(sk.id)" in sp[sp.find("fun poskusi("):sp.find("private fun poskusiPovezan(")]
+        and 0 < sp.find("val mesto = GlasbaStoritev.mestoVrste(t.izvirnik.id)") < sp.find("koPovezan(link, 4_000)", sp.find("fun previj(")))
+preveri("pomocnik: neuspelo previjanje koncanega toka se konca", "if (!uspeh && !previja) GlasbaStoritev.poNeuspelemPrevijanju()" in sp and "fun poNeuspelemPrevijanju()" in g)
+preveri("pomocnik: pozna vrnitev na izvirnik ne prekine drugega posnetka", 0 < ob.find("if (!GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread") < ob.find("GlasbaStoritev.predvajaj("))
+preveri("pomocnik: rocno izbrana sled ostane po vrnitvi na izvirnik", "if (prva == null || !SprotnaPomoc.jeSprotniTok(prva)) posnetekSledi = posnetek" in n)
+preveri("pomocnik: nov zaslon pozna izvirnik iz toka", "izvirnikSprotnega != null || (it.usenet == null && !isceDrugega)" in ob)
 iz = koda("IzbiraZvocneSledi.kt")
 preveri("sled: izbirnik predvajalnika dobi izvirnik", re.search(r"super\.selectAudioTrack\([^)]*zIzvirnikom\(mappedTrackInfo, params\)\)", iz) is not None)
 zs = koda("ZvocneSledi.kt")
 preveri("sled: pozabi se samo sled YouTube, ne filmska", "p.overrides.keys.filter { YoutubeZvokPravila.jeImeSledi(" in zs)
 preveri("sled: izbira pri posnetku ohrani filmsko", "brezIzbireYoutube(p).buildUpon().addOverride(izbrana)" in zs and "p.trackSelectionParameters = zIzbiro(p.trackSelectionParameters," in zs)
 preveri("sled: meni kaze vsako sled enkrat", "ZvokPravila.vrsticeSledi(" in zs)
-sp = koda("SprotnaPomoc.kt")
 preveri("sled: jezik iz oblike preglasi filmskega", 0 < sp.find('p.put("audio_langs"') < sp.find("for (kljuc in oblika.keys()) p.put("))
 preveri("vrsta: enota spletnega vira gre skozi zacniEnoto", re.search(r"SpletniVir\.jeEnota\(sk\)\s*->\s*\{\s*zacniEnoto\(", g) is not None)
 preveri("zacniEnoto vprasa YoutubeVrstaPravila.pot", "YoutubeVrstaPravila.pot(" in g)
