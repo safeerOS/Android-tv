@@ -685,6 +685,40 @@ private fun starIdOdstranjen() {
         od(samoUmik("umiki", x.id, "400", x)); check(!k.jeClan(x.id))
         od(krog(V(x.id, x.kljuc, 500.0, h.id, h))); preveri("samo ime: po vrnitvi in lastni odjavi jo vrne vsak clan (sredisce $sredisce, zagon $zagon)", k.jeClan(x.id))
     }
+    // Staro ime vrnjene naprave vrne samo poln dostop, ne glede na to, ali je bil kljuc znan pred umikom.
+    for (u in listOf(umik, samoUmik("umiki", "tv-x", "100", poln))) for (pot in listOf(listOf(u, vnos), listOf(vnos, u))) for (zagon in listOf(false, true)) {
+        val sh = PomniKrog(); var k = nov(sh)
+        fun od(j: String) { k.zdruzi(j, preveriPodpise = true, porok = { it == poln.id }); if (zagon) k = KrogZaupanja(sh).kot(jaz) }
+        for (j in pot + krog(V(x.id, x.kljuc, 150.0, poln.id, poln)) + krog(V("tv-x", x.kljuc, 230.0, h.id, h))) od(j)
+        preveri("staro ime vrnjene naprave navaden clan ne vrne (kljuc prej ${pot[0] == vnos}, zagon $zagon)", k.jeClan(x.id) && !k.jeClan("tv-x"))
+        od(krog(V("tv-x", x.kljuc, 300.0, poln.id, poln))); preveri("poln dostop vrne tudi staro ime", k.jeClan("tv-x") && k.jeClan(x.id))
+    }
+    // Vrnitev s pravico konca tudi odstranitev samo po imenu: po njej in lastni odjavi napravo vrne vsak clan, tudi na napravi, ki krog dobi za nami.
+    fun KrogZaupanja.od(j: String) = apply { zdruzi(j, preveriPodpise = true, porok = { it == poln.id }) }
+    val ime = samoUmik("umiki", "tv-x", "100", poln); val sorodni = krog(V(x.id + "-os", x.kljuc, 60.0, h.id, h))
+    val vrnitev = krog(V(x.id, x.kljuc, 150.0, poln.id, poln)); val odjava = samoUmik("umiki", x.id, "400", x); val spet = krog(V(x.id, x.kljuc, 500.0, h.id, h))
+    for ((i, pot) in listOf(listOf(vnos, sorodni, ime, vrnitev), listOf(ime, vrnitev, vnos), listOf(ime, vnos, vrnitev)).withIndex()) {
+        val sh = PomniKrog(); val k = nov(sh); for (j in pot + odjava) k.od(j)
+        check(!k.jeClan(x.id)); k.od(spet)
+        preveri("po vrnitvi in odjavi jo vrne vsak clan (pot $i)", k.jeClan(x.id) && KrogZaupanja(sh).kot(jaz).jeClan(x.id))
+        preveri("dokaz o vrnitvi gre naprej tudi za odstranitev samo po imenu (pot $i)", nov().od(ime).od(vnos).od(k.json()).jeClan(x.id))
+    }
+    // Vrnitev, prejeta pred kljucem starega imena, velja tudi, ce napravo potem odjavi to sredisce samo.
+    val tu = nov().od(ime).od(vrnitev).od(vnos)
+    for (id in listOf("tv-x", x.id)) tu.umakni(id, jaz.id, 400.0, odjava = true)
+    check(!tu.jeClan(x.id)); preveri("po krajevni odjavi jo vrne vsak clan", tu.od(spet).jeClan(x.id))
+    // Ponovljen krog stanja ne zapisuje znova (nas stari id, ki ga je podpisal navaden clan).
+    var zapisov = 0
+    val stevec = object : HubUsmerjevalnik.Shramba by PomniKrog() { override fun pisi(kljuc: String, vrednost: String) { zapisov++ } }
+    val nas = krog(V("tv-jaz", jaz.kljuc, 80.0, h.id, h)); val pisec = KrogZaupanja(stevec).also { it.zdruzi(osnova()) }.kot(jaz).od(nas).od(nas)
+    zapisov = 0; pisec.od(nas); preveri("ponovljen krog ne pise v shrambo ($zapisov)", zapisov == 0)
+    // Nadgradnja: odstranitev starega imena, ki je bila ze pred njo koncana, ostane koncana.
+    val stara = PomniKrog(); nov(stara).od(krog(V("tv-x", x.kljuc, 150.0, h.id, h)))
+    val stariUmik = samoUmik("umikiPrej", "tv-x", "100", poln).let { it.substring(it.indexOf("\"umikiPrej\"")) }
+    val prej = PomniKrog().also { it.pisi(KrogZaupanja.KLJUC_SHRAMBE, stara.beri(KrogZaupanja.KLJUC_SHRAMBE)!!.dropLast(1) + "," + stariUmik) }
+    check(JsonLahki.objekt(prej.beri(KrogZaupanja.KLJUC_SHRAMBE)!!)?.objekt("umikiPrej")?.ima("tv-x") == true)
+    val nadgrajena = KrogZaupanja(prej).kot(jaz); check(nadgrajena.jeClan("tv-x"))
+    preveri("nadgradnja ne odpre ze koncane odstranitve", nadgrajena.od(samoUmik("umiki", "tv-x", "400", x)).od(krog(V("tv-x", x.kljuc, 500.0, h.id, h))).jeClan("tv-x"))
     // Umik samo enega od id-jev naprave, ki je v krogu se pod drugim, je ne odstrani.
     val z = nov(kdo = poln).also { it.zdruzi(vnos); it.zdruzi(krog(V(x.id, x.kljuc, 60.0, h.id, h))) }
     preveri("umik starega id-ja ohrani napravo pod drugim", z.umakni("tv-x", poln.id, 100.0) && z.jeClan(x.id))
