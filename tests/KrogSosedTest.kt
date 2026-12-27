@@ -537,6 +537,7 @@ private fun poLastniOdjavi() {
     val p = Pomni(); val sr = KrogZaupanja(p).also { it.zdruzi(osnova) }.kot(poln)
     val cez = KrogZaupanja.zdaj()
     sr.zabeleziStik(listOf(h.id), cez)
+    preveri("stik med pospravljanjem napravo obdrzi", !sr.umakni(n.id, poln.id, cez, odjava = true) { false } && sr.jeClan(n.id))
     preveri("nedejavna naprava je pospravljena", n.id in sr.pospravi(poln.id, cez) && !sr.jeClan(n.id))
     repeat(2) { preveri("pospravljena ni odstranjena ($it)", !KrogZaupanja(p).kot(poln).jeOdstranjena(n.id)) }
     // Drugo pospravljanje prvega ne spremeni v odstranitev, ko se prvi umik vrne od soseda.
@@ -578,6 +579,54 @@ private fun poLastniOdjavi() {
     prazen.eno(samoUmik("umiki", "tv", "100", poln), krog(V("tv", n.kljuc, 200.0, h.id, h)))
     preveri("odstranjenega starega id-ja navaden clan ne vrne", !prazen.jeClan("tv"))
     preveri("s pravico ga vrne", prazen.eno(krog(V("tv", n.kljuc, 300.0, poln.id, poln))).jeClan("tv"))
+    // Upravicena vrnitev, ki jo je prekrila odjava, gre s krogom naprej: naprava, ki krog dobi samo prek druge, bi sicer odstranitev stela za odprto.
+    for (obrnjeno in listOf(false, true)) {
+        val vir = nov(); val koraki = listOf(samoUmik("umiki", n.id, "100", poln), vrne(poln, 120.0), samoUmik("umiki", n.id, "150", n), vrne(h, 200.0))
+        for (j in if (obrnjeno) koraki.reversed() + koraki else koraki) vir.eno(j)
+        val sosed = nov().eno(vir.json()); val brezZaupanja = nov().also { it.zdruzi(vir.json(), preveriPodpise = true, porok = { false }) }
+        preveri("dokaz o vrnitvi pride tudi prek druge naprave (obrnjeno $obrnjeno)", vir.jeClan(n.id) && sosed.jeClan(n.id) && "vrnitve" in sosed.json())
+        preveri("krog z dokazom se umiri", !vir.also { it.eno(sosed.json()) }.zdruzi(sosed.json(), preveriPodpise = true, porok = { it == poln.id }))
+        // Odstranitev pride za vrnitvijo in odjavo; vmes sosed dobi delno stanje (nakljucno zaporedje, seme 8).
+        val a1 = nov(); val b1 = nov()
+        for (j in listOf(vrne(poln, 120.0), samoUmik("umiki", n.id, "150", n), vrne(h, 200.0))) { a1.eno(j); b1.eno(a1.json()) }
+        a1.eno(samoUmik("umiki", n.id, "100", poln)); b1.eno(a1.json(), a1.json())
+        preveri("poznejsa vest o starejsi odstranitvi vrnjene ne odstrani", a1.jeClan(n.id) && b1.jeClan(n.id))
+        val shr = Pomni(vir.json()); preveri("dokaz prezivi zagon", nov().eno(KrogZaupanja(shr).json()).jeClan(n.id))
+        // Krajeven vpis (tudi po zagonu) dokaza ne izgubi; umik, ki pride za vrnitvijo, ga zajame.
+        for (red in listOf(listOf(0, 1, 2), listOf(1, 0, 2), listOf(1, 2, 0))) {
+            val sh = PomniKrog(); KrogZaupanja(sh).also { it.zdruzi(znani) }.kot(h).eno(*red.map { koraki[it] }.toTypedArray())
+            val hub = KrogZaupanja(sh).kot(h); hub.dodaj(KrogZaupanja.Clan(n.id, n.kljuc, "N", "linux", 200.0, h.id))
+            preveri("krajeven vpis dokaza ne izgubi ($red)", hub.jeClan(n.id) && nov().eno(hub.json()).jeClan(n.id))
+        }
+        // Odstranitev izvemo sele po zagonu: dokaz je bil shranjen, naprej pa brez odstranitve ne gre.
+        val sh2 = PomniKrog(); KrogZaupanja(sh2).also { it.zdruzi(znani) }.eno(koraki[1], koraki[2], koraki[3]).also { preveri("brez odstranitve je zapis kroga kot doslej", "vrnitve" !in it.json()) }
+        val poZagonu = KrogZaupanja(sh2).eno(koraki[0])
+        val sh3 = PomniKrog(); KrogZaupanja(sh3).also { it.zdruzi(znani) }.eno(koraki[2], koraki[3], koraki[1])      // dokaz pride zadnji in v krogu nicesar ne spremeni
+        preveri("dokaz brez druge spremembe je shranjen", KrogZaupanja(sh3).eno(koraki[0]).let { it.jeClan(n.id) && nov().eno(it.json()).jeClan(n.id) })
+        preveri("dokaz prezivi zagon tudi pred odstranitvijo", poZagonu.jeClan(n.id) && nov().eno(poZagonu.json()).jeClan(n.id))
+        // Pristen dokaz ne konca novejse odstranitve; dokaz medtem odstranjenega podpisnika ne velja.
+        val novejsa = nov().eno(samoUmik("umiki", n.id, "180", poln), vir.json(), vrne(h, 200.0))
+        preveri("star dokaz novejse odstranitve ne konca", !novejsa.jeClan(n.id))
+        val bivsi = N(); val brezNjega = nov().also { it.zdruzi(krog(V(bivsi.id, bivsi.kljuc, 1.0, poln.id, poln)), preveriPodpise = true) }
+        fun KrogZaupanja.oba(j: String) = zdruzi(j, preveriPodpise = true, porok = { it == poln.id || it == bivsi.id })
+        brezNjega.oba(samoUmik("umiki", bivsi.id, "50", poln)); brezNjega.oba(samoUmik("umiki", n.id, "100", poln))
+        brezNjega.oba("""{"v":1,"clani":{},"vrnitve":{"${n.id}":{"${bivsi.id}":{"kljuc":"${n.kljuc}","platforma":"linux","dodano":130,"podpis":"${podpisi(bivsi, KrogZaupanja.podatkiClana(n.id, n.kljuc, "linux", 130.0, bivsi.id))}"}}}}""")
+        brezNjega.oba(vrne(h, 200.0))
+        preveri("dokaz odstranjenega podpisnika ne velja", !brezNjega.jeClan(n.id))
+        // Ponarejen dokaz: podpis navadnega clana ali spremenjen cas ne konca odstranitve.
+        val pon = nov().eno(samoUmik("umiki", n.id, "100", poln), vrne(h, 200.0))
+        for (kdo in listOf(h, poln)) {
+            val lazen = """{"v":1,"clani":{},"vrnitve":{"${n.id}":{"${kdo.id}":{"kljuc":"${n.kljuc}","platforma":"linux","dodano":130,"podpis":"${podpisi(h, KrogZaupanja.podatkiClana(n.id, n.kljuc, "linux", 130.0, kdo.id))}"}}}}"""
+            pon.eno(lazen, vrne(h, 200.0))
+            preveri("ponarejen dokaz naprave ne vrne", !pon.jeClan(n.id))
+        }
+        preveri("naprava, ki podpisnika ne priznava, dokaza ne sprejme", "vrnitve" !in brezZaupanja.json())
+    }
+    // Odjavljeno vrne navaden clan; kar vrnjena podpise v ISTEM krogu, velja najpozneje ob naslednji izmenjavi.
+    val tretja = N(); val zTretjo = nov().eno(samoUmik("umikiPrej", n.id, "100", n))
+    val skupaj = krog(V(n.id, n.kljuc, 200.0, h.id, h), V(tretja.id, tretja.kljuc, 210.0, n.id, n))
+    zTretjo.eno(skupaj, skupaj)
+    preveri("vnos vrnjene naprave velja ob naslednji izmenjavi", zTretjo.jeClan(n.id) && zTretjo.jeClan(tretja.id))
     // Naprava, vrnjena pred to razlicico, ostane, tudi ce umik izvemo sele zdaj (stanje 39f2e8de: stevci ze obstajajo, oznake vrnitve ne).
     val clan = N(); val stara = Pomni(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(clan.id, clan.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 200.0, clan.id, clan)))
     stara.m[KrogZaupanja.KLJUC_UMIKOV] = "{}"

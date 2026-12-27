@@ -311,6 +311,7 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         if (!krajevni) return HubStreznik.Odgovor(403, napakaJson("Samo v krajevnem omrežju.", "samo_krajevno"))
         val deviceId = napravaZeZetona(zahteva.glave["x-safeer-token"])
             ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
+        val umikov = krog.stUmikov(deviceId)
         val telo = JsonLahki.objekt(zahteva.telo)
         val kljuc = telo?.niz("pubkey")?.trim().orEmpty()
         if (kljuc.isEmpty() || KrogZaupanja.dekodirajKljuc(kljuc) == null) {
@@ -336,14 +337,14 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         // Program iste naprave s svojim (starim) id-jem: kljuc je v krogu ze pod id-jem naprave, vpise se le se eno ime zanj (kot alias).
         val lastnik = krog.clani().firstOrNull { it.kljuc == kljuc }
         if (seznanjena.jedro == KrogZaupanja.idIzKljuca(kljuc) && lastnik != null && krog.clanZaId(deviceId) == null && !KrogZaupanja.jeIdIzKljuca(deviceId)) {
-            krog.dodaj(KrogZaupanja.Clan(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), KrogZaupanja.zdaj(), lastnik.id))
+            if (!vpisiVzdevek(deviceId, ime, telo?.nizAli("platform").orEmpty().take(16), lastnik, umikov)) return HubStreznik.Odgovor(401, napakaJson("Naprava ni v krogu zaupanja.", "naprava_ni_v_krogu"))
             veziZeton(deviceId, kljuc)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
         }
         // Vpis brez nove seznanitve ne pomladi vnosa in ga ne podpise: umik, ki ga to sredisce ne pozna, bi drugje veljal za
         // razveljavljenega (pregled 27. 12. 2026, enako na Linuxu).
         val ze = zeClan(seznanjena, deviceId, kljuc)
-        if (seznanjena.lastna && ze == null || !vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka, ze)) {
+        if (seznanjena.lastna && ze == null || !vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka, ze, seznanjena)) {
             return HubStreznik.Odgovor(409, napakaJson("Naprave ni mogoče vpisati: ključ ne ustreza ali pa ima njena odstranitev poznejši čas (preveri uro).", "id_zaseden"))
         }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
@@ -360,6 +361,7 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         val podpis = (telo?.niz("signature") ?: "").trim()
         val alias = (telo?.niz("alias") ?: "").trim().take(NAJVEC_IMENA)
         if (alias.isEmpty() || alias == deviceId) return HubStreznik.Odgovor(400, napakaJson("Manjka alias.", "manjka_alias"))
+        val umikov = krog.stUmikov(alias)
         val izziv = synchronized(kljucnica) { pocistiIzzive(); if (nonce.isEmpty()) null else izzivi.remove(nonce) }
         if (izziv == null || izziv.first != deviceId) {
             return HubStreznik.Odgovor(401, napakaJson("Izziv ni veljaven ali je potekel.", "neveljaven_izziv"))
@@ -376,7 +378,7 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
             return HubStreznik.Odgovor(409, napakaJson("Ta id ima v krogu drug ključ.", "alias_zaseden"))
         }
         val ime = clan.ime.ifBlank { telo?.niz("name")?.takeIf { it.isNotBlank() } ?: alias }.take(NAJVEC_IMENA)
-        krog.dodaj(KrogZaupanja.Clan(alias, clan.kljuc, ime, telo?.nizAli("platform")?.ifBlank { clan.platforma } ?: clan.platforma, KrogZaupanja.zdaj(), deviceId))
+        if (!vpisiVzdevek(alias, ime, telo?.nizAli("platform")?.ifBlank { clan.platforma } ?: clan.platforma, clan, umikov)) return HubStreznik.Odgovor(401, napakaJson("Naprava ni v krogu zaupanja.", "naprava_ni_v_krogu"))
         if (napravaZeZetona(zahteva.glave["x-safeer-token"]) == alias) veziZeton(alias, clan.kljuc)
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", alias).surovo("ring", krog.json()).toString())
     }
@@ -421,6 +423,7 @@ internal fun HubUsmerjevalnik.odgovoriPrijava(zahteva: HubStreznik.Zahteva, pot:
         if (izziv == null || izziv.first != deviceId) {
             return HubStreznik.Odgovor(401, napakaJson("Izziv ni veljaven ali je potekel.", "neveljaven_izziv"))
         }
+        val umikov = krog.stUmikov(deviceId)
         val clan = krog.clanZaId(deviceId)
         if (clan == null || !KrogZaupanja.preveriPodpisSKljucem(clan.kljuc, podatkiZaPodpis(deviceId, nonce), podpis)) {
             return HubStreznik.Odgovor(401, napakaJson("Podpis se ne ujema s ključem naprave.", "napacen_podpis"))
@@ -430,7 +433,7 @@ internal fun HubUsmerjevalnik.odgovoriPrijava(zahteva: HubStreznik.Zahteva, pot:
             // Seznanitev prezivi - nic novega ne vstopi v krog.
             val ime = clan.ime.ifBlank { telo?.niz("name").orEmpty() }.take(NAJVEC_IMENA)
             val platforma = telo?.nizAli("platform")?.take(16)?.ifBlank { clan.platforma } ?: clan.platforma
-            krog.dodaj(KrogZaupanja.Clan(deviceId, clan.kljuc, ime, platforma, KrogZaupanja.zdaj(), clan.id))
+            if (!vpisiVzdevek(deviceId, ime, platforma, clan, umikov)) return HubStreznik.Odgovor(401, napakaJson("Naprava ni v krogu zaupanja.", "naprava_ni_v_krogu"))
         }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis()
             .niz("ticket", izdajVstopnico(deviceId, podpis = true))

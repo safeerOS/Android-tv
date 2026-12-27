@@ -745,7 +745,8 @@ class HubUsmerjevalnik(
         KrogZaupanja.ustreza(id, kljuc) && (!brezPoroka || krog.clanZaId(id).let { it == null || it.kljuc == kljuc })
 
     /** Vpis nove naprave v krog; brez poroka je vnos nepodpisan in obstojecega ne spremeni. False, ce ga krog ne sme sprejeti. */
-    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean, ze: KrogZaupanja.Clan? = null): Boolean {
+    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean, ze: KrogZaupanja.Clan? = null,
+                            zeton: SeznanjenaNaprava? = null): Boolean {
         if (!kljucUstreza(id, kljuc, brezPoroka) || !krog.smeVpisati(id, kljuc, vrne = !brezPoroka)) {
             // Krog ima pod tem id-jem se drug kljuc: pravkar izdani zeton dela za id, poroka po kljucu pa nima.
             synchronized(kljucnica) {
@@ -759,10 +760,17 @@ class HubUsmerjevalnik(
         if (!brezPoroka || krog.clanZaId(id) == null)
             // [ze] = naprava je ze clanica: spremeni se le ime. Nov sorodni id dobi njen cas, nas podpis pa samo, ce smo jo dodali mi.
             if (ze != null) krog.dodaj(if (ze.id == id) ze.copy(ime = ime) else
-                KrogZaupanja.Clan(id, kljuc, ime, platforma, ze.dodano, if (ze.dodal == lastniId) lastniId else ""), vrnitev = false)
-            else krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, KrogZaupanja.zdaj(), if (brezPoroka) "" else lastniId))
+                KrogZaupanja.Clan(id, kljuc, ime, platforma, ze.dodano, if (ze.dodal == lastniId) lastniId else ""), vrnitev = false) { krog.seVelja(ze) }
+            // Odstranitev po izdaji zetona velja, tudi ce pride med vpisom.
+            else krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, KrogZaupanja.zdaj(), if (brezPoroka) "" else lastniId)) { zeton == null || zeton.umikov == stUmikov(zeton) }
         veziZeton(id, kljuc)
         return krog.clanZaId(id)?.kljuc == kljuc      // umik iz daljne prihodnosti: naprava kljub vpisu ni clan
+    }
+
+    /** Se en id za kljuc [clan]a; [umikov] = umiki tega id-ja pred preverbami. False, ce naprava ni (vec) clanica ali je id medtem umaknjen. */
+    internal fun vpisiVzdevek(id: String, ime: String, platforma: String, clan: KrogZaupanja.Clan, umikov: Int): Boolean {
+        krog.dodaj(KrogZaupanja.Clan(id, clan.kljuc, ime, platforma, KrogZaupanja.zdaj(), clan.id)) { krog.seVelja(clan) && krog.stUmikov(id) == umikov }
+        return krog.jeClan(id)
     }
 
     /** Clan s tem kljucem, ki ga vpis z [zeton]om ne pomladi: zeton je naprava dobila sama zase ali pred vpisom v krog. */
@@ -1022,7 +1030,7 @@ class HubUsmerjevalnik(
         varovalka.uspeh(prijava.naslov, if (vabi(koda.kdo) == null) (prijava.krogov - 1) % prijava.kode.size + 1 else 1)
         // Krog zaupanja: ce je nova naprava poslala svoj javni kljuc, jo takoj vpisemo v krog
         if (imaKljuc && !umaknjenaMedVpisom(zetoni[zeton], pubkey)) {
-            vpisiVKrog(prijava.deviceId, pubkey, prijava.ime, platform.take(16).ifBlank { "unknown" }, koda.brezPoroka || zetoni[zeton]?.brezPoroka != false, zeClan(zetoni[zeton], prijava.deviceId, pubkey))
+            vpisiVKrog(prijava.deviceId, pubkey, prijava.ime, platform.take(16).ifBlank { "unknown" }, koda.brezPoroka || zetoni[zeton]?.brezPoroka != false, zeClan(zetoni[zeton], prijava.deviceId, pubkey), zetoni[zeton])
         }
         prijave.remove(pairId)
         pridruzitve.entries.removeAll { it.value.pin == koda.pin }
@@ -1390,7 +1398,7 @@ class HubUsmerjevalnik(
             while (pridruzeni.size >= NAJVEC_CAKAJOCIH) pridruzeni.remove(pridruzeni.keys.first())
             pridruzeni[id] = cistoIme
             if (imaKljuc && !umaknjenaMedVpisom(zetoni[nov], pubkey)) {
-                vpisiVKrog(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, p.brezPoroka || zetoni[nov]?.brezPoroka != false, zeClan(zetoni[nov], deviceId, pubkey))
+                vpisiVKrog(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, p.brezPoroka || zetoni[nov]?.brezPoroka != false, zeClan(zetoni[nov], deviceId, pubkey), zetoni[nov])
             }
             nov
         }

@@ -2211,6 +2211,38 @@ private fun preizkusPonovnegaVpisa() {
     m.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, hubId)); val zeClan = m.krog.clan(nId)!!
     m.krog.umakni(nId, hubId)
     preveri("umik med vpisom obvelja", !m.vpisiVKrog(nId, nKljuc, "N", "linux", false, zeClan) && !m.vpisiVKrog("$nId-os", nKljuc, "N", "linux", false, zeClan) && !m.krog.jeClan(nId) && !m.krog.jeClan("$nId-os"))
+    // Enako, ce je umik nepotrjenemu vnosu ob tem znizal cas (izbrala si ga je lahko naprava sama).
+    for (id in listOf(nId, "$nId-os")) {
+        val b = usmerjevalnik(LazniPomnilnik()); b.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv"); b.krog.lastniKljuc = hubKljuc; b.krog.podpisnik = { podpisi(hub, it) }
+        b.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, hubId)); b.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", KrogZaupanja.zdaj() + 200.0, ""))
+        val prebran = b.krog.clan(nId)!!; val ob = JsonLahki.stevilo(KrogZaupanja.zdaj())
+        b.krog.zdruzi("""{"v":1,"clani":{},"umiki":{"$nId":{"umaknjeno":$ob,"umaknil":"$clanId","podpis":"${podpisi(clan, KrogZaupanja.podatkiUmika(nId, ob.toDouble(), clanId))}"}}}""", varujUmike = true, porok = { it == clanId })
+        preveri("nepotrjena naprava je umaknjena", !b.krog.jeClan(nId))
+        preveri("vpis s prej prebranim casom umika ne razveljavi ($id)", !b.vpisiVKrog(id, nKljuc, "N", "linux", false, prebran) && !b.krog.jeClan(nId) && !b.krog.jeClan("$nId-os"))
+    }
+    // Umik med izdajo zetona in prvim vpisom ter med podpisom izziva in vpisom drugega id-ja.
+    val z = usmerjevalnik(LazniPomnilnik()); z.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv"); z.krog.lastniKljuc = hubKljuc; z.krog.podpisnik = { podpisi(hub, it) }
+    fun umakniN(k: KrogZaupanja) = JsonLahki.stevilo(KrogZaupanja.zdaj()).let { ob ->
+        k.zdruzi("""{"v":1,"clani":{},"umiki":{"$nId":{"umaknjeno":$ob,"umaknil":"$clanId","podpis":"${podpisi(clan, KrogZaupanja.podatkiUmika(nId, ob.toDouble(), clanId))}"}}}""", varujUmike = true, porok = { it == clanId }) }
+    z.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, hubId))
+    z.vpisiZeton("saf_tv_nov", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", KrogZaupanja.zdaj(), jedro = nId))
+    val svez = z.zetonSeznanitve("saf_tv_nov")!!
+    umakniN(z.krog)
+    preveri("odstranitev po izdaji zetona velja", !z.vpisiVKrog(nId, nKljuc, "N", "linux", false, null, svez) && !z.krog.jeClan(nId))
+    for (koncnica in listOf("-os", "star")) {
+        val v = usmerjevalnik(LazniPomnilnik()); v.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv"); v.krog.lastniKljuc = hubKljuc; v.krog.podpisnik = { podpisi(hub, it) }
+        v.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, hubId)); v.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, hubId))
+        val prebran = v.krog.clan(nId)!!; val novId = if (koncnica == "star") "star-n" else nId + koncnica
+        preveri("vzdevek clanice uspe ($koncnica)", v.vpisiVzdevek("$novId-1".takeIf { koncnica == "-os" } ?: "star-1", "N", "linux", prebran, 0))
+        umakniN(v.krog)
+        preveri("vzdevek po umiku naprave ne vrne ($koncnica)", !v.vpisiVzdevek(novId, "N", "linux", prebran, v.krog.stUmikov(novId)) && !v.krog.jeClan(novId) && !v.krog.jeClan(nId))
+    }
+    // Umaknjen je samo star id naprave, ki sicer ostane clanica.
+    val si = usmerjevalnik(LazniPomnilnik()); si.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    si.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, hubId)); val pred = si.krog.stUmikov("star-n")
+    preveri("star id clanice je vpisan", si.vpisiVzdevek("star-n", "N", "linux", si.krog.clan(nId)!!, pred))
+    si.krog.umakni("star-n", hubId); Thread.sleep(5)       // poznejsi cas vpisa sam umika ne bi ustavil
+    preveri("umik samo starega id-ja med vpisom obvelja", si.krog.jeClan(nId) && !si.vpisiVzdevek("star-n", "N", "linux", si.krog.clan(nId)!!, pred) && !si.krog.jeClan("star-n"))
     // Sorodnik clanice, ki je nismo dodali mi, nasega podpisa ne dobi: drugje bi veljal za vrnitev s polnim dostopom.
     val w = usmerjevalnik(LazniPomnilnik()); w.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv"); w.krog.lastniKljuc = hubKljuc; w.krog.podpisnik = { podpisi(hub, it) }
     w.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, clanId))
