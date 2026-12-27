@@ -2414,7 +2414,11 @@ private fun preizkusOdstraniNapravo() {
     preveri("po odstranitvi z druge naprave se ne prijavi", !w.povezaniPrejemniki().contains(pcId))
     // Sorodni program same naprave s srediscem: odvzame se mu zeton, sredisce ostane v krogu.
     val doma = w.zagotoviLastniZeton("$hubId-control", "Control")
+    val domaSeja = w.izdajSejo("$hubId-control")
+    fun vstopnica() = w.odgovori(zahteva("POST", "/cast/ticket", "", "192.168.0.50", glave = mapOf("x-safeer-token" to domaSeja)))?.koda
+    preveriEnako("seja programa pred odvzemom velja", 200, vstopnica())
     w.odstraniNapravo("$hubId-control")
+    preveriEnako("po odvzemu seja programa ne velja", 401, vstopnica())
     preveri("lastnemu programu vzame zeton, sredisce ostane", !w.jeVeljavenZeton(doma) && w.krog.jeClan(hubId))
     // Naprava samo z zetonom (ni v krogu): povezava, odprta pred odstranitvijo, se po njej ne prijavi.
     w.zagotoviLastniZeton("fon-zeton", "Fon")

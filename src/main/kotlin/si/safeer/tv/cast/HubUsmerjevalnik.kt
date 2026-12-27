@@ -1461,6 +1461,7 @@ class HubUsmerjevalnik(
             for (kljuc in odvzeti) zetoni.remove(kljuc)
             koliko = odvzeti.size
             if (koliko > 0) shraniZetone()
+            seje.entries.removeAll { it.value.first == deviceId }
             // Se neprijavljene povezave: njihove vstopnice po odvzemu dostopa ne veljajo vec.
             vstopnice.values.removeAll { it.deviceId == deviceId }
             vezaneVstopnice.values.removeAll { it == deviceId }
