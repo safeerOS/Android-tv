@@ -236,6 +236,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         synchronized(kljucnica) {
             val u = umiki[id]
             val c = clani[id]
+            // Naprava, vrnjena pod starim id-jem, svojega id-ja iz kljuca v krogu nima: umik zanj je koncan z njeno vrnitvijo.
+            val vrnjena = u != null && c == null && id.length == DOLZINA_ID_IZ_KLJUCA && jeIdIzKljuca(id) &&
+                clani.values.any { idIzKljuca(it.kljuc) == id && it.dodano >= u.umaknjeno && jeVeljaven(it) }
+            if (vrnjena) return false
             if (u != null && (c == null || u.umaknjeno > c.dodano)) return true
             if (c != null) return !jeVeljaven(c)
             if (!jeIdIzKljuca(id)) return false
@@ -413,11 +417,17 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                 // Nepotrjen `dodano` (si ga je lahko izbrala naprava sama) umiku ne uide: znizamo ga pod umik.
                 clani[id] = c.copy(dodano = nizje(obUmika))
             }
-            val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, obUmika, kdo)).orEmpty() else ""
-            val u = Umik(id, obUmika, kdo, podpis)
-            if (odjava) odjave["$id@${Math.round(obUmika * 1000)}"] = obUmika
-            umiki[id] = u; zapomniUmik(u); zapomniOdstranitev(u); zapomniUmikKljuca(u)
-            odvzeti = zabeleziUmik(u)
+            fun zapisi(kaj: String) {
+                val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(kaj, obUmika, kdo)).orEmpty() else ""
+                val u = Umik(kaj, obUmika, kdo, podpis)
+                if (odjava) odjave["$kaj@${Math.round(obUmika * 1000)}"] = obUmika
+                umiki[kaj] = u; zapomniUmik(u); zapomniOdstranitev(u); zapomniUmikKljuca(u)
+                odvzeti = odvzeti + zabeleziUmik(u)
+            }
+            zapisi(id)
+            // Star id ne pove, cigav je: umik podpisemo se za id iz kljuca, sicer bi napravo pod njim vrnil vsak clan (najdba Linuxa 27. 12. 2026).
+            val jedro = idIzKljuca(c.kljuc)
+            if (!jeIdIzKljuca(id) && clani.values.none { it.kljuc == c.kljuc && jeVeljaven(it) }) zapisi(jedro)
             // Uspeh samo, ce naprava po umiku res ni vec clan.
             !jeVeljaven(clani.getValue(id))
         }
@@ -602,7 +612,11 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         /** Vnos je podpisala naprava s polnim dostopom ali mi; svojo novo seznanitev prizna tudi naprava sama. */
         fun sPravico(c: Clan) = potrjen(c) && (c.kljuc == lastniKljuc || c.dodal in polnDostop && podpisniki[c.dodal] == kljucClana(c.dodal))
         var stevciSpremenjeni = false
-        fun priznaj(c: Clan) { for (k in setOf(naprava(c.id), c.id)) vrnjeno.merge(k, c.dodano, ::maxOf); stevciSpremenjeni = true }
+        /** Kljuc je iz VNOSA (pod starim id-jem je lahko se drug); odstranitev imena konca samo poln dostop. */
+        fun priznaj(c: Clan) {
+            for (k in setOfNotNull(idIzKljuca(c.kljuc), c.id.takeIf { jeIdIzKljuca(it) || c.dodal in polnDostop })) vrnjeno.merge(k, c.dodano, ::maxOf)
+            stevciSpremenjeni = true
+        }
         /** Id, umaknjen, se preden smo poznali njegov kljuc, je zapisan pod seboj. */
         fun odprta(c: Clan) = odprtaOdstranitev(c.id) || odprtaOdstranitev(idIzKljuca(c.kljuc))
         /** Odstranjeno napravo vrne samo poln dostop, odjavljeno pa vsak clan (lastnik 27. 12. 2026); star vnos nobene. */
