@@ -1474,6 +1474,26 @@ class HubUsmerjevalnik(
     }
 
     /**
+     * Uporabnik na srediscu odstrani DRUGO napravo: ob zeton in iz kroga (vsi id-ji z istim kljucem). Umik podpise to
+     * sredisce in ni odhod, zato se naprava sama ne vrne; drugje velja, kjer ima sredisce poln dostop (lastnik 27. 12. 2026).
+     */
+    fun odstraniNapravo(deviceId: String) {
+        if (deviceId == lastniId) return
+        val kljuc = krog.clanZaId(deviceId)?.kljuc
+        if (kljuc != null && kljuc == krog.clanZaId(lastniId)?.kljuc) return
+        val idji = LinkedHashSet<String>()
+        idji.add(deviceId)
+        if (kljuc != null) for (c in krog.clani()) if (c.kljuc == kljuc) idji.add(c.id)
+        for (id in idji) {
+            prekliciNapravo(id)
+            val dodano = krog.clan(id)?.dodano ?: continue
+            krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))
+        }
+        synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
+        naSpremembeNaprav?.invoke()
+    }
+
+    /**
      * Naprava sama zapusti Safeer Link (»Odjavi ta racunalnik«, nezaupan racunalnik ob koncu prijave):
      * odvzamemo zetone in jo umaknemo iz kroga zaupanja - z njo vred vse id-je z istim kljucem (ista
      * naprava pod drugim imenom, npr. Control in brskalnik na istem racunalniku). Druge naprave ostanejo.

@@ -2374,6 +2374,32 @@ private fun preizkusPodpisanegaOdhoda() {
     }
 }
 
+/** Gumb »Odstrani« na srediscu: naprava gre iz kroga, ne samo ob zeton (preverba opomb 27. 12. 2026). */
+private fun preizkusOdstraniNapravo() {
+    println("- Odstrani na srediscu: odstranitev iz kroga")
+    fun par() = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+    val hub = par(); val pc = par(); val tel = par()
+    val hubKljuc = b64(hub.public.encoded); val pcKljuc = b64(pc.public.encoded); val telKljuc = b64(tel.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc); val pcId = KrogZaupanja.idIzKljuca(pcKljuc); val telId = KrogZaupanja.idIzKljuca(telKljuc)
+    val clani = listOf(KrogZaupanja.Clan(hubId, hubKljuc, "TV", "tv", 1.0, hubId), KrogZaupanja.Clan(pcId, pcKljuc, "PC", "linux", 1.0, hubId),
+        KrogZaupanja.Clan("$pcId-os", pcKljuc, "PC", "linux", 1.0, hubId), KrogZaupanja.Clan(telId, telKljuc, "Tel", "phone", 1.0, hubId))
+    val u = usmerjevalnik(LazniPomnilnik()); u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) }
+    val zaupa = KrogZaupanja(); val nezaupa = KrogZaupanja()
+    for (c in clani) { u.krog.dodaj(c); zaupa.dodaj(c); nezaupa.dodaj(c) }
+    val zeton = u.zagotoviLastniZeton(pcId, "PC")
+    u.odstraniNapravo(pcId)
+    preveri("zeton ne velja vec", !u.jeVeljavenZeton(zeton))
+    preveri("odstranjena oba id-ja, telefon in sredisce ostaneta", !u.krog.jeClan(pcId) && !u.krog.jeClan("$pcId-os") && u.krog.jeClan(telId) && u.krog.jeClan(hubId))
+    preveri("to je odstranitev, ne odhod", u.krog.jeOdstranjena(pcId) && u.krog.jeOdstranjena("$pcId-os"))
+    zaupa.zdruzi(u.krog.json(), preveriPodpise = true, porok = { it == hubId })
+    nezaupa.zdruzi(u.krog.json(), preveriPodpise = true)
+    preveri("kjer ima sredisce poln dostop, jo odstranijo", !zaupa.jeClan(pcId) && !zaupa.jeClan("$pcId-os") && zaupa.jeClan(telId))
+    preveri("kjer ga nima, ostane", nezaupa.jeClan(pcId))
+    u.odstraniNapravo(hubId)
+    preveri("sredisce samega sebe ne odstrani", u.krog.jeClan(hubId))
+}
+
 private fun preizkusDvojnePovezave() {
     println("- nova povezava iste naprave zamenja staro")
     val u = usmerjevalnik(LazniPomnilnik())
@@ -2934,6 +2960,7 @@ fun main() {
     preizkusPozabiNapravo()
     preizkusOdhodaIzPrihodnosti()
     preizkusPonovnegaVpisa()
+    preizkusOdstraniNapravo()
     preizkusDvojnePovezave()
     preizkusIdentitete()
     preizkusDnevnika()

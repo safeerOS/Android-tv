@@ -759,7 +759,7 @@ class LinkMost(
             napaka("hub_ne_tece", "Hub ne tece.")
             return
         }
-        u.prekliciNapravo(idNaprave)
+        u.odstraniNapravo(idNaprave)
         odziv("hub-seznanjene", org.json.JSONArray(hubSeznanjene()))
     }
 
