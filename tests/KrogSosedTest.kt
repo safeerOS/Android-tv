@@ -707,6 +707,13 @@ private fun starIdOdstranjen() {
     val tu = nov().od(ime).od(vrnitev).od(vnos)
     for (id in listOf("tv-x", x.id)) tu.umakni(id, jaz.id, 400.0, odjava = true)
     check(!tu.jeClan(x.id)); preveri("po krajevni odjavi jo vrne vsak clan", tu.od(spet).jeClan(x.id))
+    // Dokaz prezivi zagon, tudi ko je vnos se v krogu: podpisnik lahko odide in vnos prekrije navaden clan (primerjava z Linuxom, 27. 12. 2026).
+    val odhod = samoUmik("umiki", poln.id, "200", poln)
+    val krogi = listOf(false, true).map { zagon ->
+        val sh = PomniKrog(); var k = nov(sh).od(vnos).od(umik).od(vrnitev); if (zagon) k = KrogZaupanja(sh).kot(jaz)
+        k.od(odhod).od(spet); check(k.clan(x.id)?.dodal == h.id); k.json()
+    }
+    preveri("dokaz o vrnitvi prezivi zagon in odhod podpisnika", krogi[0] == krogi[1] && JsonLahki.objekt(krogi[0])?.objekt("vrnitve")?.ima(x.id) == true)
     // Ponovljen krog stanja ne zapisuje znova (nas stari id, ki ga je podpisal navaden clan).
     var zapisov = 0
     val stevec = object : HubUsmerjevalnik.Shramba by PomniKrog() { override fun pisi(kljuc: String, vrednost: String) { zapisov++ } }

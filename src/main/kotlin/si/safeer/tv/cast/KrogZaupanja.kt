@@ -294,10 +294,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         for (k in setOf(c.id, idIzKljuca(c.kljuc))) vrnjeno.merge(k, c.dodano, ::maxOf)
     }
 
-    /** Dokazi, ki jih prejemnik iz `clani` ne vidi in koncajo znano odstranitev; [vsi] = za naso shrambo tudi pred njo. Klicati pod [kljucnica]. */
+    /** Dokazi, ki jih prejemnik iz `clani` ne vidi in koncajo znano odstranitev; [vsi] = za naso shrambo tudi pred njo in ob vnosu, ki ga lahko pozneje prekrije drug. Klicati pod [kljucnica]. */
     private fun dokaziNaprej(vsi: Boolean = false): List<Clan> = dokazi.values.flatMap { it.values }.filter { c ->
         val od = zadnjaOdstranitev(c.id, idIzKljuca(c.kljuc))
-        (vsi || od > 0.0) && c.dodano > od && clani[c.id].let { it == null || it.dodano != c.dodano || it.dodal != c.dodal }
+        c.dodano > od && (vsi || od > 0.0 && clani[c.id].let { it == null || it.dodano != c.dodano || it.dodal != c.dodal })
     }.sortedWith(compareBy({ it.id }, { it.dodal }))
 
     /** Ali je napravo odstranil nekdo drug (ne le lastna odjava): vrne jo samo poln dostop. */
