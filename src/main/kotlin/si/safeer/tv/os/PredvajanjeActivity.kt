@@ -429,7 +429,9 @@ class PredvajanjeActivity : OsActivity() {
         val e = p?.playerError
         val tok = GlasbaStoritev.trenutna()?.let { SprotnaPomoc.tokZa(it) } != null
         val cilj = SprotnaPomoc.vzemiPrekinjenCilj()
-        if (odpovedBrezZaslona) { odpovedBrezZaslona = false; if (e == null && odpovedToka()) return }
+        val ponoviMenjavo = odpovedBrezZaslona && e == null
+        odpovedBrezZaslona = false
+        if (ponoviMenjavo && p?.playbackState == androidx.media3.common.Player.STATE_ENDED && odpovedToka()) return
         if (cilj == null && !SprotnaPomoc.previja) ciljSprotnega = -1L      // tok se je medtem zamenjal
         when (SprotnaPomocPravila.obVrnitvi(prekinjenaPriprava != null && pripravljamNaslov != null, cilj != null && pripravljamNaslov == null,
             // Med pripravo novega filma napaka prejsnjega ne steje.

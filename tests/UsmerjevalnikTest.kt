@@ -2401,6 +2401,27 @@ private fun preizkusOdstraniNapravo() {
     // Varnostni pregled 27. 12. 2026: povezava, odprta pred odstranitvijo, se po njej ne prijavi.
     u.obdelaj(Lazni("192.168.0.51"), registracija(pcId, "receiver"))
     preveri("odstranjena naprava se ne prijavi vec", !u.povezaniPrejemniki().contains(pcId))
+    // Odstranitev, ki pride z druge naprave s polnim dostopom: star zeton ostane zapisan, a ne velja vec.
+    val w = usmerjevalnik(LazniPomnilnik()); w.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    w.krog.lastniKljuc = hubKljuc; w.krog.podpisnik = { podpisi(hub, it) }
+    val drugi = KrogZaupanja().also { it.lastniKljuc = telKljuc; it.podpisnik = { b -> podpisi(tel, b) } }
+    for (c in clani) { w.krog.dodaj(c); drugi.dodaj(c) }
+    val star = w.zagotoviLastniZeton(pcId, "PC"); w.veziZeton(pcId, pcKljuc)
+    drugi.umakni(pcId, telId)
+    w.krog.zdruzi(drugi.json(), preveriPodpise = true, porok = { it == telId })
+    preveri("odstranitev z druge naprave: clana ni in zeton ne velja", !w.krog.jeClan(pcId) && !w.jeVeljavenZeton(star))
+    w.obdelaj(Lazni("192.168.0.52"), registracija(pcId, "receiver"))
+    preveri("po odstranitvi z druge naprave se ne prijavi", !w.povezaniPrejemniki().contains(pcId))
+    // Sorodni program same naprave s srediscem: odvzame se mu zeton, sredisce ostane v krogu.
+    val doma = w.zagotoviLastniZeton("$hubId-control", "Control")
+    w.odstraniNapravo("$hubId-control")
+    preveri("lastnemu programu vzame zeton, sredisce ostane", !w.jeVeljavenZeton(doma) && w.krog.jeClan(hubId))
+    // Naprava samo z zetonom (ni v krogu): povezava, odprta pred odstranitvijo, se po njej ne prijavi.
+    w.zagotoviLastniZeton("fon-zeton", "Fon")
+    val odprta = w.izdajVstopnico("fon-zeton"); preveri("vstopnica porabljena", w.porabiVstopnico(odprta))
+    w.odstraniNapravo("fon-zeton")
+    w.obdelaj(Lazni("192.168.0.53", odprta), registracija("fon-zeton", "receiver"))
+    preveri("naprava samo z zetonom se po odstranitvi ne prijavi", !w.povezaniPrejemniki().contains("fon-zeton"))
     // Sorodni program (star id, zeton pod kljucem naprave): Odstrani na njegovem vnosu odstrani celo napravo.
     val v = usmerjevalnik(LazniPomnilnik()); v.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
     v.krog.lastniKljuc = hubKljuc; v.krog.podpisnik = { podpisi(hub, it) }
