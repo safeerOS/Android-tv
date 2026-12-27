@@ -155,7 +155,7 @@ object KrogNaprave {
         app.getSharedPreferences("safeer_krog_vrnitve", Context.MODE_PRIVATE).edit().clear().commit()      // id-ji zavrnjenih naprav
         // Safeer OS z oddaljenim srediscem hrani poverilnice drugje (os/Host); o odhodu obvestimo obe.
         // Naslov, zeton in odtis gredo vedno skupaj: zeton enega sredisca ne sme k drugemu.
-        val glavno = if (zeton.isBlank() && oddaljeno != null) oddaljeno else Triple(hub, zeton, odtis)
+        val glavno = if ((zeton.isBlank() || hub.isBlank()) && oddaljeno != null) oddaljeno else Triple(hub, zeton, odtis)
         oddaljeno?.takeIf { it.first != glavno.first }?.let { HubPairing.odidi(it.first, it.second, it.third, umiki) { _ -> } }
         HubPairing.odidi(glavno.first, glavno.second, glavno.third, umiki, gotovo)
     }

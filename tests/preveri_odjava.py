@@ -9,6 +9,7 @@ prejsnji = ["prejsnji_hub_url", "prejsnji_control_token", "prejsnji_hub_fp", "pr
 napake = [f"odjava ne pobrise {k}" for k in prejsnji if f'"{k}"' not in seznam]
 for kje, s, n in (("dovoljenja", N, "DostopShramba.pozabiVse(app)"), ("sredisce ostane ugasnjeno", N, "ustavi(app, zapomni = true)"),
     ("oddaljeno sredisce izve", L, "val oddaljeno = "), ("oddaljeno sredisce izve", N, "HubPairing.odidi(it.first, it.second, it.third, umiki"),
+    ("izid oddaljenega sredisca se ne zavrze", N, "(zeton.isBlank() || hub.isBlank()) && oddaljeno != null"),
     ("zeton ostane pri svojem srediscu", N, "HubPairing.odidi(glavno.first, glavno.second, glavno.third, umiki, gotovo)"),
     ("identiteta po odjavi", L.split("KrogNaprave.pozabiNapravo(dejavnost", 1)[-1], "Identiteta.pozabi(dejavnost)"),
     ("fokus vprasanja", M, "PredajaObvestilo.fokusiraj()) return true"), ("fokus vprasanja", P, "fun fokusiraj()"),
