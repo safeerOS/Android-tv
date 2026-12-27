@@ -541,7 +541,9 @@ private fun poLastniOdjavi() {
     repeat(2) { preveri("pospravljena ni odstranjena ($it)", !KrogZaupanja(p).kot(poln).jeOdstranjena(n.id)) }
     // Drugo pospravljanje prvega ne spremeni v odstranitev, ko se prvi umik vrne od soseda.
     val prvi = KrogZaupanja(p).json()
-    val r = KrogZaupanja(Pomni().also { it.m.putAll(p.m) }).kot(poln); r.dodaj(KrogZaupanja.Clan(n.id, n.kljuc, "N", "linux", cez + 1.0, poln.id)); r.zabeleziStik(listOf(h.id), cez + 200 * 86400.0)
+    val r = KrogZaupanja(Pomni().also { it.m.putAll(p.m) }).kot(poln); val vr = N()
+    r.zdruzi(krog(V(vr.id, vr.kljuc, 2.0, poln.id, poln)), preveriPodpise = true); r.zdruzi(krog(V(n.id, n.kljuc, cez + 1.0, vr.id, vr)), preveriPodpise = true)
+    preveri("pospravljeno vrne tudi navaden clan", r.jeClan(n.id)); r.zabeleziStik(listOf(h.id), cez + 200 * 86400.0)
     preveri("drugic pospravljena", n.id in r.pospravi(poln.id, cez + 200 * 86400.0)); r.zdruzi(prvi, preveriPodpise = true)
     preveri("star umik od soseda ni odstranitev", !r.jeOdstranjena(n.id))
     // Vnos navadnega clana casa vrnitve s pravico ne premakne, naprava pa steje za dejavno.
