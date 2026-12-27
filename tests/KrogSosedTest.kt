@@ -674,6 +674,17 @@ private fun starIdOdstranjen() {
     val samoIme = nov().also { it.zdruzi(samoUmik("umiki", "tv-x", "100", poln), preveriPodpise = true, porok = { i -> i == poln.id }) }
     for ((j, zaseden) in listOf(krog(V("tv-x", jaz.kljuc, 210.0, h.id, h)) to true, krog(V("tv-x", x.kljuc, 230.0, h.id, h)) to false)) samoIme.zdruzi(j, preveriPodpise = true, zaseden = { zaseden }, porok = { it == poln.id })
     preveri("zavrnjen vnos ne odpre imena", !samoIme.jeClan("tv-x"))
+    // Odstranitev starejse razlicice (samo ime), kljuc pride z njo ali za njo: izid ni odvisen od zagona.
+    for (sredisce in listOf(false, true)) for (zagon in listOf(false, true)) {
+        val sh = PomniKrog(); var k = nov(sh)
+        fun od(j: String) = k.zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id })
+        od(samoUmik("umiki", "tv-x", "100", poln)); od(vnos); if (zagon) k = KrogZaupanja(sh).kot(jaz)
+        preveri("samo ime: odstranjena tudi pod id-jem iz kljuca (sredisce $sredisce, zagon $zagon)", k.jeOdstranjena(x.id) && k.jeOdstranjena("tv-x"))
+        od(navaden); preveri("samo ime: navaden clan je ne vrne (sredisce $sredisce, zagon $zagon)", !k.jeClan(x.id))
+        od(krog(V(x.id, x.kljuc, 300.0, poln.id, poln))); preveri("samo ime: poln dostop jo vrne (sredisce $sredisce, zagon $zagon)", k.jeClan(x.id))
+        od(samoUmik("umiki", x.id, "400", x)); check(!k.jeClan(x.id))
+        od(krog(V(x.id, x.kljuc, 500.0, h.id, h))); preveri("samo ime: po vrnitvi in lastni odjavi jo vrne vsak clan (sredisce $sredisce, zagon $zagon)", k.jeClan(x.id))
+    }
     // Umik samo enega od id-jev naprave, ki je v krogu se pod drugim, je ne odstrani.
     val z = nov(kdo = poln).also { it.zdruzi(vnos); it.zdruzi(krog(V(x.id, x.kljuc, 60.0, h.id, h))) }
     preveri("umik starega id-ja ohrani napravo pod drugim", z.umakni("tv-x", poln.id, 100.0) && z.jeClan(x.id))

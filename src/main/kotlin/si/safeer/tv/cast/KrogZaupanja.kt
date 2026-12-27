@@ -278,6 +278,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
 
     private fun odprtaOdstranitev(n: String): Boolean = (odstranjeno[n] ?: 0.0) > (vrnjeno[n] ?: 0.0)
 
+    /** Tudi pod drugim (starim) id-jem istega kljuca: starejse razlicice umaknejo samo ime. Klicati pod [kljucnica]. */
+    private fun odprtaZa(id: String, jedro: String): Boolean = odprtaOdstranitev(id) || odprtaOdstranitev(jedro) ||
+        clani.values.any { idIzKljuca(it.kljuc) == jedro && odprtaOdstranitev(it.id) && (odstranjeno[it.id] ?: 0.0) > (vrnjeno[jedro] ?: 0.0) }
+
     /** Klicati pod [kljucnica], [c] s preverjenim podpisom naprave s polnim dostopom ali nasim. */
     private fun zapomniDokaz(c: Clan) {
         val po = dokazi.getOrPut(c.id) { LinkedHashMap() }
@@ -293,7 +297,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     }.sortedWith(compareBy({ it.id }, { it.dodal }))
 
     /** Ali je napravo odstranil nekdo drug (ne le lastna odjava): vrne jo samo poln dostop. */
-    fun jeOdstranjena(id: String): Boolean = jeUmaknjen(id) && synchronized(kljucnica) { odprtaOdstranitev(id) || odprtaOdstranitev(naprava(id)) }
+    fun jeOdstranjena(id: String): Boolean = jeUmaknjen(id) && synchronized(kljucnica) { odprtaZa(id, naprava(id)) }
 
     /** Cas zadnjega znanega umika naprave s [kljuc]em pod katerim koli id-jem: starejsi vnos je ne vrne. Klicati pod [kljucnica]. */
     private fun zadnjiUmik(id: String, kljuc: String): Double {
@@ -618,7 +622,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             stevciSpremenjeni = true
         }
         /** Id, umaknjen, se preden smo poznali njegov kljuc, je zapisan pod seboj. */
-        fun odprta(c: Clan) = odprtaOdstranitev(c.id) || odprtaOdstranitev(idIzKljuca(c.kljuc))
+        fun odprta(c: Clan) = odprtaZa(c.id, idIzKljuca(c.kljuc))
         /** Odstranjeno napravo vrne samo poln dostop, odjavljeno pa vsak clan (lastnik 27. 12. 2026); star vnos nobene. */
         fun smeVrniti(c: Clan) = Math.round(c.dodano * 1000) >= Math.round(zadnjiUmik(c.id, c.kljuc) * 1000) &&
             (sPravico(c) || potrjen(c) && !odprta(c))
