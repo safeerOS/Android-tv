@@ -62,6 +62,10 @@ object ZvocneSledi {
         p?.currentTracks?.groups.orEmpty().filter { it.type == C.TRACK_TYPE_AUDIO }
             .flatMap { g -> (0 until g.length).map { i -> g.getTrackFormat(i).let { Triple(it.label, it.language, g.isTrackSelected(i)) } } })
 
+    /** Jezik zvocne sledi, ki igra. */
+    fun jezikKiIgra(p: Player?): String? = p?.currentTracks?.groups.orEmpty().filter { it.type == C.TRACK_TYPE_AUDIO }
+        .flatMap { g -> (0 until g.length).filter { g.isTrackSelected(it) }.map { g.getTrackFormat(it).language } }.firstOrNull()
+
     fun izberi(a: Activity, p: Player, poIzbiri: () -> Unit = {}) {
         val posnetki = posnetki(p)
         if (posnetki.size < 2 || !imaIzbiro(p)) return

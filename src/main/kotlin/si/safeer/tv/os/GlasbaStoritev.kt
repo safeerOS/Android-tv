@@ -640,7 +640,7 @@ class GlasbaStoritev : Service() {
                     if (primerek !== this || moj != zetonVrste || SprotnaPomoc.previja || trenutna()?.let { SprotnaPomoc.tokZa(it) } !== tok ||
                         predvajalnik?.playbackState != Player.STATE_ENDED) return@post
                     Log.i("SafeerOsMedia", "tok pomocnika koncan pred trajanjem posnetka: $odgovor")
-                    if (odgovor == SprotnaPomocPravila.PoToku.NAPREJ) { SprotnaPomoc.pretvorjen = tok.id; poslusalci.toList().forEach { it() }; naprejPoKoncu() } else konec()
+                    if (odgovor == SprotnaPomocPravila.PoToku.NAPREJ) { SprotnaPomoc.pretvorjen = tok.id; poslusalci.toList().forEach { it() }; naprejPoKoncu() } else if (obOdpovediToka?.invoke() != true) konec()
                 } }
             }
         }
@@ -2240,6 +2240,9 @@ class GlasbaStoritev : Service() {
 
         /** Zaslon se prijavi, da izve za spremembe (nova skladba, pavza, konec). */
         val poslusalci = mutableSetOf<() -> Unit>()
+
+        /** Odprt zaslon prevzame odpoved pomocnika sredi posnetka (naslednji pomocnik ali izvirnik); false = ne more. */
+        var obOdpovediToka: (() -> Boolean)? = null
 
         private val stevecZagonov = java.util.concurrent.atomic.AtomicInteger()
 

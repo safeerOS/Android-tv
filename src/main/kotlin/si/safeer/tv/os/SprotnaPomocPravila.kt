@@ -41,6 +41,10 @@ object SprotnaPomocPravila {
     fun poOdgovoru(pretvorjen: Boolean?, napaka: String): PoToku =
         if (pretvorjen == true && napaka.isBlank()) PoToku.NAPREJ else PoToku.KONEC
 
+    /** Jeziki zvoka za pomocnika: najprej ta, ki igra, nato [zeleni]. */
+    fun jeziki(igra: String?, zeleni: List<String>): List<String> =
+        (listOfNotNull(igra?.takeIf { it.isNotBlank() && it != "und" }) + zeleni).distinct()
+
     /** Pomocnik nima domacega naslova (mobilni podatki): datoteke doma ne doseze, film s spleta bi mu porabil podatke. */
     fun zdoma(url: String, brezOmrezja: String): Boolean =
         try { java.net.URI(url).host == brezOmrezja } catch (_: java.net.URISyntaxException) { false }

@@ -1218,7 +1218,9 @@ object DatotekeStreznik {
     /** Naslov IPv4 te naprave v domacem omrezju (brez loopback in brez tun). */
     fun krajevniNaslov(): String? = try {
         NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback && !it.name.startsWith("tun") && !it.name.startsWith("dummy") }
+            // Mobilni vmesnik ima pogosto zasebni naslov (10.x), a ni domace omrezje.
+            .filter { it.isUp && !it.isLoopback && !it.name.startsWith("tun") && !it.name.startsWith("dummy") &&
+                !it.name.startsWith("rmnet") && !it.name.startsWith("ccmni") && !it.name.startsWith("wwan") && !it.name.startsWith("pdp") }
             .sortedBy { if (it.name.startsWith("wlan") || it.name.startsWith("eth")) 0 else 1 }
             .flatMap { it.inetAddresses.toList() }
             .firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress && it.isSiteLocalAddress }

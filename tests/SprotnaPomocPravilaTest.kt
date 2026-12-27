@@ -82,6 +82,9 @@ fun main() {
         Triple("se pretvarja (obstal)", K, P.poOdgovoru(false, "")),
         Triple("ni odgovora ali toka", K, P.poOdgovoru(null, ""))))
         preveriEnako("odgovor pomocnika: $opis", pric, dob)
+    preveriEnako("jezik, ki igra, gre prvi", listOf("it", "sl", "en"), P.jeziki("it", listOf("sl", "en")))
+    preveriEnako("brez znanega jezika ostane obicajni red", listOf("en"), P.jeziki("und", listOf("en")))
+    preveriEnako("brez podvajanja", listOf("en"), P.jeziki("en", listOf("en")))
     // Seznam datotek iz mape, dokler eno od njih predvaja pomocnik.
     val S = SprotnaPomocPravila.Seznam.ODLOZI; val O = SprotnaPomocPravila.Seznam.OHRANI; val B = SprotnaPomocPravila.Seznam.OBNOVI; val X = SprotnaPomocPravila.Seznam.POCISTI
     for ((opis, pric, dob) in listOf(

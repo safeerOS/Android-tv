@@ -105,6 +105,8 @@ object Pretok {
         val ocena = if (trajanjeMs > 0) 8_000_000L / 8L * trajanjeMs / 1000L * 12 / 10 else 0L
         if (PretokPravila.premaloProstora(zadnjiProstor, ocena, zadnjaRezerva))
             return Daljinec.Izid(false, "Premalo prostora", koda = "ni_prostora")
+        // Brez domacega omrezja (mobilni podatki) toka ne zacnemo: gledalec nas ne doseze, vir pa bi porabil podatke.
+        if (DatotekeStreznik.krajevniNaslov() == null) return Daljinec.Izid(false, "Ni domacega omrezja", koda = "zdoma")
         val t = Tok(java.util.UUID.randomUUID().toString(), ime, File(mapa, java.util.UUID.randomUUID().toString() + ".mp4"))
         tokovi[t.id] = t
         // Pregled 6. 11. 2026 (P2): najstarejsi po nastanku in koncani brez bralca, nikoli pravkar dodani.
