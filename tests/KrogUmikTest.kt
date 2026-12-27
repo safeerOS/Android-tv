@@ -74,34 +74,34 @@ private class Oder {
 private fun nepodpisanVnosNeIzbriseUmika() {
     val o = Oder()
     o.umakni()
-    preveri("nepodpisan novejsi vnos z istim kljucem ne spremeni kroga", !o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub"), varujUmike = true))
+    preveri("nepodpisan novejsi vnos z istim kljucem ne spremeni kroga", !o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub"), varujUmike = true, porok = { it == "hub" }))
     o.ostaneUmaknjena("nepodpisan novejsi vnos")
-    o.krog.zdruzi(vnos(o.id, javni(par()), 300.0, "hub"), varujUmike = true)
+    o.krog.zdruzi(vnos(o.id, javni(par()), 300.0, "hub"), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("nepodpisan novejsi vnos z drugim kljucem")
-    o.krog.zdruzi(vnos("${o.jedro}-os", javni(o.naprava), 50.0, "hub"), varujUmike = true)
+    o.krog.zdruzi(vnos("${o.jedro}-os", javni(o.naprava), 50.0, "hub"), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("nepodpisan sorodnik z istim kljucem (starejsi cas)")
-    o.krog.zdruzi(vnos("${o.jedro}-os", javni(o.naprava), 300.0, "hub"), varujUmike = true)
+    o.krog.zdruzi(vnos("${o.jedro}-os", javni(o.naprava), 300.0, "hub"), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("nepodpisan sorodnik z istim kljucem (novejsi cas)")
-    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, o.id, o.naprava), varujUmike = true)
+    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, o.id, o.naprava), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("vnos, ki ga podpise umaknjena naprava sama")
     val tujec = par()
-    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "tujec", tujec), varujUmike = true)
+    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "tujec", tujec), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("vnos s podpisom naprave, ki ni v krogu")
-    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub", tujec), varujUmike = true)
+    o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub", tujec), varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("vnos s podpisom napacnega kljuca v imenu sredisca")
     // Podpis sredisca za drug cas ne velja za ta vnos (podpis veze cas).
     val starPodpis = podpis(o.sredisce, KrogZaupanja.podatkiClana(o.id, javni(o.naprava), "linux", 100.0, "hub"))
     val ponovljen = JsonLahki.Zapis().stevilo("v", 1.0).surovo("clani", JsonLahki.Zapis().surovo(o.id, JsonLahki.Zapis()
         .niz("kljuc", javni(o.naprava)).niz("ime", "Naprava").niz("platforma", "linux").stevilo("dodano", 300.0).niz("dodal", "hub")
         .niz("podpis", starPodpis).toString()).toString()).toString()
-    o.krog.zdruzi(ponovljen, varujUmike = true)
+    o.krog.zdruzi(ponovljen, varujUmike = true, porok = { it == "hub" })
     o.ostaneUmaknjena("star podpis sredisca z novejsim casom")
 }
 
 private fun podpisanVnosVrneNapravoBrezDovoljenj() {
     val o = Oder()
     o.umakni()
-    preveri("veljaven podpisan vnos sredisca se sprejme", o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub", o.sredisce), varujUmike = true))
+    preveri("veljaven podpisan vnos sredisca se sprejme", o.krog.zdruzi(vnos(o.id, javni(o.naprava), 300.0, "hub", o.sredisce), varujUmike = true, porok = { it == "hub" }))
     preveri("naprava je spet clan kroga", !o.krog.jeUmaknjen(o.id) && o.krog.clanZaId(o.id) != null)
     preveri("po vrnitvi zacne s praznim zapisom dovoljenj", zmoznosti(o.zapis, o.krog, o.jedro).isEmpty() && o.jedro !in o.zapis)
 }
@@ -126,7 +126,7 @@ private fun drugoOstaneKotPrej() {
     s.krog.zdruzi(vnos(s.id, javni(s.naprava), 300.0, "hub"), obvesti = false, preveriPodpise = true)
     s.ostaneUmaknjena("sosed z nepodpisanim novejsim vnosom")
     preveri("sosed s podpisanim vnosom sredisca napravo vrne",
-        s.krog.zdruzi(vnos(s.id, javni(s.naprava), 300.0, "hub", s.sredisce), obvesti = false, preveriPodpise = true) && !s.krog.jeUmaknjen(s.id))
+        s.krog.zdruzi(vnos(s.id, javni(s.naprava), 300.0, "hub", s.sredisce), obvesti = false, preveriPodpise = true, porok = { it == "hub" }) && !s.krog.jeUmaknjen(s.id))
 
     // Umaknjen je samo star id naprave, njen kljuc ima se veljaven vnos: nov sorodnik nicesar ne vrne in gre skozi.
     val d = Oder()
@@ -152,7 +152,9 @@ private fun drugoOstaneKotPrej() {
     val skupaj = JsonLahki.Zapis().stevilo("v", 1.0).surovo("clani", JsonLahki.Zapis()
         .surovo(v.id, zapisVnosa(v.id, javni(v.naprava), 300.0, idNovega, novo))
         .surovo(idNovega, zapisVnosa(idNovega, javni(novo), 250.0, "hub", null)).toString()).toString()
-    preveri("vrnitev s podpisom sredisca iz istega kroga se sprejme", v.krog.zdruzi(skupaj, varujUmike = true) && !v.krog.jeUmaknjen(v.id))
+    v.krog.zdruzi(skupaj, varujUmike = true, porok = { it == idNovega })
+    preveri("sredisce iz istega kroga pravice se nima (velja stanje pred zdruzevanjem)", v.krog.jeClan(idNovega) && v.krog.jeUmaknjen(v.id))
+    preveri("ko poln dostop ima, vrnitev velja", v.krog.zdruzi(skupaj, varujUmike = true, porok = { it == idNovega }) && !v.krog.jeUmaknjen(v.id))
 
     // Shranjen krog ob zagonu (brez varovala) se nalozi kot prej: vnos, novejsi od umika, je veljaven.
     val shranjen = KrogZaupanja()
@@ -215,7 +217,7 @@ private fun casInUmikPopravki() {
     fun surovUmik(id: String, ob: String): String =
         """{"v":1,"clani":{},"umiki":{"$id":{"umaknjeno":$ob,"umaknil":"$idU","podpis":"${podpis(u, KrogZaupanja.podatkiUmika(id, ob.toDouble(), idU))}"}}}"""
     // Umik podpise naprava s polnim dostopom (lastnik 27. 12. 2026).
-    fun KrogZaupanja.umik(id: String, ob: String) { zdruzi(vnos(idU, javni(u), 1.0, "hub"), varujUmike = true); zdruzi(surovUmik(id, ob), varujUmike = true, porok = { it == idU }) }
+    fun KrogZaupanja.umik(id: String, ob: String, poln: String = "") { zdruzi(vnos(idU, javni(u), 1.0, "hub"), varujUmike = true); zdruzi(surovUmik(id, ob), varujUmike = true, porok = { it == idU || it == poln }) }
     // Neskoncen ali negativen cas: vnos se preskoci.
     val c1 = KrogZaupanja()
     preveri("dodano = neskoncno preskoceno", !c1.zdruzi(surovVnos("x", "1e999"), varujUmike = true) && c1.clan("x") == null)
@@ -244,7 +246,7 @@ private fun casInUmikPopravki() {
     c6.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
     var cikel = 1000.0
     for (krog in 1..2) {
-        c6.zdruzi(vnos(idLina, javni(lina), cikel, idA, a), varujUmike = true)
+        c6.zdruzi(vnos(idLina, javni(lina), cikel, idA, a), varujUmike = true, porok = { it == idA })
         preveri("cikel $krog: clan po vnosu", c6.clan(idLina) != null)
         preveri("cikel $krog: umik uspe", c6.umakni(idLina, idA, cikel + 1.0) && c6.clan(idLina) == null)
         cikel += 10.0
@@ -263,11 +265,13 @@ private fun casInUmikPopravki() {
     c4.zdruzi(vnos("c", javni(par()), 1000.0, "hub"), varujUmike = true)
     c4.umik("c", "500")
     preveri("zdruzitev: umik pred nepotrjenim dodano velja", c4.jeUmaknjen("c") && c4.clan("c") == null)
+    for (poln in listOf(idA, "")) {
     val c5 = KrogZaupanja()
     c5.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
     c5.zdruzi(vnos(idLina, javni(lina), 200.0, idA, a), varujUmike = true)
-    c5.umik(idLina, "150")
-    preveri("zdruzitev: umik pred potrjenim dodano ne velja", !c5.jeUmaknjen(idLina) && c5.clan(idLina) != null)
+    c5.umik(idLina, "150", poln)
+    preveri("zdruzitev: umik pred potrjenim dodano velja samo, ce podpisnik vnosa nima polnega dostopa", c5.jeUmaknjen(idLina) == poln.isEmpty())
+    }
 }
 
 fun main(args: Array<String>) {

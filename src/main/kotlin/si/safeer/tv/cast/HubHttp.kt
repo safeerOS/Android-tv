@@ -340,11 +340,10 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
             veziZeton(deviceId, kljuc)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
         }
-        // Vpis brez nove seznanitve ne pomladi vnosa: umik, ki ga to sredisce ne pozna, bi drugje veljal za razveljavljenega (pregled 27. 12. 2026).
-        // Nepodpisan vnos dobi podpis z najmanjsim novejsim casom.
-        val ob = krog.clan(deviceId)?.takeIf { it.kljuc == kljuc && it.dodano >= seznanjena.seznanjenaOb }
-            ?.let { if (it.podpis.isBlank()) it.dodano + 0.002 else it.dodano } ?: KrogZaupanja.zdaj()
-        if (!vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka, ob)) {
+        // Vpis brez nove seznanitve ne pomladi vnosa in ga ne podpise: umik, ki ga to sredisce ne pozna, bi drugje veljal za
+        // razveljavljenega (pregled 27. 12. 2026, enako na Linuxu).
+        val ze = zeClan(seznanjena, deviceId, kljuc)
+        if (seznanjena.lastna && ze == null || !vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka, ze)) {
             return HubStreznik.Odgovor(409, napakaJson("Naprave ni mogoče vpisati: ključ ne ustreza ali pa ima njena odstranitev poznejši čas (preveri uro).", "id_zaseden"))
         }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())

@@ -66,10 +66,25 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
      */
     private val umikiPrej = LinkedHashMap<String, Umik>()
     /**
-     * Zadnja odstranitev po napravi, ki jo je podpisala (id -> podpisnik): naprava, ki zadnjemu podpisniku ne priznava polnega dostopa,
-     * bi sicer za prejsnjo, zanjo veljavno odstranitev nikoli ne izvedela (Linux seja 27. 12. 2026). Lastna odjava ne sodi sem.
+     * Zadnji umik po napravi, ki ga je podpisala (id -> podpisnik), tudi lastna odjava: naprava, ki zadnjemu podpisniku ne priznava polnega dostopa,
+     * bi sicer za prejsnjo, zanjo veljavno odstranitev nikoli ne izvedela (Linux seja 27. 12. 2026).
      */
     private val odstranitve = LinkedHashMap<String, LinkedHashMap<String, Umik>>()
+
+    /**
+     * Po napravi ([naprava]): cas zadnje odstranitve, ki je ni naredila sama, in `dodano` zadnjega vnosa, sprejetega s pravico (nasa
+     * seznanitev, poln dostop, jamstvo, stanje pred to razlicico). Odstranitev je odprta, dokler je novejsa ([odprtaOdstranitev]):
+     * takrat napravo vrne samo poln dostop. Lastna odjava ni odstranitev, zato je ne sme prekriti (pregled 27. 12. 2026).
+     */
+    private val odstranjeno = HashMap<String, Double>()
+    /**
+     * Po jedru: cas zadnjega umika katerega koli id-ja te naprave. Velja za vse njene id-je z zgodnejsim `dodano`: naprava z dvema
+     * id-jema bi sicer pod drugim ostala clanica. Samo umiki, sprejeti s to razlicico (skupna tabela z Linuxom, 27. 12. 2026, tocka 5).
+     */
+    private val umikKljuca = HashMap<String, Double>()
+    private val vrnjeno = HashMap<String, Double>()
+    /** »id@ms« -> cas umika, ki smo ga podpisali mi, a ni odstranitev: odjava, pri kateri podpisa naprave ni, in pospravljanje po 90 dneh. */
+    private val odjave = HashMap<String, Double>()
 
     /** Id-ji naprav, ki jim je bil dostop z umikom odvzet, tudi ce so medtem ze vrnjene: dovoljenja izpred umika gredo proc. */
     @Volatile
@@ -98,11 +113,25 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     init {
         val zapisUmikov = shramba?.beri(KLJUC_UMIKOV)
         zapisUmikov?.let { JsonLahki.objekt(it) }?.let { o ->
-            for (k in o.kljuci()) { val v = o.stevilo(k) ?: continue; if (k.startsWith(UREJENO)) urejeno[k.removePrefix(UREJENO)] = v else umikov[k] = v.toInt() }
+            for (k in o.kljuci()) { val v = o.stevilo(k) ?: continue; when {
+                k.startsWith(UREJENO) -> urejeno[k.removePrefix(UREJENO)] = v
+                k.startsWith(ODSTRANJENO) -> odstranjeno[k.removePrefix(ODSTRANJENO)] = v
+                k.startsWith(ODJAVA) -> odjave[k.removePrefix(ODJAVA)] = v
+                k.startsWith(UMIK_KLJUCA) -> umikKljuca[k.removePrefix(UMIK_KLJUCA)] = v
+                k.startsWith(VRNJENO) -> vrnjeno[k.removePrefix(VRNJENO)] = v
+                else -> umikov[k] = v.toInt()
+            } }
         }
         shramba?.beri(KLJUC_SHRAMBE)?.let { zdruzi(it, obvesti = false) }
         if (shramba != null && zapisUmikov == null) {
             for (c in clani()) { urejeno[c.id] = c.dodano; "uvedba:${idIzKljuca(c.kljuc)}".let { urejeno[it] = maxOf(urejeno[it] ?: 0.0, c.dodano) } }
+        }
+        // Sele zdaj: pri branju umikov lastniki starih id-jev se niso znani in odjava bi bila videti kot odstranitev.
+        for (u in umiki.values) zapomniOdstranitev(u)
+        if (shramba != null && VRNITVE !in urejeno) {
+            // Prvi zagon s to razlicico: clani, ki so ze v krogu, ostanejo; umaknjene je odstranil tisti, ki je umik podpisal.
+            for (c in clani()) vrnjeno.merge(naprava(c.id), c.dodano, ::maxOf)
+            urejeno[VRNITVE] = 1.0
             shraniUmike()
         }
         shramba?.beri(KLJUC_STIKOV)?.let { json ->
@@ -149,7 +178,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         val umaknjeni = ArrayList<String>()
         for (id in kandidati) {
             if (zdaj - zadnjiStik(id) <= mejaS) continue
-            if (umakni(id, kdo, zdaj)) umaknjeni.add(id)
+            if (umakni(id, kdo, zdaj, odjava = true)) umaknjeni.add(id)
         }
         return umaknjeni
     }
@@ -182,7 +211,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     fun smeVpisati(id: String, kljuc: String, vrne: Boolean): Boolean = synchronized(kljucnica) {
         val jedro = idIzKljuca(kljuc)
         val vnosi = clani.values.filter { it.kljuc == kljuc }
-        val umaknjen = vnosi.none { jeVeljaven(it) } && (vnosi.isNotEmpty() || umiki.keys.any { jeIdIzKljuca(it) && it.take(DOLZINA_ID_IZ_KLJUCA) == jedro })
+        val umaknjen = vnosi.none { jeVeljaven(it) } && (vnosi.isNotEmpty() || umikJedra(jedro))
         if (umaknjen && !vrne) return false
         if (jeIdIzKljuca(id)) return id.take(DOLZINA_ID_IZ_KLJUCA) == jedro
         if (vnosi.any { it.id == id && jeVeljaven(it) }) return true
@@ -200,12 +229,16 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             val u = umiki[id]
             val c = clani[id]
             if (u != null && (c == null || u.umaknjeno > c.dodano)) return true
-            if (c != null || !jeIdIzKljuca(id)) return false
+            if (c != null) return !jeVeljaven(c)
+            if (!jeIdIzKljuca(id)) return false
             val jedro = id.take(DOLZINA_ID_IZ_KLJUCA)
             val ujemanja = clani.values.filter { idIzKljuca(it.kljuc) == jedro }
-            return ujemanja.isNotEmpty() && ujemanja.none { jeVeljaven(it) }
+            return ujemanja.none { jeVeljaven(it) } && (ujemanja.isNotEmpty() || umikJedra(jedro))
         }
     }
+
+    /** Umik katerega koli id-ja s tem [jedro]m, tudi naprave, ki je v krogu nikoli nismo imeli. Klicati pod [kljucnica]. */
+    private fun umikJedra(jedro: String): Boolean = umiki.keys.any { jeIdIzKljuca(it) && it.take(DOLZINA_ID_IZ_KLJUCA) == jedro }
 
     /**
      * Stevilo umikov naprave. Zeton seznanitve velja samo, dokler je enako kot ob izdaji: clan sme umaknjeno napravo vrniti v
@@ -215,14 +248,31 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         (umikov[id] ?: 0) + if (jeIdIzKljuca(id)) umikov["jedro:" + id.take(DOLZINA_ID_IZ_KLJUCA)] ?: 0 else 0
     }
 
-    /** Zapise odstranitev po podpisniku; true, ce je novejsa od njegove prejsnje. Klicati pod [kljucnica]. */
+    /** Naprava pod [id]: jedro njenega kljuca, za neznan star id pa id sam. Klicati pod [kljucnica]. */
+    private fun naprava(id: String): String = if (jeIdIzKljuca(id)) id.take(DOLZINA_ID_IZ_KLJUCA) else clani[id]?.let { idIzKljuca(it.kljuc) } ?: id
+
+    /** Zapise odstranitev, ki je ni naredila naprava sama; true, ce je se nismo poznali. Klicati pod [kljucnica]. */
     private fun zapomniOdstranitev(u: Umik): Boolean {
-        fun naprava(id: String) = if (jeIdIzKljuca(id)) id.take(DOLZINA_ID_IZ_KLJUCA) else clani[id]?.let { idIzKljuca(it.kljuc) } ?: id
-        if (u.podpis.isBlank() || naprava(u.id) == naprava(u.umaknil)) return false
-        val po = odstranitve.getOrPut(u.id) { LinkedHashMap() }
-        po[u.umaknil]?.let { if (u.umaknjeno - it.umaknjeno < ODMEV_S) return false }
-        po[u.umaknil] = u
+        val n = naprava(u.id)
+        if (u.podpis.isNotBlank()) odstranitve.getOrPut(u.id) { LinkedHashMap() }.let { po ->
+            if (u.umaknjeno - (po[u.umaknil]?.umaknjeno ?: 0.0) >= ODMEV_S) po[u.umaknil] = u
+        }
+        if (naprava(u.umaknil) == n || odjave.any { (k, v) -> k.startsWith(u.id + "@") && Math.abs(v - u.umaknjeno) < ODMEV_S } || u.umaknjeno - (odstranjeno[n] ?: 0.0) < ODMEV_S) return false
+        odstranjeno[n] = u.umaknjeno
         return true
+    }
+
+    private fun zapomniUmikKljuca(u: Umik) { if (jeIdIzKljuca(u.id)) umikKljuca.merge(naprava(u.id), u.umaknjeno, ::maxOf) }
+
+    private fun odprtaOdstranitev(n: String): Boolean = (odstranjeno[n] ?: 0.0) > (vrnjeno[n] ?: 0.0)
+
+    /** Ali je napravo odstranil nekdo drug (ne le lastna odjava): vrne jo samo poln dostop. */
+    fun jeOdstranjena(id: String): Boolean = jeUmaknjen(id) && synchronized(kljucnica) { odprtaOdstranitev(id) || odprtaOdstranitev(naprava(id)) }
+
+    /** Cas zadnjega znanega umika naprave s [kljuc]em pod katerim koli id-jem: starejsi vnos je ne vrne. Klicati pod [kljucnica]. */
+    private fun zadnjiUmik(id: String, kljuc: String): Double {
+        val jedro = idIzKljuca(kljuc)
+        return (umiki.values + umikiPrej.values).filter { it.id == id || naprava(it.id) == jedro }.maxOfOrNull { it.umaknjeno } ?: 0.0
     }
 
     /** Zapise umik kot zadnji znani; false, ce ga ze poznamo (cas v krogu je zaokrozen na 3 decimalke, tudi navzgor: [ODMEV_S]). */
@@ -234,12 +284,13 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
 
     /**
      * Vnos [id], starejsi od umika, ki ga ze poznamo, je umaknjen tudi, ce je umik prisel pred vnosom (pregled 27. 12. 2026).
+     * Brez vnosa umik ostane kot spomin: poznejsi vnos je vrnitev ([biObudil]).
      * Vrne true, ce se je krog spremenil. Klicati pod [kljucnica].
      */
     private fun uveljaviPrej(id: String): Boolean {
         val u = umikiPrej[id] ?: return false
-        val c = clani[id] ?: return false
-        if (Math.round(c.dodano * 1000) >= Math.round(u.umaknjeno * 1000) || (umiki[id]?.umaknjeno ?: 0.0) >= u.umaknjeno) return false
+        val dodano = clani[id]?.dodano ?: 0.0
+        if (Math.round(dodano * 1000) >= Math.round(u.umaknjeno * 1000) || (umiki[id]?.umaknjeno ?: 0.0) >= u.umaknjeno) return false
         umiki[id] = u
         return true
     }
@@ -277,19 +328,24 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     private fun shraniUmike() {
         val shramba = this.shramba ?: return
         val o = JsonLahki.Zapis()
-        synchronized(kljucnica) { for ((k, n) in umikov) o.stevilo(k, n.toDouble()); for ((k, v) in urejeno) o.stevilo(UREJENO + k, v) }
+        synchronized(kljucnica) { for ((k, n) in umikov) o.stevilo(k, n.toDouble()); for ((k, v) in urejeno) o.stevilo(UREJENO + k, v)
+            for ((k, v) in odstranjeno) o.stevilo(ODSTRANJENO + k, v); for ((k, v) in vrnjeno) o.stevilo(VRNJENO + k, v)
+            for ((k, v) in odjave) o.stevilo(ODJAVA + k, v)
+            for ((k, v) in umikKljuca) o.stevilo(UMIK_KLJUCA + k, v) }
         shramba.pisi(KLJUC_UMIKOV, o.toString())
     }
 
     /** Doda ali osvezi clana. Vrne true, ce se je krog spremenil. Vnos, ki ga dodamo mi, podpisemo. */
-    fun dodaj(prejet: Clan): Boolean {
+    /** [vrnitev] = false: vnos ne vrne umaknjene naprave, tudi ce umik pride med samim vpisom. */
+    fun dodaj(prejet: Clan, vrnitev: Boolean = true): Boolean {
         // Seznanitev pri nas je novejsa od umika, ki ga ze poznamo, tudi ce ura naprave, ki je umaknila, prehiteva (do meje, ki jo sosedje sprejmejo).
-        val umik = synchronized(kljucnica) { maxOf(umiki[prejet.id]?.umaknjeno ?: 0.0, umikiPrej[prejet.id]?.umaknjeno ?: 0.0) }
-        val vnos = if (prejet.podpis.isBlank() && prejet.dodano <= umik && umik <= zdaj() + NAJVEC_PRIHODNJE_S - 1 && smoMi(prejet.dodal))
+        val umik = synchronized(kljucnica) { zadnjiUmik(prejet.id, prejet.kljuc) }
+        val vnos = if (vrnitev && prejet.podpis.isBlank() && prejet.dodano <= umik && umik <= zdaj() + NAJVEC_PRIHODNJE_S - 1 && smoMi(prejet.dodal))
             prejet.copy(dodano = umik + ODMEV_S) else prejet
         val clan = if (vnos.podpis.isNotBlank()) vnos else podpisiVnos(vnos)
         if (clan.id.isBlank() || clan.kljuc.isBlank() || dekodirajKljuc(clan.kljuc) == null || !ustreza(clan.id, clan.kljuc)) return false
         val spremenjeno = synchronized(kljucnica) {
+            if (!vrnitev && zadnjiUmik(clan.id, clan.kljuc) > clan.dodano) return@synchronized false
             val obstojeci = clani[clan.id]
             if (obstojeci != null && obstojeci.kljuc == clan.kljuc && obstojeci.dodano >= clan.dodano
                 && umiki[clan.id]?.let { it.umaknjeno > obstojeci.dodano } != true) {
@@ -302,9 +358,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             // Nov vnos, novejsi od umika, napravo vrne.
             umiki[clan.id]?.let { if (clan.dodano > it.umaknjeno) umiki.remove(clan.id) }
             uveljaviPrej(clan.id)       // izid je viden takoj, ne sele ob naslednjem krogu ali zagonu
+            if (smoMi(clan.dodal) && jeVeljaven(clan)) for (k in setOf(naprava(clan.id), clan.id)) vrnjeno.merge(k, clan.dodano, ::maxOf)
             true
         }
-        if (spremenjeno) { shrani(); javiSpremembo() }
+        if (spremenjeno) { shraniUmike(); shrani(); javiSpremembo() }
         return spremenjeno
     }
 
@@ -313,7 +370,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
 
     /** Umakne napravo iz kroga (nadgrobnik ostane, da umik preide na vse naprave). Naprava, ki je
      *  ni v krogu, ne spremeni nicesar - sicer bi vsak tuj id pustil nadgrobnik in razposlal krog. */
-    fun umakni(id: String, kdo: String, ob: Double = zdaj()): Boolean {
+    fun umakni(id: String, kdo: String, ob: Double = zdaj(), odjava: Boolean = false): Boolean {
         if (cas(ob) == null || ob <= 0.0) return false
         var odvzeti = emptySet<String>()
         val spremenjeno = synchronized(kljucnica) {
@@ -330,7 +387,8 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             }
             val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, obUmika, kdo)).orEmpty() else ""
             val u = Umik(id, obUmika, kdo, podpis)
-            umiki[id] = u; zapomniUmik(u); zapomniOdstranitev(u)
+            if (odjava) odjave["$id@${Math.round(obUmika * 1000)}"] = obUmika
+            umiki[id] = u; zapomniUmik(u); zapomniOdstranitev(u); zapomniUmikKljuca(u)
             odvzeti = zabeleziUmik(u)
             // Uspeh samo, ce naprava po umiku res ni vec clan.
             !jeVeljaven(clani.getValue(id))
@@ -445,7 +503,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         if (u != null && (c == null || u.umaknjeno > c.dodano)) return nov.dodano >= u.umaknjeno
         // Kljuc ima se veljavnega clana (umaknjen je le en od njegovih id-jev): nov sorodnik nicesar ne vrne.
         val istiKljuc = clani.values.filter { it.kljuc == nov.kljuc }
-        return istiKljuc.isNotEmpty() && istiKljuc.none { jeVeljaven(it) }
+        return istiKljuc.none { jeVeljaven(it) } && (istiKljuc.isNotEmpty() || umikJedra(idIzKljuca(nov.kljuc)))
     }
 
     /**
@@ -489,9 +547,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
      * | sprememba                              | sosed                                  | sredisce, na katero smo prijavljeni |
      * | nov clan                               | podpis clana ali [sosedJamci]          | brez podpisa (prva prijava)         |
      * | star id: drug kljuc ali [zaseden] brez kljuca | podpis [porok]a; dosedanji kljuc ne sme | enako                       |
-     * | vrnitev umaknjene naprave              | podpis veljavnega clana z drugim kljucem | enako                             |
+     * | vrnitev odstranjene naprave            | podpis [porok]a ali te naprave         | enako                               |
+     * | vrnitev naprave, ki se je odjavila sama | podpis veljavnega clana z drugim kljucem | enako                            |
      * | umik (`umiki`, `umikiPrej`, `odstranitve`) | podpis [porok]a, te naprave ali naprave, ki odhaja sama | enako              |
-     * Umik (lastnik 27. 12. 2026): drugo napravo odstrani samo naprava s polnim dostopom. Enako na Linuxu (link_krog._umik_velja).
+     * Lastnik 27. 12. 2026: drugo napravo odstrani in odstranjeno vrne samo naprava s polnim dostopom. Enako na Linuxu (link_krog._umik_velja).
      * Vrnjena naprava je kot nova: zetoni izpred umika ne veljajo ([stUmikov]), dovoljenja zbrise [obUmiku]. Oboje velja za vsak
      * umik, ki ga se nismo poznali, tudi ce ga izvemo sele po vrnitvi; o clanstvu odloca samo zadnji vnos.
      * [zaseden] in [porok] klicemo PRED zaklepom kroga: vprasata usmerjevalnik in dostop, ki pod svojim zaklepom vprasata krog.
@@ -506,17 +565,42 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         val stari = if (!varujKljuce) emptyList() else pogled.objekt("clani")?.let { c -> c.kljuci().filter { !jeIdIzKljuca(it) }.map { it to c.objekt(it)?.nizAli("dodal").orEmpty() } }.orEmpty()
         val zasedeni = stari.map { it.first }.filter(zaseden).toSet()
         val poroki = stari.map { it.second }.distinct().associateWith { kljucClana(it) }.filter { (id, kljuc) -> kljuc.isNotEmpty() && porok(id) }
-        // Podpisniki umikov po stanju PRED zdruzevanjem: umik podpisnika v istem krogu njegovih umikov ne razveljavi.
-        val umikalci = if (!varujKljuce) emptyMap() else listOf("umiki", "umikiPrej").flatMap { p -> pogled.objekt(p)?.let { o -> o.kljuci().map { o.objekt(it)?.nizAli("umaknil").orEmpty() } }.orEmpty() }
-            .plus(pogled.objekt("odstranitve")?.let { o -> o.kljuci().flatMap { o.objekt(it)?.kljuci().orEmpty() } }.orEmpty())
-            .distinct().associateWith { kljucClana(it) }.filter { it.value.isNotEmpty() }
-        val smejoUmakniti = umikalci.filter { (id, kljuc) -> kljuc == lastniKljuc || porok(id) }.keys
+        // Podpisniki umikov in vrnitev po stanju PRED zdruzevanjem: isti krog jim pravic ne da in ne vzame.
+        fun polje(ime: String, kdo: String) = pogled.objekt(ime)?.let { o -> o.kljuci().map { o.objekt(it)?.nizAli(kdo).orEmpty() } }.orEmpty()
+        val podpisniki = if (!varujKljuce) emptyMap() else (polje("umiki", "umaknil") + polje("umikiPrej", "umaknil") + polje("clani", "dodal") +
+            pogled.objekt("odstranitve")?.let { o -> o.kljuci().flatMap { o.objekt(it)?.kljuci().orEmpty() } }.orEmpty() +
+            synchronized(kljucnica) { clani.values.map { it.dodal } }).distinct().associateWith { kljucClana(it) }
+        val polnDostop = podpisniki.filter { (id, kljuc) -> kljuc.isNotEmpty() && (kljuc == lastniKljuc || porok(id)) }.keys
+        /** Vnos je podpisala naprava s polnim dostopom ali mi; svojo novo seznanitev prizna tudi naprava sama. */
+        fun sPravico(c: Clan) = potrjen(c) && (c.kljuc == lastniKljuc || c.dodal in polnDostop && podpisniki[c.dodal] == kljucClana(c.dodal))
+        var stevciSpremenjeni = false
+        fun priznaj(c: Clan) { for (k in setOf(naprava(c.id), c.id)) vrnjeno.merge(k, c.dodano, ::maxOf); stevciSpremenjeni = true }
+        /** Id, umaknjen, se preden smo poznali njegov kljuc, je zapisan pod seboj. */
+        fun odprta(c: Clan) = odprtaOdstranitev(c.id) || odprtaOdstranitev(idIzKljuca(c.kljuc))
+        /** Odstranjeno napravo vrne samo poln dostop, odjavljeno pa vsak clan (lastnik 27. 12. 2026); star vnos nobene. */
+        fun smeVrniti(c: Clan) = Math.round(c.dodano * 1000) >= Math.round(zadnjiUmik(c.id, c.kljuc) * 1000) &&
+            (sPravico(c) || potrjen(c) && !odprta(c))
+        /** Vrnitev, ki smo jo videli pred umikom [u]: vrstni red ne odloca. */
+        fun vrnitevOstane(c: Clan): Boolean {
+            if (sPravico(c)) { priznaj(c); return true }
+            return c.dodano <= (vrnjeno[naprava(c.id)] ?: 0.0) + 0.0005 || potrjen(c) && !odprta(c)
+        }
+        /** Nov umik velja za vse id-je naprave: novejsi sorodni vnos ostane samo, ce bi tudi sam veljal kot vrnitev. */
+        fun znizajSorodne(u: Umik) {
+            if (!jeIdIzKljuca(u.id)) return         // star id je samo ime: umik velja le zanj
+            zapomniUmikKljuca(u); stevciSpremenjeni = true
+            val n = naprava(u.id)
+            val sorodni = clani.values.filter { it.dodano >= u.umaknjeno && idIzKljuca(it.kljuc) == n }
+            for (c in sorodni) if (sPravico(c)) priznaj(c)          // najprej vrnitev s pravico: konca odstranitev za vse id-je
+            for (c in sorodni) if (!vrnitevOstane(c)) { clani[c.id] = c.copy(dodano = nizje(u.umaknjeno)); spremenjeno = true }
+        }
         fun umikVelja(u: Umik): Boolean {
             if (!varujKljuce) return true       // nas shranjen krog
-            val kljuc = umikalci[u.umaknil] ?: return false
+            // Odjava ze odstranjene naprave: njen kljuc poznamo, clanica pa ni vec; tretji, ki odstranitve ne priznava, jo mora izvedeti.
+            val kljuc = podpisniki[u.umaknil].orEmpty().ifEmpty { clani.values.firstOrNull { idIzKljuca(it.kljuc) == u.umaknil.take(DOLZINA_ID_IZ_KLJUCA) }?.kljuc ?: return false }
             val sama = if (jeIdIzKljuca(u.id)) idIzKljuca(kljuc) == u.id.take(DOLZINA_ID_IZ_KLJUCA) else clani[u.id]?.kljuc == kljuc
             // Lastni umik dalec v prihodnosti (napacna ura) bi napravo za ves ta cas zaklenil iz Linka: meja je kot pri vnosu.
-            return (if (sama) u.umaknjeno <= zdaj() + NAJVEC_PRIHODNJE_S - 1 else u.umaknil in smejoUmakniti) && preveriPodpisSKljucem(kljuc, podatkiUmika(u.id, u.umaknjeno, u.umaknil), u.podpis)
+            return (if (sama) u.umaknjeno <= zdaj() + NAJVEC_PRIHODNJE_S - 1 else u.umaknil in polnDostop) && preveriPodpisSKljucem(kljuc, podatkiUmika(u.id, u.umaknjeno, u.umaknil), u.podpis)
         }
         val zavrnjeni = HashMap<String, Double>()
         val zavrnjenaJedra = HashSet<String>()
@@ -531,14 +615,20 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     val podpis = z.nizAli("podpis")
                     val u1 = Umik(id, ob, umaknil, podpis)
                     if (!umikVelja(u1)) { zavrnjeni[id] = ob; continue }
-                    if (zapomniOdstranitev(u1)) spremenjeno = true
+                    val zdajClan = clani[id]
+                    if (varujKljuce && zdajClan != null && zdajClan.dodano >= ob && zdajClan.dodal !in podpisniki) continue   // vpisan po izracunu pravic: umik pride znova
                     val neznan = zapomniUmik(u1)
+                    val pred = odstranitve[id]?.get(umaknil)
+                    val odstranitev = varujKljuce && zapomniOdstranitev(u1)
+                    if (odstranitve[id]?.get(umaknil) != pred) spremenjeno = true
+                    if (odstranitev) stevciSpremenjeni = true
+                    if (varujKljuce && (neznan || odstranitev)) znizajSorodne(u1)
                     if (neznan) spremenjeno = true
                     if (neznan && varujKljuce) novi.add(u1)     // shranjen krog ob zagonu ni nov umik
-                    val zdajClan = clani[id]
-                    if (zdajClan != null && zdajClan.dodano >= ob) {
-                        // Vrnitev vedno podpise drug clan: tak vnos umik ze razveljavi (pregled 17, M2).
-                        if (potrjen(zdajClan)) continue
+                    if (zdajClan != null && clani.getValue(id).dodano >= ob) {
+                        // Vrnitev vedno podpise drug clan: tak vnos umik ze razveljavi (pregled 17, M2). Umik, ki ga ze poznamo, sprejete
+                        // vrnitve ne presoja znova; nov umik velja, ce je napravo vrnil nekdo brez pravice (vrstni red ne odloca).
+                        if (if (varujKljuce && (neznan || odstranitev)) vrnitevOstane(zdajClan) else potrjen(zdajClan)) continue
                         // Novejsi `dodano`, ki ga ni potrdil drug clan, si je lahko naprava izbrala sama: umik velja.
                         clani[id] = zdajClan.copy(dodano = nizje(ob))
                         spremenjeno = true
@@ -560,6 +650,12 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                         clani[id] = obstojeci.copy(ime = nov.ime, imenovano = nov.imenovano)
                         spremenjeno = true
                     }
+                    return
+                }
+                // Vrnitve s pravico ne zamenja vnos navadnega clana: naprava, ki krog dobi za nami, bi izgubila dokaz (tabela, tocka 2).
+                if (varujKljuce && obstojeci != null && obstojeci.kljuc == nov.kljuc && jeVeljaven(obstojeci) && !sPravico(nov) && sPravico(obstojeci)) {
+                    if (nov.dodano > obstojeci.dodano && potrjen(nov)) stiki.merge(id, nov.dodano, ::maxOf)     // za pospravljanje je naprava dejavna
+                    if (nov.imenovano > obstojeci.imenovano && nov.ime.isNotBlank()) { clani[id] = obstojeci.copy(ime = nov.ime, imenovano = nov.imenovano); spremenjeno = true }
                     return
                 }
                 val prevzame = !jeIdIzKljuca(id) && if (obstojeci == null) id in zasedeni else obstojeci.kljuc != nov.kljuc
@@ -601,12 +697,17 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     val nov1 = umiki[id]?.takeIf { u -> nov0.dodano < u.umaknjeno && Math.round(nov0.dodano * 1000.0) / 1000.0 >= u.umaknjeno && !potrjen(nov0) }
                         ?.let { u -> nov0.copy(dodano = nizje(u.umaknjeno), podpis = "") } ?: nov0     // podpis za spremenjen cas ne velja vec
                     val nov = if (pripisanNam(nov1)) nov1.copy(dodal = "") else nov1
+                    // Vnos s pravico konca odstranitev tudi, ce ga je pozneje prekrila lastna odjava: po njej napravo spet vrne vsak clan.
+                    if (varujKljuce) maxOf(odstranjeno[id] ?: 0.0, odstranjeno[idIzKljuca(kljuc)] ?: 0.0).let { if (it > 0.0 && nov.dodano > it && sPravico(nov)) priznaj(nov) }
                     if ((varujUmike || preveriPodpise) && biObudil(nov)) { vrnitve.add(nov); continue }
                     if (sosedJamci) prejeti.add(nov)
                     vpisi(nov)
                 }
             }
-            for (nov in vrnitve) if (podpisVrnitve(nov)) vpisi(nov)
+            for (nov in vrnitve) if (smeVrniti(nov)) {
+                vpisi(nov)
+                if (sPravico(nov) && clan(nov.id) != null) priznaj(nov)
+            }
             if (sosedJamci) {
                 // Drugi prehod: umiki in vsi preverljivi vnosi so ze vpisani, ostanejo clani, ki jih poznamo samo po sosedu.
                 val umaknjeni = HashSet<String>(zavrnjenaJedra)
@@ -622,6 +723,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                         // Brez podpisa tudi brez dodajalca: naprava s starejso razlicico, ki ji je pripisan, bi ga sicer podpisala.
                         clani[nov.id] = if (nov.podpis.isBlank()) nov.copy(dodal = "") else nov
                         uveljaviPrej(nov.id)
+                        if (clan(nov.id) != null) priznaj(nov)
                         spremenjeno = true
                     }
                 }
@@ -631,10 +733,18 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                 val ob = cas(z.stevilo("umaknjeno"))?.takeIf { it >= 0.001 } ?: return
                 val u = Umik(id, ob, umaknil, z.nizAli("podpis"))
                 if (!umikVelja(u)) return
-                if (zapomniOdstranitev(u)) spremenjeno = true
-                if (!zapomniUmik(u)) return
-                spremenjeno = true
-                if (varujKljuce) novi.add(u)     // shranjen krog ob zagonu ni nov umik
+                val c = clani[id]
+                if (varujKljuce && c != null && c.dodano >= ob && c.dodal !in podpisniki) return
+                val pred = odstranitve[id]?.get(umaknil)
+                val neznan = zapomniUmik(u)
+                val odstranitev = zapomniOdstranitev(u) && varujKljuce
+                if (odstranitve[id]?.get(umaknil) != pred) spremenjeno = true
+                if (!neznan && !odstranitev) return
+                spremenjeno = true; stevciSpremenjeni = true
+                if (varujKljuce) znizajSorodne(u)
+                val pade = varujKljuce && c != null && c.dodano >= ob && clani.getValue(id).dodano >= ob && !vrnitevOstane(c)
+                if (pade) clani[id] = c!!.copy(dodano = nizje(ob))
+                if (varujKljuce) { if (neznan || pade || c != null && clani.getValue(id) != c) novi.add(u) }     // shranjen krog ob zagonu ni nov umik
             }
             pogled.objekt("umikiPrej")?.let { p -> for (id in p.kljuci()) p.objekt(id)?.let { pretekli(id, it, it.nizAli("umaknil")) } }
             pogled.objekt("odstranitve")?.let { p -> for (id in p.kljuci()) p.objekt(id)?.let { o -> for (kdo in o.kljuci()) o.objekt(kdo)?.let { pretekli(id, it, kdo) } } }
@@ -647,6 +757,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             for (u in novi) odvzeti += zabeleziUmik(u)
         }
         javiUmik(odvzeti)
+        if (stevciSpremenjeni) shraniUmike()
         if (spremenjeno) { shrani(); if (obvesti) javiSpremembo() }
         return spremenjeno
     }
@@ -742,7 +853,8 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         return preveriPodpisSKljucem(clan.kljuc, podatki, podpisB64)
     }
 
-    private fun jeVeljaven(c: Clan): Boolean = umiki[c.id]?.let { it.umaknjeno > c.dodano } != true
+    private fun jeVeljaven(c: Clan): Boolean = umiki[c.id]?.let { it.umaknjeno > c.dodano } != true &&
+        (umikKljuca.isEmpty() || Math.round((umikKljuca[idIzKljuca(c.kljuc)] ?: 0.0) * 1000) <= Math.round(c.dodano * 1000))
 
     private fun shrani() {
         shramba?.pisi(KLJUC_SHRAMBE, json())
@@ -753,6 +865,11 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         const val KLJUC_STIKOV = "cast_krog_stiki"
         const val KLJUC_UMIKOV = "cast_krog_umikov"
         private const val UREJENO = "urejeno:"
+        private const val ODSTRANJENO = "odstranjeno:"
+        private const val VRNJENO = "vrnjeno:"
+        private const val ODJAVA = "odjava:"
+        private const val UMIK_KLJUCA = "umikKljuca:"
+        private const val VRNITVE = "vrnitve"
         const val KLJUC_PODPISANI = "cast_krog_lastni_podpisani"
         /** Clan brez stika toliko dni gre iz kroga (pospravi); stiki v shrambo najvec vsakih 10 min. */
         const val DNI_BREZ_STIKA = 90

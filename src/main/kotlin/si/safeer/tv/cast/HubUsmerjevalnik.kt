@@ -132,7 +132,9 @@ class HubUsmerjevalnik(
         /** Id iz kljuca, s katerim je naprava v krogu; "" = brez kljuca. Porok je kljuc, ne ime, ki si ga izbere klicatelj. */
         val jedro: String = "",
         /** [KrogZaupanja.stUmikov] ob izdaji: zeton izpred umika po vrnitvi naprave ne velja. */
-        val umikov: Int = 0)
+        val umikov: Int = 0,
+        /** Zeton je naprava dobila sama zase (sorodni program, lastno povabilo): ni nova seznanitev in vnosa v krogu ne pomladi. */
+        val lastna: Boolean = false)
 
     /** Zeton naprave, ki po izdaji ni bila umaknjena iz kroga in ima pod svojim id-jem se isti kljuc. */
     private fun velja(n: SeznanjenaNaprava): Boolean = niUmaknjen(n) &&
@@ -540,7 +542,9 @@ class HubUsmerjevalnik(
             val id = naprava.niz("device_id") ?: continue
             val nova = SeznanjenaNaprava(id, naprava.nizAli("name", id), naprava.stevilo("paired_at") ?: 0.0,
                 naprava.logicno("brez_poroka") == true, naprava.niz("jedro") ?: krog.clan(id)?.let { KrogZaupanja.idIzKljuca(it.kljuc) }.orEmpty(),
-                naprava.stevilo("umikov")?.toInt() ?: 0)
+                naprava.stevilo("umikov")?.toInt() ?: 0, 
+                // Zeton izpred te razlicice izvora ne pove: clanici vnosa ne pomladi.
+                naprava.logicno("lastna") ?: (krog.clanZaId(id) != null))
             // Stare shrambe imajo isto napravo veckrat (vsaka ponovna seznanitev je dodala zeton);
             // obdrzimo najnovejso seznanitev.
             val obstojeca = zetoni.entries.firstOrNull { it.value.deviceId == id }
@@ -583,6 +587,7 @@ class HubUsmerjevalnik(
                     .logicno("brez_poroka", naprava.brezPoroka)
                     .niz("jedro", naprava.jedro)
                     .stevilo("umikov", naprava.umikov.toDouble())
+                    .logicno("lastna", naprava.lastna)
                     .toString()
             )
         }
@@ -697,13 +702,15 @@ class HubUsmerjevalnik(
     internal fun izdajZeton(kdo: String?, id: String, ime: String, brezPoroka: Boolean = false, splet: Boolean = false,
                             kljuc: String = "", dokazan: Boolean = false, sorodnikOd: String? = null): String? {
         if (!smeDatiZeton(kdo, id)) return null
+        // Umaknjen kljuc pod drugim id-jem je se vedno umaknjena naprava.
+        if (kljuc.isNotEmpty() && krog.jeUmaknjen(KrogZaupanja.idIzKljuca(kljuc)) && !smeDatiZeton(kdo, KrogZaupanja.idIzKljuca(kljuc))) return null
         val brez = brezPoroka || kdo != null && !jePorok(kdo)
         val istiKljuc = krog.clanZaId(id).let { it != null && it.kljuc == krog.clanZaId(kdo.orEmpty())?.kljuc }
         // Program iste naprave (sorodnik) dobi zeton, vezan na njen kljuc: pade z njenim umikom in ko id dobi drug kljuc ([velja]).
         val sorodnik = sorodnikOd != null && jedroNaprave(sorodnikOd).isNotEmpty()
         if (brez && !istiKljuc && !sorodnik && !(dokazan && KrogZaupanja.jeIdIzKljuca(id)) && !(splet && id.startsWith("web-"))) return null
         val zeton = "saf_tv_" + nakljucni(24)
-        vpisiZeton(zeton, SeznanjenaNaprava(id, ime, ura() / 1000.0, brez, if (dokazan) KrogZaupanja.idIzKljuca(kljuc) else sorodnikOd?.let { jedroNaprave(it) }.orEmpty()))
+        vpisiZeton(zeton, SeznanjenaNaprava(id, ime, ura() / 1000.0, brez, if (dokazan) KrogZaupanja.idIzKljuca(kljuc) else sorodnikOd?.let { jedroNaprave(it) }.orEmpty(), lastna = sorodnik || kdo != null && istiKljuc))
         if (splet) spletniRok[zeton] = ura() + SPLETNI_ZETON_VELJA_MS
         shraniZetone()
         return zeton
@@ -720,13 +727,13 @@ class HubUsmerjevalnik(
 
     /**
      * Ali sme [kdo] (null = uporabnik na zaslonu sredisca) dati zeton za [id]. Zeton za id clana je prijava kot ta clan, zato ga
-     * da samo naprava z istim kljucem ali s polnim dostopom; zeton umaknjeni napravi da samo porok.
+     * da samo naprava z istim kljucem ali s polnim dostopom; tudi odstranjeno napravo vrne samo ta (lastnik 27. 12. 2026), odjavljeno pa porok.
      */
     internal fun smeDatiZeton(kdo: String?, id: String): Boolean {
         if (kdo == null || kdo == lastniId) return true
         if (krog.jeUmaknjen(kdo)) return false
         if (sosedJamci(kdo)) return true
-        val clan = krog.clanZaId(id) ?: return if (krog.jeUmaknjen(id)) jePorok(kdo) else kdo == id || !jeZaseden(id)
+        val clan = krog.clanZaId(id) ?: return if (krog.jeUmaknjen(id)) jePorok(kdo) && !krog.jeOdstranjena(id) else kdo == id || !jeZaseden(id)
         return clan.kljuc == krog.clanZaId(kdo)?.kljuc
     }
 
@@ -738,7 +745,7 @@ class HubUsmerjevalnik(
         KrogZaupanja.ustreza(id, kljuc) && (!brezPoroka || krog.clanZaId(id).let { it == null || it.kljuc == kljuc })
 
     /** Vpis nove naprave v krog; brez poroka je vnos nepodpisan in obstojecega ne spremeni. False, ce ga krog ne sme sprejeti. */
-    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean, ob: Double = KrogZaupanja.zdaj()): Boolean {
+    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean, ze: KrogZaupanja.Clan? = null): Boolean {
         if (!kljucUstreza(id, kljuc, brezPoroka) || !krog.smeVpisati(id, kljuc, vrne = !brezPoroka)) {
             // Krog ima pod tem id-jem se drug kljuc: pravkar izdani zeton dela za id, poroka po kljucu pa nima.
             synchronized(kljucnica) {
@@ -750,10 +757,20 @@ class HubUsmerjevalnik(
             return false
         }
         if (!brezPoroka || krog.clanZaId(id) == null)
-            krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, ob, if (brezPoroka) "" else lastniId))
+            // [ze] = naprava je ze clanica: spremeni se le ime. Nov sorodni id dobi njen cas, nas podpis pa samo, ce smo jo dodali mi.
+            if (ze != null) krog.dodaj(if (ze.id == id) ze.copy(ime = ime) else
+                KrogZaupanja.Clan(id, kljuc, ime, platforma, ze.dodano, if (ze.dodal == lastniId) lastniId else ""), vrnitev = false)
+            else krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, KrogZaupanja.zdaj(), if (brezPoroka) "" else lastniId))
         veziZeton(id, kljuc)
         return krog.clanZaId(id)?.kljuc == kljuc      // umik iz daljne prihodnosti: naprava kljub vpisu ni clan
     }
+
+    /** Clan s tem kljucem, ki ga vpis z [zeton]om ne pomladi: zeton je naprava dobila sama zase ali pred vpisom v krog. */
+    internal fun zeClan(zeton: SeznanjenaNaprava?, id: String, kljuc: String): KrogZaupanja.Clan? =
+        (krog.clan(id) ?: krog.clanZaId(id))?.takeIf { it.kljuc == kljuc && zeton != null && (zeton.lastna || it.dodano >= zeton.seznanjenaOb) }
+
+    /** Umik je prisel med izdajo lastnega zetona in vpisom: vpis ga ne sme razveljaviti. */
+    private fun umaknjenaMedVpisom(zeton: SeznanjenaNaprava?, kljuc: String): Boolean = zeton?.lastna == true && krog.jeUmaknjen(KrogZaupanja.idIzKljuca(kljuc))
 
     /** Naprava z zetonom je kljuc vpisala v krog: porok je odslej ta kljuc ([jePorok]). */
     internal fun veziZeton(id: String, kljuc: String): Unit = synchronized(kljucnica) {
@@ -1004,8 +1021,8 @@ class HubUsmerjevalnik(
         // ugibanje kode z zaslona in ostanejo steti, zavrnjena izdaja pa ne vrne nicesar (pregled 26. 12. 2026).
         varovalka.uspeh(prijava.naslov, if (vabi(koda.kdo) == null) (prijava.krogov - 1) % prijava.kode.size + 1 else 1)
         // Krog zaupanja: ce je nova naprava poslala svoj javni kljuc, jo takoj vpisemo v krog
-        if (imaKljuc) {
-            vpisiVKrog(prijava.deviceId, pubkey, prijava.ime, platform.take(16).ifBlank { "unknown" }, koda.brezPoroka || zetoni[zeton]?.brezPoroka != false)
+        if (imaKljuc && !umaknjenaMedVpisom(zetoni[zeton], pubkey)) {
+            vpisiVKrog(prijava.deviceId, pubkey, prijava.ime, platform.take(16).ifBlank { "unknown" }, koda.brezPoroka || zetoni[zeton]?.brezPoroka != false, zeClan(zetoni[zeton], prijava.deviceId, pubkey))
         }
         prijave.remove(pairId)
         pridruzitve.entries.removeAll { it.value.pin == koda.pin }
@@ -1372,8 +1389,8 @@ class HubUsmerjevalnik(
             pridruzitve.remove(id)
             while (pridruzeni.size >= NAJVEC_CAKAJOCIH) pridruzeni.remove(pridruzeni.keys.first())
             pridruzeni[id] = cistoIme
-            if (imaKljuc) {
-                vpisiVKrog(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, p.brezPoroka || zetoni[nov]?.brezPoroka != false)
+            if (imaKljuc && !umaknjenaMedVpisom(zetoni[nov], pubkey)) {
+                vpisiVKrog(deviceId, pubkey, cistoIme, platform.take(16).ifBlank { "unknown" }, p.brezPoroka || zetoni[nov]?.brezPoroka != false, zeClan(zetoni[nov], deviceId, pubkey))
             }
             nov
         }
@@ -1437,7 +1454,7 @@ class HubUsmerjevalnik(
         for (id in idji) {
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
             val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId && !krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001)) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
+            if (id != lastniId && !krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001), odjava = true) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()

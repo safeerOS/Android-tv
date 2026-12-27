@@ -243,6 +243,10 @@ fun main(args: Array<String>) {
     odstraniSamoPolnDostop()
     lastniUmikIzPrihodnosti()
     dvaOdstranita()
+    vrneSamoPolnDostop()
+    starVnosNeVrne()
+    poLastniOdjavi()
+    nakljucnaPrimerjava()
     println("KrogSosedTest: $preverb preverb v redu.")
 }
 
@@ -417,4 +421,217 @@ private fun dvaOdstranita() {
     val ena = KrogZaupanja().also { it.zdruzi(osnova) }
     ena.zdruzi(samoUmik("umiki", n.id, "100", p1), preveriPodpise = true, porok = { it == p1.id })
     preveri("ena odstranitev: zapis kroga je kot doslej", "odstranitve" !in ena.json())
+}
+
+/** Lastnik 27. 12. 2026: tudi odstranjeno napravo vrne samo naprava s polnim dostopom; vrstni red sporocil ne odloca. */
+private fun vrneSamoPolnDostop() {
+    val poln = N(); val clan = N("-os"); val n = N("-control"); val zz = n.jedro + "-zz"
+    val osnova = arrayOf(V(poln.id, poln.kljuc, 1.0, poln.id), V(clan.id, clan.kljuc, 1.0, poln.id))
+    val znana = krog(*osnova, V(n.id, n.kljuc, 1.0, poln.id))
+    fun vrne(kdo: N, cas: Double, id: String = n.id) = krog(V(id, n.kljuc, cas, kdo.id, kdo))
+    for (sredisce in listOf(false, true)) for (polje in listOf("umiki", "umikiPrej")) {
+        val kje = "sredisce $sredisce, $polje"
+        fun KrogZaupanja.prejmi(j: String) = zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id })
+        for (znan in listOf(true, false)) {
+            val x = KrogZaupanja().also { it.zdruzi(if (znan) znana else krog(*osnova)) }
+            x.prejmi(samoUmik(polje, n.id, "100", poln))
+            x.prejmi(vrne(clan, 200.0)); x.prejmi(vrne(clan, 200.0, zz))
+            preveri("clan brez polnega dostopa naprave ne vrne, tudi pod sorodnim id-jem ($kje, znan $znan)", !x.jeClan(n.id) && x.clanZaId(n.jedro) == null)
+            preveri("povabilo brez poroka je ne vrne ($kje, znan $znan)", !x.smeVpisati(n.id, n.kljuc, vrne = false) && x.jeUmaknjen(n.id) && x.jeUmaknjen(zz))
+            x.prejmi(vrne(poln, 300.0))
+            preveri("naprava s polnim dostopom jo vrne ($kje, znan $znan)", x.jeClan(n.id))
+        }
+        val y = KrogZaupanja().also { it.zdruzi(znana) }
+        y.prejmi(vrne(clan, 200.0)); y.prejmi(samoUmik(polje, n.id, "100", poln))
+        preveri("umik velja, tudi ce pride za vrnitvijo brez pravice ($kje)", !y.jeClan(n.id))
+        y.prejmi(vrne(clan, 200.0))
+        preveri("ponovljena vrnitev brez pravice je ne vrne ($kje)", !y.jeClan(n.id))
+        val skupaj = KrogZaupanja().also { it.zdruzi(znana) }
+        skupaj.prejmi(samoUmik(polje, n.id, "100", poln).replace("\"clani\":{}", vrne(clan, 200.0).substringAfter("\"v\":1,").substringBefore(",\"umiki\"")))
+        preveri("umik in vrnitev brez pravice v istem krogu ($kje)", !skupaj.jeClan(n.id))
+        val w = KrogZaupanja().also { it.zdruzi(znana) }
+        w.prejmi(vrne(poln, 200.0)); w.prejmi(samoUmik(polje, n.id, "100", poln)); w.prejmi(samoUmik(polje, n.id, "100", poln))
+        preveri("umik izpred vrnitve s pravico naprave ne odstrani ($kje)", w.jeClan(n.id))
+        // Vrnitev, sprejeta pred nadgradnjo, ostane; nov umik velja.
+        val pomnilnik = object : HubUsmerjevalnik.Shramba {
+            val m = hashMapOf(KrogZaupanja.KLJUC_SHRAMBE to krog(*osnova, V(n.id, n.kljuc, 200.0, clan.id, clan)))
+            override fun beri(kljuc: String) = m[kljuc]
+            override fun pisi(kljuc: String, vrednost: String) { m[kljuc] = vrednost }
+        }
+        val nad = KrogZaupanja(pomnilnik)
+        nad.prejmi(samoUmik(polje, n.id, "100", poln))
+        preveri("vrnitev izpred nadgradnje ostane ($kje)", nad.jeClan(n.id))
+        nad.prejmi(samoUmik(polje, n.id, "250", poln))
+        preveri("nov umik po nadgradnji velja ($kje)", !nad.jeClan(n.id))
+    }
+}
+
+private class Pomni(krog: String? = null) : HubUsmerjevalnik.Shramba {
+    val m = HashMap<String, String>().also { if (krog != null) it[KrogZaupanja.KLJUC_SHRAMBE] = krog }
+    override fun beri(kljuc: String) = m[kljuc]
+    override fun pisi(kljuc: String, vrednost: String) { m[kljuc] = vrednost }
+}
+
+/** Pregled 27. 12. 2026 (3), H2 in M2: star vnos naprave s polnim dostopom in nepodpisan novejsi vnos naprave ne vrneta. */
+private fun starVnosNeVrne() {
+    val poln = N(); val n = N("-control"); val os = n.jedro + "-os"
+    for (sredisce in listOf(false, true)) for (polje in listOf("umiki", "umikiPrej")) {
+        val kje = "sredisce $sredisce, $polje"
+        fun KrogZaupanja.prejmi(j: String) = zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id })
+        val x = KrogZaupanja().also { it.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 1.0, poln.id))) }
+        x.prejmi(samoUmik(polje, n.id, "100", poln))
+        x.prejmi(krog(V(os, n.kljuc, 50.0, poln.id, poln)))
+        preveri("star vnos sorodnega id-ja naprave ne vrne ($kje)", x.clanZaId(n.jedro) == null)
+        x.prejmi(krog(V(os, n.kljuc, 150.0, poln.id, poln)))
+        preveri("nov vnos s pravico jo vrne ($kje)", x.jeClan(os))
+        val y = KrogZaupanja().also { it.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 1.0, "neznan"))) }
+        y.prejmi(krog(V(n.id, n.kljuc, 200.0, "neznan"))); y.prejmi(samoUmik(polje, n.id, "100", poln))
+        preveri("nepodpisan novejsi vnos umika ne prezivi ($kje)", !y.jeClan(n.id))
+    }
+}
+
+/** Pregled 27. 12. 2026 (3), H3: kdor se odjavi sam, ni odstranjen - po novi seznanitvi je spet povsod (lastnik 21. 11. 2026: dodam jo na eni napravi). */
+private fun poLastniOdjavi() {
+    val poln = N(); val h = N(); val n = N("-control")
+    val osnova = krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(h.id, h.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 1.0, poln.id))
+    fun vrne(kdo: N, cas: Double) = krog(V(n.id, n.kljuc, cas, kdo.id, kdo))
+    for (sredisce in listOf(false, true)) for (polje in listOf("umiki", "umikiPrej")) {
+        val kje = "sredisce $sredisce, $polje"
+        fun KrogZaupanja.prejmi(j: String) = zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id })
+        val x = KrogZaupanja().also { it.zdruzi(osnova) }
+        x.prejmi(samoUmik(polje, n.id, "100", n))
+        preveri("odjava velja ($kje)", !x.jeClan(n.id) && !x.jeOdstranjena(n.id))
+        x.prejmi(krog(V(n.id, n.kljuc, 200.0, n.id, n)))
+        preveri("sama se ne vrne ($kje)", !x.jeClan(n.id))
+        x.prejmi(vrne(h, 200.0))
+        preveri("po odjavi jo vrne vsaka naprava, ki jo znova seznani ($kje)", x.jeClan(n.id))
+        val y = KrogZaupanja().also { it.zdruzi(osnova) }
+        y.prejmi(vrne(h, 200.0)); y.prejmi(samoUmik(polje, n.id, "100", n))
+        preveri("tudi v obratnem vrstnem redu ($kje)", y.jeClan(n.id))
+        // Odjava odstranitve ne prekrije, ne glede na to, kaj pride prej; tudi po ponovnem zagonu.
+        for (prej in listOf(true, false)) for (vmes in listOf(true, false)) {
+            val shramba = Pomni(); val z = KrogZaupanja(shramba).also { it.zdruzi(osnova) }
+            if (prej) z.prejmi(samoUmik(polje, n.id, "100", poln))
+            z.prejmi(samoUmik(polje, n.id, "150", n))
+            if (vmes) z.prejmi(vrne(h, 200.0))
+            if (!prej) z.prejmi(samoUmik(polje, n.id, "100", poln))
+            z.prejmi(vrne(h, 200.0))
+            preveri("odstranitev velja kljub lastni odjavi ($kje, prej $prej, vmes $vmes)", !z.jeClan(n.id) && z.jeOdstranjena(n.id))
+            val po = KrogZaupanja(shramba); po.prejmi(vrne(h, 210.0))
+            preveri("tudi po ponovnem zagonu ($kje, prej $prej, vmes $vmes)", !po.jeClan(n.id))
+            po.prejmi(vrne(poln, 300.0)); po.prejmi(samoUmik(polje, n.id, "400", n)); po.prejmi(vrne(h, 500.0))
+            preveri("po vrnitvi s pravico je odstranitev koncana ($kje, prej $prej, vmes $vmes)", po.jeClan(n.id))
+        }
+        // Naprava svojo novo seznanitev vedno prizna, tudi ce srediscu sama ni dala polnega dostopa.
+        for (kdo in listOf(n, poln)) {
+            val jaz = KrogZaupanja().also { it.zdruzi(osnova) }.kot(n)
+            jaz.prejmi(samoUmik(polje, n.id, "100", kdo)); jaz.prejmi(vrne(h, 200.0))
+            preveri("naprava svojo novo seznanitev prizna ($kje)", jaz.jeClan(n.id))
+        }
+    }
+    // Odjava starega id-ja ostane odjava tudi po ponovnem zagonu sosedov (id sam ne pove, cigav je).
+    val s = Pomni(); val stari = V("tv", n.kljuc, 1.0, poln.id)
+    KrogZaupanja(s).also { it.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id), stari)) }.zdruzi(samoUmik("umiki", "tv", "100", n), preveriPodpise = true, porok = { it == poln.id })
+    repeat(2) { preveri("odjava starega id-ja po zagonu $it ni odstranitev", KrogZaupanja(s).let { k -> !k.jeClan("tv") && !k.jeOdstranjena("tv") }) }
+    // Pospravljanje po 90 dneh ni odstranitev: naprava, ki se spet oglasi, pride nazaj kot doslej. Prava odstranitev, ki jo izvemo pozneje, ostane.
+    val p = Pomni(); val sr = KrogZaupanja(p).also { it.zdruzi(osnova) }.kot(poln)
+    val cez = KrogZaupanja.zdaj()
+    sr.zabeleziStik(listOf(h.id), cez)
+    preveri("nedejavna naprava je pospravljena", n.id in sr.pospravi(poln.id, cez) && !sr.jeClan(n.id))
+    repeat(2) { preveri("pospravljena ni odstranjena ($it)", !KrogZaupanja(p).kot(poln).jeOdstranjena(n.id)) }
+    // Drugo pospravljanje prvega ne spremeni v odstranitev, ko se prvi umik vrne od soseda.
+    val prvi = KrogZaupanja(p).json()
+    val r = KrogZaupanja(Pomni().also { it.m.putAll(p.m) }).kot(poln); r.dodaj(KrogZaupanja.Clan(n.id, n.kljuc, "N", "linux", cez + 1.0, poln.id)); r.zabeleziStik(listOf(h.id), cez + 200 * 86400.0)
+    preveri("drugic pospravljena", n.id in r.pospravi(poln.id, cez + 200 * 86400.0)); r.zdruzi(prvi, preveriPodpise = true)
+    preveri("star umik od soseda ni odstranitev", !r.jeOdstranjena(n.id))
+    // Vnos navadnega clana casa vrnitve s pravico ne premakne, naprava pa steje za dejavno.
+    val dej = KrogZaupanja().also { it.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id, poln), V(n.id, n.kljuc, 1.0, poln.id, poln))) }.kot(poln); val nk = N()
+    dej.zdruzi(krog(V(nk.id, nk.kljuc, 2.0, poln.id, poln)), preveriPodpise = true); dej.zdruzi(krog(V(n.id, n.kljuc, cez - 5.0, nk.id, nk)), preveriPodpise = true)
+    preveri("znova dodana naprava je dejavna", dej.clan(n.id)!!.dodano == 1.0 && dej.zadnjiStik(n.id) > cez - 6.0)
+    val druga = N(); val q = KrogZaupanja(p).kot(poln)
+    q.zdruzi(krog(V(druga.id, druga.kljuc, 2.0, poln.id, poln)), preveriPodpise = true)
+    q.zdruzi(samoUmik("umikiPrej", n.id, "100", druga), preveriPodpise = true, porok = { it == druga.id })
+    preveri("odstranitev izpred pospravljanja velja", q.jeOdstranjena(n.id))
+    // Naprava, ki odstranitve ne pozna, vrnitve s pravico ne izgubi, ce jo za njo podpise navaden clan.
+    val d = KrogZaupanja().also { it.zdruzi(osnova) }.kot(h); val e = KrogZaupanja().also { it.zdruzi(osnova) }.kot(h); val nav = N()
+    for (k in listOf(d, e)) k.zdruzi(krog(V(nav.id, nav.kljuc, 2.0, poln.id, poln)), preveriPodpise = true)
+    e.zdruzi(samoUmik("umiki", n.id, "100", poln), preveriPodpise = true, porok = { it == poln.id })
+    for (j in listOf(vrne(poln, 200.0), vrne(nav, 300.0))) d.zdruzi(j, preveriPodpise = true, porok = { it == poln.id })
+    e.zdruzi(d.json(), preveriPodpise = true, porok = { it == poln.id })
+    preveri("dokaz o vrnitvi pride tudi prek naprave, ki odstranitve ne pozna", d.jeClan(n.id) && e.jeClan(n.id))
+    // Dolocena zaporedja, ki jih je nakljucni model nasel ali jih ne ujame: vsako dejstvo pride samo enkrat.
+    fun KrogZaupanja.eno(vararg j: String) = also { k -> for (x in j) k.zdruzi(x, preveriPodpise = true, porok = { it == poln.id }) }
+    val znani = krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(h.id, h.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 1.0, poln.id))
+    fun nov() = KrogZaupanja().also { it.zdruzi(znani) }
+    preveri("vrnitev s pravico velja, tudi ce jo je ze prekrila odjava",
+        nov().eno(samoUmik("umiki", n.id, "150", n), vrne(poln, 120.0), samoUmik("umikiPrej", n.id, "100", poln), vrne(h, 200.0)).jeClan(n.id))
+    preveri("tudi ce je bila odstranitev ze znana",
+        nov().eno(samoUmik("umiki", n.id, "100", poln), samoUmik("umiki", n.id, "150", n), vrne(poln, 120.0), vrne(h, 200.0)).jeClan(n.id))
+    val jedro = KrogZaupanja.idIzKljuca(n.kljuc)
+    preveri("vrnitev s pravico pod enim id-jem velja za vse id-je naprave",
+        nov().eno(krog(V(jedro, n.kljuc, 200.0, h.id, h)), vrne(h, 200.0), krog(V("$jedro-tv", n.kljuc, 150.0, poln.id, poln)), samoUmik("umikiPrej", jedro, "100", poln))
+            .let { k -> listOf(jedro, n.id, "$jedro-tv").all { k.jeClan(it) } })
+    // Star id, odstranjen, preden je bil njegov kljuc znan.
+    val prazen = KrogZaupanja().also { it.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(h.id, h.kljuc, 1.0, poln.id))) }
+    prazen.eno(samoUmik("umiki", "tv", "100", poln), krog(V("tv", n.kljuc, 200.0, h.id, h)))
+    preveri("odstranjenega starega id-ja navaden clan ne vrne", !prazen.jeClan("tv"))
+    preveri("s pravico ga vrne", prazen.eno(krog(V("tv", n.kljuc, 300.0, poln.id, poln))).jeClan("tv"))
+    // Naprava, vrnjena pred to razlicico, ostane, tudi ce umik izvemo sele zdaj (stanje 39f2e8de: stevci ze obstajajo, oznake vrnitve ne).
+    val clan = N(); val stara = Pomni(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(clan.id, clan.kljuc, 1.0, poln.id), V(n.id, n.kljuc, 200.0, clan.id, clan)))
+    stara.m[KrogZaupanja.KLJUC_UMIKOV] = "{}"
+    KrogZaupanja(stara)
+    val nad = KrogZaupanja(stara); nad.zdruzi(samoUmik("umiki", n.id, "100", poln), preveriPodpise = true, porok = { it == poln.id })
+    preveri("vrnitev izpred te razlicice ostane", nad.jeClan(n.id))
+}
+
+/**
+ * Neodvisen model skupne tabele (Android in Linux, 27. 12. 2026) proti KrogZaupanja, nakljucna zaporedja. Vsa dejstva pridejo trikrat,
+ * kot v resnicnem omrezju; izid ne sme biti odvisen od vrstnega reda. Tretji krog dobi vse samo prek drugega.
+ */
+private fun nakljucnaPrimerjava() {
+    val nak = java.util.Random((System.getProperty("seme") ?: "27122026").toLong())
+    val p1 = N(); val p2 = N(); val c = N(); val a = N(); val b = N(); val n = N()
+    val idji = listOf(n.id, n.id + "-os")
+    class D(val vrsta: Char, val id: String, val cas: Int, val kdo: N)
+    val osnova = krog(*(listOf(p1, p2, c, a, b).map { V(it.id, it.kljuc, 1.0, p1.id, p1) } + V(n.id, n.kljuc, 1.0, p1.id, p1)).toTypedArray())
+    fun clanica(d: List<D>, polni: Set<String>, id: String): Boolean {
+        val od = d.filter { it.vrsta == 'O' && it.kdo.id in polni }.maxOfOrNull { it.cas } ?: 0
+        val zadnji = maxOf(od, d.filter { it.vrsta == 'L' }.maxOfOrNull { it.cas } ?: 0)
+        val vnosi = d.filter { it.vrsta == 'V' } + D('V', n.id, 1, p1)
+        val vrnitev = vnosi.filter { it.kdo.id in polni }.maxOfOrNull { it.cas } ?: 0
+        return vnosi.any { it.id == id && it.cas >= zadnji && (od == 0 || vrnitev > od || it.kdo.id in polni) }
+    }
+    var primerov = 0; val razlike = ArrayList<String>()
+    fun oceni(opis: String, prav: Boolean) { preverb++; if (!prav) razlike.add(opis) }
+    repeat((System.getProperty("krogov") ?: "400").toInt()) { st ->
+        val casi = (10..99).shuffled(nak).iterator()
+        val d = List(2 + nak.nextInt(5)) {
+            when (nak.nextInt(5)) {
+                0, 1 -> D('O', idji[nak.nextInt(2)], casi.next(), if (nak.nextBoolean()) p1 else p2)
+                2 -> D('L', idji[nak.nextInt(2)], casi.next(), n)
+                else -> D('V', idji[nak.nextInt(2)], casi.next(), listOf(p1, p2, c)[nak.nextInt(3)])
+            }
+        }
+        val sredisce = nak.nextBoolean()
+        fun KrogZaupanja.prejmi(j: String, polni: Set<String>) = zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it in polni })
+        fun json(f: D) = if (f.vrsta == 'V') krog(V(f.id, n.kljuc, f.cas.toDouble(), f.kdo.id, f.kdo)) else samoUmik(if (nak.nextBoolean()) "umiki" else "umikiPrej", f.id, "${f.cas}", f.kdo)
+        val vsi = setOf(p1.id, p2.id); val polni = listOf(vsi, setOf(p1.id), setOf(p2.id), emptySet())[nak.nextInt(4)]
+        val opis = { d.joinToString { "${it.vrsta}${if (it.id == n.id) "" else "os"}@${it.cas}/${when (it.kdo) { p1 -> "p1"; p2 -> "p2"; c -> "c"; else -> "n" }}" } + " polni ${polni.map { if (it == p1.id) "p1" else "p2" }} sredisce $sredisce" }
+        val shramba = PomniKrog(); var k = KrogZaupanja(shramba).also { it.zdruzi(osnova) }.kot(a)
+        val zadnji = d.shuffled(nak)
+        repeat(3) { for (f in if (it == 0) zadnji else d.shuffled(nak)) { k.prejmi(json(f), polni); if (nak.nextInt(6) == 0) k = KrogZaupanja(shramba).kot(a) } }
+        for (id in idji) oceni("model: ${id == n.id} pricakovano ${clanica(d, polni, id)} #$st [${opis()}] vrstni red ${zadnji.map { it.cas }}", k.jeClan(id) == clanica(d, polni, id))
+        // Prek tretje naprave: A prizna oba, B samo svoje.
+        val ka = KrogZaupanja().also { it.zdruzi(osnova) }.kot(a); val kb = KrogZaupanja().also { it.zdruzi(osnova) }.kot(b)
+        repeat(3) { for (f in d.shuffled(nak)) { ka.prejmi(json(f), vsi); if (nak.nextInt(3) == 0) kb.prejmi(ka.json(), polni) } }
+        repeat(3) { kb.prejmi(ka.json(), polni) }
+        for (id in idji) {
+            if (polni == vsi) oceni("prek tretje enako #$st [${opis()}]", kb.jeClan(id) == ka.jeClan(id))
+            else oceni("prek tretje odstranjena ne ostane #$st ${id == n.id} [${opis()}]", !kb.jeClan(id) || clanica(d, polni, id))
+        }
+        oceni("krog se umiri #$st [${opis()}]", !kb.prejmi(ka.json(), polni) && ka.json().let { ka.prejmi(kb.json(), vsi); ka.prejmi(kb.json(), vsi); !ka.prejmi(kb.json(), vsi) })
+        primerov++
+    }
+    check(razlike.isEmpty()) { "NAPAKA: ${razlike.size} razlik v $primerov zaporedjih\n" + razlike.sortedBy { it.length }.take(8).joinToString("\n") }
+    println("KrogSosedTest: $primerov nakljucnih zaporedij")
 }
