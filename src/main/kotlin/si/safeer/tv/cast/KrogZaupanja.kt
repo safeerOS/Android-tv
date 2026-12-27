@@ -721,7 +721,8 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         val o = JsonLahki.Zapis()
         var vec = false
         for ((id, po) in odstranitve.toSortedMap()) {
-            val druge = po.values.filter { it != (umiki[id] ?: umikiPrej[id]) }.sortedBy { it.umaknil }.ifEmpty { continue }
+            val druge = po.values.filter { it != (umiki[id] ?: umikiPrej[id]) }.sortedBy { it.umaknil }
+            if (druge.isEmpty()) continue
             val zo = JsonLahki.Zapis()
             for (u in druge) zo.surovo(u.umaknil, JsonLahki.Zapis().stevilo("umaknjeno", u.umaknjeno).niz("podpis", u.podpis).toString())
             o.surovo(id, zo.toString()); vec = true
