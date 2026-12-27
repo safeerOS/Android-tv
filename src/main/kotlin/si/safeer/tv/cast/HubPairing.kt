@@ -43,7 +43,7 @@ object HubPairing {
 
     /** Odprta prijava: caka na vnos kode. */
     private class Prijava(val osnova: String, val pairId: String, val hubId: String, val odtis: String,
-                          val deviceId: String = "")
+                          val deviceId: String = "", val oznaka: Long = 0L)
 
     /** Kaj je prinesla zadnja uspesna seznanitev (za klicatelja, ki si mora poverilnice shraniti sam). */
     class Izid(val hubId: String, val odtis: String, val zeton: String)
@@ -73,7 +73,7 @@ object HubPairing {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_CONTROL_TOKEN, null)
 
-    private fun shraniZeton(context: Context, zeton: String, odtis: String) {
+    private fun shraniZeton(context: Context, zeton: String, odtis: String, oznaka: Long) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_CONTROL_TOKEN, zeton)
@@ -81,6 +81,7 @@ object HubPairing {
             .apply()
         // Tudi v seznam seznanitev: ko ta Hub ugasne in se vrne drug znani, ni nove kode.
         Seznanitve.zapomni(context, odtis, zeton, prefs.getString("hub_url", "") ?: "")
+        if (KrogNaprave.oznakaOdjave(context) != oznaka) KrogNaprave.pocistiPovezavo(context)      // odjava med zapisom
     }
 
     /** Odjemalec, ki pred seznanitvijo sprejme katerokoli potrdilo in si zapomni njegov odtis. */
@@ -145,6 +146,7 @@ object HubPairing {
         tece = true
         odprta = null
         zadnjaNapaka = null
+        val oznaka = KrogNaprave.oznakaOdjave(context)
         Thread {
             try {
                 val (odjemalec, zaupnik) = odjemalecTofu()
@@ -170,7 +172,7 @@ object HubPairing {
                     glavna.post { koncano(false) }
                     return@Thread
                 }
-                odprta = Prijava(osnova, pairId, hubId, odtis, deviceId)
+                odprta = Prijava(osnova, pairId, hubId, odtis, deviceId, oznaka)
                 Log.i(TAG, "Cakam, da uporabnik vtipka kodo z gostitelja (odtis ${odtis.take(12)}…).")
                 glavna.post { nacinZnan(NACIN_KODA_NA_GOSTITELJU, "") }
             } catch (e: Exception) {
@@ -251,8 +253,14 @@ object HubPairing {
                     glavna.post { izid(false, razlog) }
                     return@Thread
                 }
-                shraniZeton(app, zeton, p.odtis)
-                j2?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString()) }
+                if (KrogNaprave.oznakaOdjave(app) != p.oznaka) {
+                    zavrziPoOdjavi(p.osnova, zeton, p.odtis, j2?.optJSONObject("ring")?.toString())
+                    tece = false; odprta = null
+                    glavna.post { izid(false, "povezava_ni_uspela") }
+                    return@Thread
+                }
+                shraniZeton(app, zeton, p.odtis, p.oznaka)
+                j2?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString(), p.oznaka) }
                 zadnjaSeznanitev = Izid(p.hubId, p.odtis, zeton)
                 tece = false
                 odprta = null
@@ -283,6 +291,7 @@ object HubPairing {
         deviceId: String, ime: String, izid: (Boolean, String?) -> Unit
     ) {
         val app = context.applicationContext
+        val oznaka = KrogNaprave.oznakaOdjave(app)
         Thread {
             try {
                 val osnova = "https://$naslov"
@@ -301,10 +310,15 @@ object HubPairing {
                     glavna.post { izid(false, razlog) }
                     return@Thread
                 }
+                if (KrogNaprave.oznakaOdjave(app) != oznaka) {
+                    zavrziPoOdjavi(osnova, zeton, odtis.lowercase(), json?.optJSONObject("ring")?.toString())
+                    glavna.post { izid(false, "povezava_ni_uspela") }
+                    return@Thread
+                }
                 app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     .putString("hub_url", "wss://$naslov/cast/ws").putString("hub_ticket_path", "/cast/ticket").apply()
-                shraniZeton(app, zeton, odtis.lowercase())
-                json?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString()) }
+                shraniZeton(app, zeton, odtis.lowercase(), oznaka)
+                json?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString(), oznaka) }
                 zadnjaSeznanitev = Izid(HubUsmerjevalnik.IDENTITETA_HUBA, odtis.lowercase(), zeton)
                 Log.i(TAG, "Naprava se je pridruzila srediscu s QR kodo; odtis potrdila pripet in krog shranjen.")
                 glavna.post { izid(true, null) }
@@ -315,12 +329,42 @@ object HubPairing {
         }.start()
     }
 
+    /** Sredisce izve, da ta naprava odhaja ([umiki] = KrogZaupanja.umikiOdhoda). [gotovo] na glavni niti: ali je odhod sprejelo. */
+    fun odidi(hubUrl: String, zeton: String, odtis: String, umiki: String, gotovo: (Boolean) -> Unit) {
+        val osnova = httpBase(hubUrl)
+        if (!osnova.startsWith("https://") || zeton.isBlank() || odtis.isBlank()) { glavna.post { gotovo(hubUrl.isBlank()) }; return }
+        Thread {
+            val uspelo = try {
+                val zahteva = Request.Builder().url("$osnova/cast/devices/leave").header("X-Safeer-Token", zeton)
+                    .post("{\"umiki\":$umiki}".toRequestBody("application/json".toMediaTypeOrNull())).build()
+                odjemalecPripet(odtis).newCall(zahteva).execute().use { it.code == 200 }
+            } catch (e: Exception) {
+                Log.i(TAG, "Odhoda ni bilo mogoce sporociti: ${e.javaClass.simpleName}")
+                false
+            }
+            glavna.post { gotovo(uspelo) }
+        }.start()
+    }
+
+    /** Prijava, zaceta pred odjavo, je uspela po njej: naprave ne poveze nazaj, sredisce pa jo spet pozabi. */
+    private fun zavrziPoOdjavi(osnova: String, zeton: String, odtis: String, ring: String?) {
+        val umiki = try {
+            KrogZaupanja().run {
+                lastniKljuc = HubTls.javniKljucB64(); podpisnik = { HubTls.podpisi(it) }
+                ring?.let { zdruzi(it) }
+                umikiOdhoda()
+            }
+        } catch (_: Throwable) { "{}" }
+        odidi(osnova, zeton, odtis, umiki) { }
+    }
+
     /**
      * Uporabnik je vnos kode opustil. Sredisce to izve, da koda na njegovem zaslonu ne visi do
      * poteka (starejse sredisce te poti ne pozna - takrat koda potece sama kot doslej).
      */
     fun prekini() {
         val p = odprta
+        zadnjaSeznanitev = null
         tece = false
         odprta = null
         if (p == null || p.deviceId.isBlank()) return

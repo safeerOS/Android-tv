@@ -828,4 +828,6 @@
     <string name="os_krog_odobreno">%1$s vous a accordé l\'accès complet.</string>
     <string name="os_krog_dovoljeno">Accès complet autorisé pour %1$s.</string>
     <string name="os_krog_odgovor_ni">Impossible de prévenir %1$s ; redemandez depuis là.</string>
+    <string name="os_krog_vrnitev">%1$s veut réintégrer l\'appareil supprimé %2$s dans Safeer Link. Si vous l\'autorisez, il aura aussi l\'accès complet aux appareils qui font confiance à celui-ci.</string>
+    <string name="os_krog_vrnjena">Autorisé : %1$s. Il est de nouveau connecté partout où cet appareil a un accès complet.</string>
 </resources>

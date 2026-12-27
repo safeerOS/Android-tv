@@ -45,7 +45,80 @@ private val sosed = N()
 private fun televizor() = KrogZaupanja().also { it.zdruzi(krog(V(tv.id, tv.kljuc, 100.0, tv.id), V(sosed.id, sosed.kljuc, 100.0, tv.id))) }
 private fun KrogZaupanja.odSoseda(json: String, jamci: Boolean = true) = zdruzi(json, obvesti = false, preveriPodpise = true, sosedJamci = jamci)
 
+/** Lastnik 27. 12. 2026: vrnitev, ki jo podpise clan brez polnega dostopa, je predlog; velja, ko jo potrdi naprava s polnim dostopom. */
+private fun potrditevVrnitve() {
+    val poln = N(); val h = N(); val x = N(); val jaz = N()
+    fun osnova(n: N) = KrogZaupanja().also { k -> k.zdruzi(krog(V(poln.id, poln.kljuc, 1.0, poln.id), V(h.id, h.kljuc, 1.0, poln.id), V(jaz.id, jaz.kljuc, 1.0, poln.id)))
+        k.lastniKljuc = n.kljuc; k.podpisnik = { b -> podpisi(n, b) } }
+    val vnos = krog(V("tv-x", x.kljuc, 5.0, poln.id, poln)); val ime = samoUmik("umiki", "tv-x", "100", poln)
+    val oba = krog(V(x.id, x.kljuc, 5.0, poln.id, poln)); val kljuc = samoUmik("umiki", x.id, "100", poln)
+    for (sredisce in listOf(false, true)) for ((clanica, umik) in listOf(vnos to ime, oba to kljuc)) for (id in listOf(x.id, "tv-x")) {
+        val nazaj = krog(V(id, x.kljuc, 200.0, h.id, h)); val kje = "sredisce $sredisce, ${if (umik == ime) "ime" else "kljuc"}, ${if (id == x.id) "id" else "staro ime"}"
+        val predlogi = ArrayList<KrogZaupanja.Clan>()
+        fun KrogZaupanja.od(j: String) = apply { zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id }) }
+        fun KrogZaupanja.ima() = jeClan(x.id) || jeClan("tv-x")
+        val pri = osnova(poln).also { it.obPredlogu = { p -> predlogi += p } }.od(clanica).od(umik).od(nazaj)
+        val tretji = osnova(jaz).od(clanica).od(umik).od(nazaj)
+        preveri("predlog pride enkrat in o clanstvu ne odloca ($kje)", predlogi.map { it.kljuc } == listOf(x.kljuc) && !pri.ima() && !tretji.ima())
+        preveri("predlog ne gre v zapis kroga ($kje)", pri.json() == osnova(poln).od(clanica).od(umik).od(nazaj).json())
+        val navaden = osnova(h).od(clanica).od(umik).also { check(it.potrdiVrnitev(predlogi[0]) && it.ima()) }
+        preveri("potrditev naprave brez polnega dostopa drugje ne velja ($kje)", !tretji.od(navaden.json()).ima())
+        preveri("potrditev s polnim dostopom velja povsod ($kje)", pri.potrdiVrnitev(predlogi[0]) && pri.ima() && tretji.od(pri.json()).ima())
+        predlogi.clear(); pri.od(nazaj); preveri("vrnjena naprava ni vec predlog ($kje)", predlogi.isEmpty() && pri.ima())
+        val pozneje = osnova(poln).od(clanica).od(umik).od(nazaj).od(samoUmik("umiki", if (umik == ime) "tv-x" else x.id, "250", poln))
+        preveri("novejsa odstranitev predlog razveljavi ($kje)", !pozneje.potrdiVrnitev(KrogZaupanja.Clan(id, x.kljuc, "x", "linux", 200.0, h.id)) && !pozneje.ima())
+    }
+    // Podpisan cas je na celo ms: podpis in zapis bi polovico zaokrozila razlicno (tudi odstranitev in odhod).
+    for (i in 0 until 40) {
+        val ob = 1.79e9 + i * 1.0137 + 0.0005; val p = osnova(poln).also { it.zdruzi(oba); it.umakni(x.id, poln.id, ob) }
+        check(p.jeOdstranjena(x.id) || p.jeUmaknjen(x.id)); val drugi = osnova(jaz).also { it.zdruzi(oba); it.zdruzi(p.json(), preveriPodpise = true, porok = { it == poln.id }) }
+        preveri("podpis odstranitve velja po zapisu ($i)", !drugi.jeClan(x.id))
+        val y = N(); val q = osnova(poln).also { it.dodaj(KrogZaupanja.Clan(y.id, y.kljuc, "y", "linux", ob, poln.id)) }
+        preveri("podpis vnosa velja po zapisu ($i)", osnova(jaz).also { it.zdruzi(q.json(), preveriPodpise = true) }.jeClan(y.id))
+    }
+    // trust.proposal: umiki se prezrejo, drugi vnosi ne pridejo zraven, prevelik se zavrze (pogoji seje za Linux 27. 12. 2026).
+    fun odstranjen() = osnova(jaz).also { for (j in listOf(oba, kljuc)) it.zdruzi(j, preveriPodpise = true, porok = { i -> i == poln.id }); check(it.jeOdstranjena(x.id)) }
+    val nova = N(); val potrjena = krog(V(x.id, x.kljuc, 300.0, poln.id, poln), V(nova.id, nova.kljuc, 300.0, poln.id, poln))
+    val zUmiki = potrjena.dropLast(1).replace(Regex(",?\"umiki\":\\{\\}"), "") + ""","umiki":{"${h.id}":${JsonLahki.objekt(samoUmik("umiki", h.id, "400", poln))!!.objekt("umiki")!!.surovo(h.id)}}}"""
+    check(JsonLahki.objekt(zUmiki)?.objekt("umiki")?.ima(h.id) == true && osnova(jaz).also { it.zdruzi(zUmiki, preveriPodpise = true, porok = { i -> i == poln.id }) }.let { !it.jeClan(h.id) && it.jeClan(nova.id) })
+    val pr = odstranjen().also { it.sprejmiPredlog(zUmiki) { i -> i == poln.id } }
+    preveri("iz predloga pride samo potrjena vrnitev", pr.jeClan(x.id) && pr.jeClan(h.id) && !pr.jeClan(nova.id))
+    preveri("prevelik predlog se zavrze", !odstranjen().also { it.sprejmiPredlog(potrjena + " ".repeat(200_000)) { i -> i == poln.id } }.jeClan(x.id))
+    val pripone = krog(*Array(300) { V("${x.id}-$it", x.kljuc, 300.0, poln.id, poln) })
+    preveri("pripone id-ja ne prinesejo neomejeno vnosov", odstranjen().also { it.zdruziVrnitve(pripone) { i -> i == poln.id } }.clani().count { it.kljuc == x.kljuc } in 1..64)
+    preveri("krog in predlog s posiljateljem nista od sredisca", !KrogZaupanja.krogOdSredisca(h.id) && KrogZaupanja.krogOdSredisca(null))
+    // Predlog pod starim imenom druge naprave: potrditev je ne izrine (pregled 27. 12. 2026).
+    val a = N(); val clanA = krog(V("tv-a", a.kljuc, 5.0, poln.id, poln)); val tuje = ArrayList<KrogZaupanja.Clan>()
+    val kraja = osnova(poln).also { it.obPredlogu = { p -> tuje += p } }
+    for (j in listOf(clanA, oba, kljuc, krog(V("tv-a", x.kljuc, 200.0, h.id, h)))) kraja.zdruzi(j, preveriPodpise = true, porok = { it == poln.id })
+    for (p in tuje.toList()) kraja.potrdiVrnitev(p)
+    preveri("potrditev ne izrine naprave s tem imenom", tuje.size == 1 && kraja.clan("tv-a")?.kljuc == a.kljuc && kraja.jeClan(x.id))
+    // Predlagatelj, ki medtem ni vec clan, nima vec predloga.
+    val brezH = osnova(poln); for (j in listOf(oba, kljuc)) brezH.zdruzi(j, preveriPodpise = true, porok = { it == poln.id })
+    val predlogH = KrogZaupanja.Clan(x.id, x.kljuc, "Lazno ime", "linux", 200.0, h.id); val prej = brezH.cakaPotrditev(predlogH); brezH.umakni(h.id, poln.id)
+    preveri("predlog odstranjenega predlagatelja ne velja", prej && !brezH.cakaPotrditev(predlogH) && !brezH.potrdiVrnitev(predlogH))
+    // Ura potrjevalca zaostaja: odstranitev je v njegovi prihodnosti, potrditev mora vseeno priti za njo (Linux seja 27. 12. 2026).
+    for (naprej in List(12) { 200.0 + it * 0.013 } + 1100.0) {
+        val ob = KrogZaupanja.zdaj() + naprej
+        val umik = samoUmik("umiki", x.id, String.format(java.util.Locale.ROOT, "%.3f", ob), poln)
+        val (p, drugi) = listOf(poln, jaz).map { n ->
+            val k = osnova(n)
+            for (j in listOf(oba, umik)) k.zdruzi(j, preveriPodpise = true, porok = { it == poln.id })
+            check(k.jeOdstranjena(x.id)); k
+        }
+        val izid = p.potrdiVrnitev(KrogZaupanja.Clan(x.id, x.kljuc, "x", "linux", ob + 1, h.id))
+        drugi.zdruzi(p.json(), preveriPodpise = true, porok = { it == poln.id })
+        preveri("potrditev z uro, ki zaostaja $naprej s, pove resnico", izid == p.jeClan(x.id) && izid == drugi.jeClan(x.id) && (izid || naprej > 300))
+    }
+    // Odjava ni odstranitev: naprava, ki je odsla sama, se vrne brez vprasanja.
+    var vprasano = 0
+    val k = osnova(poln).also { it.obPredlogu = { vprasano++ } }
+    for (j in listOf(oba, samoUmik("umiki", x.id, "100", x), krog(V(x.id, x.kljuc, 200.0, h.id, h)))) k.zdruzi(j, preveriPodpise = true, porok = { it == poln.id })
+    preveri("po lastni odjavi ni vprasanja", vprasano == 0 && k.jeClan(x.id))
+}
+
 fun main(args: Array<String>) {
+    potrditevVrnitve()
     val telefon = N(); val racunalnik = N("-control"); val stariTv = N(); val n = N()
     // Vrstni red namenoma obrnjen: podpisnik pride za vnosom, ki ga je podpisal.
     val veriga = krog(V(racunalnik.id, racunalnik.kljuc, 60.0, telefon.id, telefon),
@@ -723,10 +796,11 @@ private fun starIdOdstranjen() {
     zgodnji.zdruzi(samoUmik("umiki", x.id, "100", drugi), preveriPodpise = true, porok = { it == drugi.id })
     preveri("dokaz, prejet pred umikom, gre naprej", JsonLahki.objekt(zgodnji.json())?.objekt("vrnitve")?.ima(x.id) == true)
     // Odjavljena naprava, ki ji je poln dostop odstranil staro ime: vnos imena in umik prideta v istem krogu ali loceno (primerjava z Linuxom, seme 83).
+    // Vnos pred umikom v locenem krogu se zavrze; naprave posiljajo cel krog, zato pride znova.
     val clanica = krog(V(x.id, x.kljuc, 5.0, poln.id, poln)); val odsla = samoUmik("umiki", x.id, "80", x); val nazaj = krog(V(x.id, x.kljuc, 200.0, h.id, h))
     val obojeU = vnos.replace("\"umiki\":{}", ime.substring(ime.indexOf("\"umiki\"")).dropLast(1)); check(JsonLahki.objekt(obojeU)?.objekt("umiki")?.ima("tv-x") == true)
     val imePrej = samoUmik("umikiPrej", "tv-x", "100", poln); val obojeP = vnos.dropLast(1) + "," + imePrej.substring(imePrej.indexOf("\"umikiPrej\""))
-    for (vnosPrej in listOf(50.0, 70.0)) for (sredisce in listOf(false, true)) for (jamci in listOf(false, true)) for ((i, pot) in listOf(listOf(obojeU), listOf(obojeP), listOf(vnos, ime), listOf(ime, vnos)).withIndex()) {
+    for (vnosPrej in listOf(50.0, 70.0)) for (sredisce in listOf(false, true)) for (jamci in listOf(false, true)) for ((i, pot) in listOf(listOf(obojeU), listOf(obojeP), listOf(vnos, ime, vnos), listOf(ime, vnos)).withIndex()) {
         val k = nov(); fun od(j: String) = k.zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, sosedJamci = jamci, porok = { it == poln.id })
         od(if (vnosPrej == 50.0) clanica else krog(V(x.id, x.kljuc, 55.0, h.id, h))); od(odsla); check(!k.jeClan(x.id))
         for (j in pot) od(j)
@@ -734,12 +808,41 @@ private fun starIdOdstranjen() {
         od(nazaj); preveri("odjavljeno in pod starim imenom odstranjeno napravo vrne samo poln dostop (vnos $vnosPrej, sredisce $sredisce, jamci $jamci, pot $i)", !k.jeClan(x.id) && !k.jeClan("tv-x") && !se.od(nazaj).jeClan(x.id))
         od(krog(V(x.id, x.kljuc, 300.0, poln.id, poln))); preveri("odjavljeno in odstranjeno vrne poln dostop (pot $i)", k.jeClan(x.id) && !k.jeClan("tv-x"))
     }
-    // Pripisano drugo staro ime odjavljeni napravi ne zapre vpisa s kodo pod njenim imenom (pregled 12m, 27. 12. 2026).
-    val svoje = nov().od(krog(V("tv-a", x.kljuc, 5.0, poln.id, poln))); check(svoje.jeClan("tv-a"))
-    check(svoje.umakni("tv-a", jaz.id, 80.0, odjava = true)); svoje.od(krog(V("tv-b", x.kljuc, 50.0, h.id, h)))
-    check(JsonLahki.objekt(svoje.json())?.objekt("clani")?.ima("tv-b") == true && !svoje.jeClan("tv-b"))
-    preveri("pripisano ime ne zapre vpisa pod svojim imenom", svoje.smeVpisati("tv-a", x.kljuc, vrne = true))
-    preveri("brez kode ali pod neznanim imenom vpisa ni", !svoje.smeVpisati("tv-a", x.kljuc, vrne = false) && !svoje.smeVpisati("tv-c", x.kljuc, vrne = true))
+    // Naprava, ki ima dve stari imeni in se odjavi, se s kodo spet vpise pod svojim (pregled 12m, 27. 12. 2026).
+    val svoje = nov().od(krog(V("tv-a", x.kljuc, 5.0, poln.id, poln))).od(krog(V("tv-b", x.kljuc, 50.0, h.id, h))); check(svoje.jeClan("tv-a") && svoje.jeClan("tv-b"))
+    for (i in listOf("tv-b", "tv-a")) check(svoje.umakni(i, jaz.id, 80.0, odjava = true)); check(!svoje.jeClan("tv-a") && !svoje.jeClan("tv-b"))
+    preveri("drugo ime ne zapre vpisa pod svojim imenom", svoje.smeVpisati("tv-a", x.kljuc, vrne = true) && !svoje.smeVpisati("tv-a", x.kljuc, vrne = false))
+    preveri("pod neznanim imenom vpisa ni", !svoje.smeVpisati("tv-c", x.kljuc, vrne = true))
+    // Neveljaven vnos imena ne drzi in ga ne prevzame (zaporedja 54, 61, 101 iz primerjave z Linuxom).
+    val prosto = krog(V("tv-x", x.kljuc, 40.0, h.id, h)); val drug = N(); val clanDrug = krog(V(drug.id, drug.kljuc, 1.0, poln.id, poln)); val vzame = krog(V("tv-x", drug.kljuc, 250.0, h.id, h))
+    val odstranjen = samoUmik("umiki", x.id, "100", poln); val pozno = samoUmik("umikiPrej", x.id, "100", poln)
+    for ((i, pot) in listOf(listOf(odstranjen, prosto), listOf(prosto.dropLast(1) + "," + pozno.substring(pozno.indexOf("\"umikiPrej\"")))).withIndex()) {
+        val k = nov().od(clanDrug); if (i == 0) k.od(clanica); for (j in pot) k.od(j)
+        check(!k.jeClan(x.id) && !k.jeClan("tv-x")); k.od(vzame)
+        preveri("ime odstranjene naprave, ki ga ni imela, je prosto (pot $i)", k.clan("tv-x")?.kljuc == drug.kljuc && !k.jeClan(x.id))
+    }
+    // Navaden clan s pripisanim odstranjenim imenom prej neznani napravi ne podtakne odstranitve po odstranitvi imena (pregled 12p, najdba 1).
+    val prosta = nov().od(ime).od(krog(V("tv-x", x.kljuc, 150.0, h.id, h))); check(!prosta.jeClan("tv-x"))
+    preveri("vpis odstranjenega imena ne zapre vstopa napravi", prosta.od(krog(V(x.id, x.kljuc, 200.0, h.id, h))).jeClan(x.id))
+    // Odjava x, odstranitev neznane d in vnos d pod starim imenom v istem krogu: odstranjena d vrnitve x ne potrdi vec (Linux, seme 401).
+    val d = N()
+    fun podpisan(id: String, cas: String, kdo: N) = JsonLahki.objekt(samoUmik("umiki", id, cas, kdo))!!.objekt("umiki")!!.objekt(id)!!.let {
+        """"$id":{"${kdo.id}":{"umaknjeno":${it.stevilo("umaknjeno")},"podpis":"${it.nizAli("podpis")}"}}""" }
+    val skupaj = krog(V("pc-star", d.kljuc, 33.0, x.id, x)).dropLast(1) + ""","odstranitve":{${podpisan(x.id, "12", x)},${podpisan(d.id, "13", poln)}}}"""
+    for (sredisce in listOf(false, true)) {
+        val k = nov().also { it.zdruzi(krog(V(x.id, x.kljuc, 6.0, poln.id))) }
+        fun od(j: String) = k.zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, porok = { it == poln.id })
+        od(krog(V(x.id, x.kljuc, 23.0, d.id, d))); check(k.jeClan(x.id)); od(skupaj)
+        preveri("odstranjena naprava v istem krogu ne potrdi vrnitve odjavljene (sredisce $sredisce)", !k.jeClan(x.id) && !k.jeClan("pc-star"))
+        preveri("polni in navadni clani ostanejo (sredisce $sredisce)", k.jeClan(poln.id) && k.jeClan(h.id))
+    }
+    val drzi = nov().od(clanDrug).od(krog(V("tv-x", drug.kljuc, 2.0, poln.id, poln)))
+    val prevzem = krog(V("tv-x", x.kljuc, 40.0, poln.id, poln)); drzi.od(prevzem.dropLast(1) + "," + pozno.substring(pozno.indexOf("\"umikiPrej\"")))
+    preveri("odstranjena naprava ne vzame imena veljavni", drzi.clan("tv-x")?.kljuc == drug.kljuc)
+    // Isti podpisnik je isto ime potrdil dvema napravama: vrnitev prve ostane (zaporedje 81-297).
+    val dvoje = nov().od(clanDrug).od(clanica).od(krog(V("tv-x", drug.kljuc, 150.0, poln.id, poln))).od(krog(V("tv-x", x.kljuc, 120.0, poln.id, poln)))
+    dvoje.od(odstranjen).od(samoUmik("umiki", x.id, "160", x)).od(krog(V(x.id, x.kljuc, 200.0, h.id, h)))
+    preveri("vrnitev velja, ceprav ima ime zdaj druga naprava", dvoje.jeClan(x.id))
     // Ponovljen krog stanja ne zapisuje znova (nas stari id, ki ga je podpisal navaden clan).
     var zapisov = 0
     val stevec = object : HubUsmerjevalnik.Shramba by PomniKrog() { override fun pisi(kljuc: String, vrednost: String) { zapisov++ } }

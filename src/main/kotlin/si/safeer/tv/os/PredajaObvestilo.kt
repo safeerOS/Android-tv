@@ -37,6 +37,15 @@ object PredajaObvestilo {
     private const val PASICA_MS = 60_000L
 
     private var pasica: View? = null
+    val vidna: Boolean get() = pasica != null
+    /** Vidna pasica odpira dostop: druga je ne sme zamenjati, ker bi OK, namenjen prvi, potrdil drugo. */
+    private var vidnaPrevidna = false
+    /** Pasice, ki so prisle medtem (besedilo -> prikaz); pridejo na vrsto, ko se previdna zapre. */
+    private val odlozene = LinkedHashMap<String, () -> Unit>()
+    private const val NAJVEC_ODLOZENIH = 4
+
+    /** Pasica se je zaprla ([potekla] = po minuti brez odgovora); zaslon lahko pokaze naslednje vprasanje. */
+    var obZaprtju: ((potekla: Boolean) -> Unit)? = null
 
     fun besedilo(ctx: Context, po: Predaja.Ponujeno): String =
         ctx.getString(R.string.os_predaja_ponudba, po.odIme, po.skladba.naslov, cas(po.polozajMs))
@@ -50,9 +59,15 @@ object PredajaObvestilo {
     /**
      * Tiha pasica na dnu zaslona [a] z dvema gumboma (isti videz za ponudbo predaje in za novo razlicico):
      * [naDa] ob prvem gumbu, [naNe] ob drugem ali tipki Nazaj; sama se umakne po minuti. Vrne false, ce zaslon nima okna.
+     * [previdno]: odlocitev odpre dostop, zato je besedilo celo in izbran gumb na televizorju drugi (Zavrni).
      */
-    fun pasicaSplosna(a: Activity, besedilo: String, daNapis: String, neNapis: String, naDa: () -> Unit, naNe: () -> Unit): Boolean {
-        umakniPasico()
+    fun pasicaSplosna(a: Activity, besedilo: String, daNapis: String, neNapis: String, naDa: () -> Unit, naNe: () -> Unit, previdno: Boolean = false): Boolean {
+        if (vidna && vidnaPrevidna) {
+            if (besedilo !in odlozene && odlozene.size >= NAJVEC_ODLOZENIH) return false
+            odlozene[besedilo] = { if (!a.isFinishing) pasicaSplosna(a, besedilo, daNapis, neNapis, naDa, naNe, previdno) }
+            return true
+        }
+        zapriPasico(false)
         val koren = a.window?.decorView as? FrameLayout ?: return false
         val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), a.resources.displayMetrics).toInt() }
         val prikazano = SystemClock.uptimeMillis()
@@ -74,7 +89,7 @@ object PredajaObvestilo {
         val sirok = a.resources.configuration.smallestScreenWidthDp >= 600
         val sprejmi = gumb(daNapis) { umakniPasico(); naDa() }
         val zavrni = gumb(neNapis) { umakniPasico(); naNe() }
-        val napis = TextView(a).apply { text = besedilo; textSize = 15f; setTextColor(a.osBarva(R.color.os_besedilo)); maxLines = 3 }
+        val napis = TextView(a).apply { text = besedilo; textSize = 15f; setTextColor(a.osBarva(R.color.os_besedilo)); if (!previdno) maxLines = 3 }
         val vsebina = LinearLayout(a).apply {
             orientation = if (sirok) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -93,23 +108,39 @@ object PredajaObvestilo {
                     addView(zavrni)
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
-            tag = sprejmi
+            tag = if (previdno) zavrni else sprejmi
         }
         val p = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         val rob = dp(if (sirok) 48 else 12)
         p.setMargins(rob, 0, rob, dp(if (sirok) 32 else 72))
         koren.addView(vsebina, p)
         pasica = vsebina
+        vidnaPrevidna = previdno
         // Brez dotika (televizor) OK sprejme, Nazaj ali Zavrni umakne; na telefonu se gumba tapneta.
         if (!a.packageManager.hasSystemFeature("android.hardware.touchscreen")) vsebina.post { (vsebina.tag as? View)?.requestFocus() }
-        vsebina.postDelayed({ if (pasica === vsebina) umakniPasico() }, PASICA_MS)
+        vsebina.postDelayed({ if (pasica === vsebina) umakniPasico(potekla = true) }, PASICA_MS)
         return true
     }
 
-    fun umakniPasico() {
+    fun umakniPasico(potekla: Boolean = false) {
+        val okno = pasica?.parent as? View
+        // Odlozena pride na vrsto pred tistim, kar ob zaprtju objavi zaslon; iz vrste gre sele ob prikazu.
+        okno?.post {
+            val kljuc = odlozene.keys.firstOrNull()
+            if (!vidna && kljuc != null) odlozene.remove(kljuc)?.invoke()
+        }
+        zapriPasico(potekla)
+    }
+
+    /** Zaslon gre v ozadje: odlozene pasice so vezane nanj, ponudbe in prosnje pa cakajo pri sebi. */
+    fun pozabiOdlozene() = odlozene.clear()
+
+    private fun zapriPasico(potekla: Boolean) {
         val v = pasica ?: return
         pasica = null
+        vidnaPrevidna = false
         (v.parent as? FrameLayout)?.removeView(v)
+        obZaprtju?.invoke(potekla)
     }
 
     /** Sprejmi: Medijski center ponudbo prevzame (nadaljuje pri isti sekundi, video odpre predvajalnik). */

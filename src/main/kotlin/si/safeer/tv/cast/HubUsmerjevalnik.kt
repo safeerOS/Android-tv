@@ -509,6 +509,35 @@ class HubUsmerjevalnik(
         }
     }
 
+    /** Vrnitve, o katerih to sredisce ne odloca; po naprava in podpisnik najnovejsa. Dobijo jih tudi naprave, ki se povezejo pozneje. */
+    private val vrnitve = LinkedHashMap<String, KrogZaupanja.Clan>()
+    /** Kljuc podpisnika -> kdaj smo v zadnji minuti posredovali njegove vrnitve. */
+    private val posredovano = HashMap<String, ArrayList<Long>>()
+
+    /**
+     * Predlagana ali potrjena vrnitev, ki je tu ne sprejmemo: vsaka naprava jo presodi po svojem polnem dostopu. Svoj tip sporocila:
+     * iz trust.update bi jo starejse razlicice in naprave, ki odstranitve ne poznajo, sprejele brez potrditve (Linux 27. 12. 2026).
+     */
+    fun posredujVrnitve(vnosi: List<KrogZaupanja.Clan>) {
+        val novi = synchronized(kljucnica) {
+            vnosi.filter { v ->
+                val k = KrogZaupanja.idIzKljuca(v.kljuc) + "|" + (krog.clanZaId(v.dodal)?.kljuc ?: return@filter false)
+                if ((vrnitve[k]?.dodano ?: 0.0) >= v.dodano || !krog.vrnitevVelja(v)) return@filter false
+                // Meja na podpisnika: en clan ne sme drugim izriniti potrditev ne zasuti naprav s sporocili.
+                val podpisnik = k.substringAfter('|')
+                val casi = posredovano.getOrPut(podpisnik) { ArrayList() }.also { c -> c.removeAll { ura() - it > 60_000L } }
+                if (casi.size >= NAJVEC_VRNITEV) return@filter false
+                casi.add(ura())
+                vrnitve.remove(k); vrnitve[k] = v
+                vrnitve.keys.filter { it.endsWith("|$podpisnik") }.let { nj -> for (s in nj.take(maxOf(0, nj.size - NAJVEC_VRNITEV))) vrnitve.remove(s) }
+                true
+            }
+        }
+        if (novi.isEmpty()) return
+        val s = ovojnica("trust.proposal").surovo("payload", KrogZaupanja.krogIz(novi)).toString()
+        for (p in register.povezanePovezave()) if (p !is Namestnik) posljiVarno(p, s)
+    }
+
     private fun sporociloKroga(): String = ovojnica("trust.update").surovo("payload", krog.json()).toString()
 
     /** Hub sam je clan kroga: krmilnik vpise njegov kljuc ob zagonu. */
@@ -1459,10 +1488,12 @@ class HubUsmerjevalnik(
             }
             krog.zdruzi("""{"v":1,"clani":{},"umiki":$lastni}""", preveriPodpise = true)
         }
+        // Preostalih imen naprave, ki je odhod podpisala sama, sredisce ne podpise: drugje bi bil njegov podpis odstranitev, ne odhod.
+        val umaknil = kljuc?.takeIf { krog.odslaSama(it) }?.let { KrogZaupanja.idIzKljuca(it) } ?: lastniId
         for (id in idji) {
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
             val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId && !krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001), odjava = true) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
+            if (id != lastniId && !krog.umakni(id, umaknil, maxOf(KrogZaupanja.zdaj(), dodano + 0.001), odjava = true) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
@@ -1786,6 +1817,10 @@ class HubUsmerjevalnik(
             if (register.najdi(idPovezave(od)) == null) return potrditev(id, "rejected", "Naprava ni prijavljena.", "trust", "ni_prijavljena")
             val tovor = sporocilo.surovo("payload") ?: return potrditev(id, "rejected", "Manjka krog.", "trust", "manjka_krog")
             if (krog.zdruziImena(tovor)) { objaviNaprave(); naSpremembeNaprav?.invoke() }
+            // Uporabnik je na tej napravi potrdil vrnitev odstranjene naprave: sicer bi potrditev ostala samo pri njej.
+            // Samo svojo: ob vsaki povezavi pride cel krog, tuji vnosi v njem niso potrditve te naprave.
+            val poslal = krog.clanZaId(idPovezave(od).orEmpty())?.kljuc
+            posredujVrnitve(krog.zdruziVrnitve(tovor) { it == lastniId || sosedJamci(it) }.filter { poslal != null && krog.clanZaId(it.dodal)?.kljuc == poslal })
             return potrditev(id, "accepted", null, "trust")
         }
 
@@ -1904,6 +1939,8 @@ class HubUsmerjevalnik(
         naSpremembeNaprav?.invoke()
         // Krog zaupanja dobi vsaka naprava ob prijavi, da ga ima tudi takrat, ko hub ugasne.
         if (krog.stevilo() > 0) posljiVarno(od, sporociloKroga())
+        for (v in synchronized(kljucnica) { vrnitve.values.toList() }) if (krog.vrnitevVelja(v))
+            posljiVarno(od, ovojnica("trust.proposal").surovo("payload", KrogZaupanja.krogIz(listOf(v))).toString())
         // Safeer Chat: sporocila, ki so cakala, da se naprava spet poveze.
         dostaviCakajociKlepet(deviceId, od)
         if (register.najdi(deviceId)?.zmoznosti?.contains(ZMOZNOST_KLEPET) == true)
@@ -2986,8 +3023,11 @@ class HubUsmerjevalnik(
         /** Izziv za prijavo s podpisom velja minuto: dovolj za en krog po omrezju, premalo za zbiranje. */
         internal const val IZZIV_VELJA_MS = 60_000L
 
+        /** Cakajoce vrnitve enega podpisnika in koliko jih posredujemo v minuti. */
+        private const val NAJVEC_VRNITEV = 16
+
         /** Sistemska sporocila posilja samo sredisce svojim napravam: ne naprava in ne sosed prek mesh.route. */
-        internal val SISTEMSKI_TIPI = setOf("cast.devices", "cast.devices.delta", "trust.update", "pair.code",
+        internal val SISTEMSKI_TIPI = setOf("cast.devices", "cast.devices.delta", "trust.update", "trust.proposal", "pair.code",
             "pair.invite.ok", "pair.done", "cast.pong")
         private val CAST_POSREDOVANJE = setOf("cast.url", "cast.media", "cast.control")
         private val SYNC_POSREDOVANJE = setOf("sync.request", "sync.data", "sync.status")

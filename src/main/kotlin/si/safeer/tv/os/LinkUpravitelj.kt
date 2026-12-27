@@ -25,6 +25,9 @@ class LinkUpravitelj private constructor(private val app: Application) : LinkOdj
             return if (deli.size >= 2) deli[0] + "-" + deli[1] else id
         }
         /** Ena povezava v Link za ves proces brskalnika (domaci zaslon, datoteke, predvajalnik). */
+        /** Uporabnik je napravo seznanil na strani Safeer Linka ali s QR: nacin brez Linka (tudi po odjavi) ne velja vec. */
+        fun poSeznanitvi(context: Context) { if (Nacin.jeKrajevni(context)) pridobi(context).vklopiLink() }
+
         fun pridobi(context: Context): LinkUpravitelj = primerek ?: synchronized(this) {
             primerek ?: LinkUpravitelj(context.applicationContext as Application).also { primerek = it }
         }
@@ -157,8 +160,10 @@ class LinkUpravitelj private constructor(private val app: Application) : LinkOdj
         if (prosimZaPoverilnice) return
         prosimZaPoverilnice = true
         javi(false, "povezujem")
+        val oznaka = si.safeer.tv.cast.KrogNaprave.oznakaOdjave(app)
         Sorodnik.zahtevaj(app, dovoliZagon = Nacin.jeLink(app), prezriHost = zacasnoDoma) { p ->
             prosimZaPoverilnice = false
+            if (si.safeer.tv.cast.KrogNaprave.oznakaOdjave(app) != oznaka) return@zahtevaj      // odjava med cakanjem
             if (p == null) { javi(false, if (Nacin.linkZeTece()) "ni" else "ni_linka"); return@zahtevaj }
             Identiteta.shrani(app, p)
             if (tece) odjemalec.zazeni(p)

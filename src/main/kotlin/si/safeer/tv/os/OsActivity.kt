@@ -153,6 +153,15 @@ open class OsActivity : Activity() {
         // Prosnja za poln dostop (ozji krog): tiha pasica Dovoli / Zavrni; caka, dokler uporabnik ne odloci ali ne poteče.
         KrogProsnja.prikaz = { c -> runOnUiThread { if (!isFinishing) pokaziKrogProsnjo(c) } }
         KrogProsnja.cakajoca()?.let { pokaziKrogProsnjo(it) }
+        KrogVrnitev.prikaz = { runOnUiThread { if (!isFinishing) { vrnitevPotekla = false; pokaziKrogVrnitev() } } }
+        // Druge pasice ne prekrije (OK, namenjen njej, bi odprl dostop); na vrsto pride, ko se zapre. Neodgovorjena caka na naslednji prihod.
+        vrnitevPotekla = false
+        PredajaObvestilo.obZaprtju = { potekla ->
+            if (potekla && vrnitevVidna) vrnitevPotekla = true
+            vrnitevVidna = false
+            window?.decorView?.post { if (!isFinishing && KrogVrnitev.prikaz != null) pokaziKrogVrnitev() }
+        }
+        pokaziKrogVrnitev()
         // Naloga 42 C: novo sporocilo je tiho opozorilo cez ta zaslon (ne vzame fokusa, ne ustavi predvajanja). Del
         // novega zaganjalnika (beta): s starim ostane vse kot prej.
         KlepetLinka.prikaz = if (!ZaganjalnikBeta.vklopljen(this)) null
@@ -220,15 +229,29 @@ open class OsActivity : Activity() {
     }
 
     private fun pokaziKrogProsnjo(c: KrogProsnja.Cakajoca) {
-        PredajaObvestilo.pasicaSplosna(this, getString(R.string.os_krog_prosnja, c.ime), getString(R.string.os_krog_dovoli),
-            getString(R.string.os_krog_zavrni), { KrogProsnja.dovoli(this, c) }, { KrogProsnja.zavrni(c) })
+        PredajaObvestilo.pasicaSplosna(this, getString(R.string.os_krog_prosnja, si.safeer.tv.link.KrogVrnitevPravila.cistoIme(c.ime)), getString(R.string.os_krog_dovoli),
+            getString(R.string.os_krog_zavrni), { KrogProsnja.dovoli(this, c) }, { KrogProsnja.zavrni(c) }, previdno = true)
+    }
+
+    private var vrnitevVidna = false
+    private var vrnitevPotekla = false
+
+    /** Odstranjeno napravo je vrnila naprava brez polnega dostopa: velja sele, ko to potrdi uporabnik tukaj. */
+    private fun pokaziKrogVrnitev() {
+        if (vrnitevPotekla || PredajaObvestilo.vidna) return
+        val p = KrogVrnitev.cakajoca(this) ?: return
+        PredajaObvestilo.pasicaSplosna(this, getString(R.string.os_krog_vrnitev, KrogVrnitev.imePredlagatelja(this, p), KrogVrnitev.opisNaprave(this, p)), getString(R.string.os_krog_dovoli),
+            getString(R.string.os_krog_zavrni), { KrogVrnitev.dovoli(this, p) }, { KrogVrnitev.zavrni(this, p) }, previdno = true).also { vrnitevVidna = it }
     }
 
     override fun onPause() {
         koda.ustavi()
         palica.ustavi()
+        PredajaObvestilo.obZaprtju = null
+        PredajaObvestilo.pozabiOdlozene()
         if (Predaja.prikaz != null) { Predaja.prikaz = null; PredajaObvestilo.umakniPasico() }
         KrogProsnja.prikaz = null
+        KrogVrnitev.prikaz = null
         KlepetLinka.prikaz = null
         SporociloPasica.umakniZdaj()
         super.onPause()

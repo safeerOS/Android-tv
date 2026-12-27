@@ -36,6 +36,9 @@ object KrogNaprave {
     fun obUmikuNaprav(ime: String, odziv: (Context, Set<String>) -> Unit) { umikPoslusalci[ime] = odziv }
     private val umikPoslusalci = java.util.concurrent.ConcurrentHashMap<String, (Context, Set<String>) -> Unit>()
 
+    /** Predlagane vrnitve odstranjenih naprav, ki cakajo na potrditev uporabnika (KrogZaupanja.obPredlogu). */
+    @Volatile var obPredloguVrnitve: ((Context, List<KrogZaupanja.Clan>) -> Unit)? = null
+
     @Synchronized
     fun krog(context: Context): KrogZaupanja =
         krog ?: KrogZaupanja(Shramba(context.applicationContext)).also { k ->
@@ -61,6 +64,7 @@ object KrogNaprave {
                 try { DostopShramba.pozabi(app, idji) } catch (_: Throwable) { }
                 for (odziv in umikPoslusalci.values) try { odziv(app, idji) } catch (_: Throwable) { }
             }
+            k.obPredlogu = { p -> HubKrmilnik.usmerjevalnik?.posredujVrnitve(p); obPredloguVrnitve?.invoke(app, p) }
             krog = k
         }
 
@@ -115,12 +119,61 @@ object KrogNaprave {
 
     /**
      * Zdruzi krog, ki ga je poslal hub (trust.update ali odgovor na prijavo). Pregled 10. 11. 2026 (A): umaknjene
-     * naprave ne vrne vnos brez podpisa veljavnega clana (KrogZaupanja.zdruzi, varujUmike).
+     * naprave ne vrne vnos brez podpisa veljavnega clana (KrogZaupanja.zdruzi, varujUmike). [oznaka]: [oznakaOdjave] ob zacetku
+     * povezave ali prijave; po poznejsi odjavi krog z nje ne velja vec.
      */
-    fun sprejmi(context: Context, json: String?): Boolean {
+    fun sprejmi(context: Context, json: String?, oznaka: Long): Boolean {
         if (json.isNullOrBlank()) return false
-        return krog(context).zdruzi(json, varujUmike = true, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })
+        return krog(context).zdruzi(json, varujUmike = true, oznaka = oznaka, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })
     }
+
+    /** Predlagana vrnitev odstranjene naprave s sredisca (trust.proposal). */
+    fun sprejmiPredlog(context: Context, json: String?, oznaka: Long) {
+        if (!json.isNullOrBlank()) krog(context).sprejmiPredlog(json, oznaka) { imaPolnDostop(context, it) }
+    }
+
+    fun oznakaOdjave(context: Context): Long = krog(context).oznakaOdjave
+
+    /**
+     * »Pozabi to napravo« (lastnik 12. 10. 2026): naprava pozabi vse, s katerimi je bila povezana, in jim zapre dostop; sredisce izve za
+     * odhod z njenim podpisom. Najprej pozabi tu, nato javi: brez omrezja je odjava tu vseeno popolna. [gotovo] (glavna nit): ali je
+     * sredisce odhod sprejelo. Sprejemnik aplikacije ustavi klicatelj PRED tem.
+     */
+    fun pozabiNapravo(context: Context, gotovo: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val hub = prefs.getString("hub_url", "").orEmpty()
+        val zeton = prefs.getString("control_token", "").orEmpty()
+        val odtis = prefs.getString(HubTls.KEY_HUB_FP, "").orEmpty()
+        HubPairing.prekini()
+        val k = krog(app)
+        val umiki = try { k.umikiOdhoda() } catch (_: Throwable) { "{}" }
+        try { HubKrmilnik.ustavi(app, zapomni = false) } catch (_: Throwable) { }     // sredisce te naprave hrani zetone drugih
+        k.pozabi()
+        pocistiPovezavo(app)
+        app.getSharedPreferences("safeer_krog_vrnitve", Context.MODE_PRIVATE).edit().clear().commit()      // id-ji zavrnjenih naprav
+        HubPairing.odidi(hub, zeton, odtis, umiki, gotovo)
+    }
+
+    /**
+     * Edina pot za zapis poverilnic po omrezju: [oznaka] je [oznakaOdjave] ob ZACETKU opravila. Po odjavi se ne zapise nic;
+     * odjava med zapisom zapisano pobrise.
+     */
+    fun zapisiPovezavo(context: Context, oznaka: Long, zapis: android.content.SharedPreferences.Editor.() -> Unit): Boolean {
+        if (oznakaOdjave(context) != oznaka) return false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply(zapis).apply()
+        if (oznakaOdjave(context) == oznaka) return true
+        pocistiPovezavo(context)
+        return false
+    }
+
+    internal fun pocistiPovezavo(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply { for (kljuc in KLJUCI_ODJAVE) remove(kljuc) }.commit()
+    }
+
+    /** Vse, kar pove, s kom je bila naprava povezana, ali jo povezuje nazaj. */
+    private val KLJUCI_ODJAVE = listOf("control_token", "hub_url", "hub_ticket_path", "hub_last_seen", HubTls.KEY_HUB_FP, "seznanitve",
+        "cast_naprave", "cast_vzdevki", "cast_klepet_vrsta", "mesh_znani", "izvoljeni_hub_url", "izvoljeni_hub_fp", "izvoljeni_hub_id")
 
     /** Ali je [id] seznanjen s srediscem te naprave ali mu je uporabnik tu kaj odprl. */
     private fun imaPravice(context: Context, id: String): Boolean = HubKrmilnik.usmerjevalnik?.jeZaseden(id) == true || imaDostop(context, id)

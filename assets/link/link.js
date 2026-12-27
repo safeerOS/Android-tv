@@ -134,6 +134,7 @@
       pozabiNapravo: "Pozabi to napravo",
       pozabiPotrdi: "Res? Dotakni se še enkrat — ta naprava se bo odklopila.",
       pozabljeno: "Naprava je odklopljena. Znova jo lahko povežeš kadar koli.",
+      pozabljenoTu: "Naprava je odklopljena, drugih pa ni bilo mogoče obvestiti. Odstrani jo še na eni od njih.",
       sinhronizacija: "Sinhronizacija",
       syncOpis: "Zaznamki potujejo med tvojimi napravami prek domačega Safeer Linka. Nič ne gre v oblak.",
       mapeNaslov: "Datoteke za televizor",
@@ -254,6 +255,7 @@
       pozabiNapravo: "Forget this device",
       pozabiPotrdi: "Sure? Tap once more — this device will be disconnected.",
       pozabljeno: "The device is disconnected. You can connect it again any time.",
+      pozabljenoTu: "The device is disconnected, but the others could not be notified. Remove it on one of them too.",
       sinhronizacija: "Sync",
       syncOpis: "Your bookmarks travel between your devices through your home Safeer Link. Nothing goes to the cloud.",
       mapeNaslov: "Files for the TV",
@@ -374,6 +376,7 @@
       pozabiNapravo: "Dieses Gerät vergessen",
       pozabiPotrdi: "Sicher? Tippe noch einmal — dieses Gerät wird getrennt.",
       pozabljeno: "Das Gerät ist getrennt. Du kannst es jederzeit wieder verbinden.",
+      pozabljenoTu: "Das Gerät ist getrennt, die anderen konnten aber nicht benachrichtigt werden. Entferne es auch auf einem davon.",
       sinhronizacija: "Synchronisierung",
       syncOpis: "Deine Lesezeichen wandern über deinen Safeer Link zu Hause zwischen deinen Geräten. Nichts geht in die Cloud.",
       mapeNaslov: "Dateien für den Fernseher",
@@ -494,6 +497,7 @@
       pozabiNapravo: "Olvidar este dispositivo",
       pozabiPotrdi: "¿Seguro? Toca una vez más: este dispositivo se desconectará.",
       pozabljeno: "El dispositivo está desconectado. Puedes volver a conectarlo cuando quieras.",
+      pozabljenoTu: "El dispositivo está desconectado, pero no se pudo avisar a los demás. Elimínalo también en uno de ellos.",
       sinhronizacija: "Sincronización",
       syncOpis: "Tus marcadores viajan entre tus dispositivos a través de tu Safeer Link de casa. Nada va a la nube.",
       mapeNaslov: "Archivos para el televisor",
@@ -614,6 +618,7 @@
       pozabiNapravo: "Oublier cet appareil",
       pozabiPotrdi: "Sûr ? Appuie encore une fois — cet appareil sera déconnecté.",
       pozabljeno: "L\'appareil est déconnecté. Tu peux le reconnecter quand tu veux.",
+      pozabljenoTu: "L\'appareil est déconnecté, mais les autres n\'ont pas pu être prévenus. Supprime-le aussi sur l\'un d\'eux.",
       sinhronizacija: "Synchronisation",
       syncOpis: "Tes favoris circulent entre tes appareils via ton Safeer Link à la maison. Rien ne part vers le cloud.",
       mapeNaslov: "Fichiers pour le téléviseur",
@@ -734,6 +739,7 @@
       pozabiNapravo: "Dimentica questo dispositivo",
       pozabiPotrdi: "Sicuro? Tocca ancora una volta: questo dispositivo verrà scollegato.",
       pozabljeno: "Il dispositivo è scollegato. Puoi ricollegarlo quando vuoi.",
+      pozabljenoTu: "Il dispositivo è scollegato, ma non è stato possibile avvisare gli altri. Rimuovilo anche su uno di essi.",
       sinhronizacija: "Sincronizzazione",
       syncOpis: "I tuoi preferiti viaggiano tra i tuoi dispositivi attraverso il Safeer Link di casa. Niente finisce nel cloud.",
       mapeNaslov: "File per il televisore",
@@ -1984,7 +1990,7 @@
         var kam = stanje.prejemnik ? prijaznoIme(stanje.prejemnik) : t("televizor");
         besedilo("opombaCast", t("poslanoNa", { ime: kam }));
       } else if (vrsta === "pozabljeno") {
-        besedilo("opombaPozabi", t("pozabljeno"));
+        besedilo("opombaPozabi", t(podatki === false ? "pozabljenoTu" : "pozabljeno"));
         stanje.seznanjen = false;
         stanje.povezan = false;
         narisiVse();

@@ -2294,6 +2294,36 @@ private fun preizkusOdhodaIzPrihodnosti() {
     }
 }
 
+/** »Pozabi to napravo«: naprava pozabi krog, zapoznela sporocila ga ne vrnejo, po novi seznanitvi pa spet velja (lastnik 12. 10. 2026). */
+private fun preizkusPozabiNapravo() {
+    println("- pozabi to napravo")
+    val jaz = parKljucev(); val tv = parKljucev(); val jazKljuc = b64(jaz.public.encoded); val tvKljuc = b64(tv.public.encoded)
+    val jazId = KrogZaupanja.idIzKljuca(jazKljuc); val tvId = KrogZaupanja.idIzKljuca(tvKljuc)
+    val shramba = LazniPomnilnik()
+    fun nov() = KrogZaupanja(shramba).also { it.lastniKljuc = jazKljuc; it.podpisnik = { b -> podpisi(jaz, b) } }
+    val sredisce = KrogZaupanja().also { it.lastniKljuc = tvKljuc; it.podpisnik = { b -> podpisi(tv, b) } }
+    for (c in listOf(KrogZaupanja.Clan(tvId, tvKljuc, "Dnevna soba", "tv", 1.0, tvId), KrogZaupanja.Clan(jazId, jazKljuc, "Tel", "phone", 1.0, tvId))) sredisce.dodaj(c)
+    val k = nov(); var odvzeti = emptySet<String>(); k.obUmiku = { odvzeti = it }
+    val prej = k.oznakaOdjave
+    k.zdruzi(sredisce.json(), varujUmike = true, oznaka = prej); k.zabeleziStik(listOf(tvId))
+    preveri("pred odjavo naprava pozna sredisce", k.jeClan(tvId))
+    val odhod = k.umikiOdhoda()
+    k.pozabi()
+    preveri("po odjavi naprava ne pozna nikogar", k.clani().isEmpty() && k.clanZaId(tvId) == null)
+    preveri("po odjavi v shrambi ni ne id-ja, ne kljuca, ne imena druge naprave", shramba.vsebina.values.none { tvId in it || tvKljuc in it || "Dnevna soba" in it })
+    preveri("odvzamejo se dovoljenja vseh naprav", tvId in odvzeti)
+    k.zdruzi(sredisce.json(), varujUmike = true, oznaka = prej)
+    k.sprejmiPredlog(sredisce.json(), prej) { true }
+    preveri("zapoznel krog s povezave pred odjavo ne velja", k.clani().isEmpty())
+    val zagon = nov()
+    preveri("odjava prezivi ponovni zagon", zagon.clani().isEmpty() && zagon.oznakaOdjave == k.oznakaOdjave && k.oznakaOdjave != prej)
+    sredisce.zdruzi("""{"v":1,"clani":{},"umiki":$odhod}""", preveriPodpise = true)
+    preveri("sredisce odhod sprejme, ni pa odstranitev", !sredisce.jeClan(jazId) && !sredisce.jeOdstranjena(jazId))
+    sredisce.dodaj(KrogZaupanja.Clan(jazId, jazKljuc, "Tel", "phone", KrogZaupanja.zdaj() + 1.0, tvId))
+    k.zdruzi(sredisce.json(), varujUmike = true, oznaka = k.oznakaOdjave)
+    preveri("nova seznanitev napravo spet poveze", k.jeClan(tvId) && k.jeClan(jazId) && sredisce.jeClan(jazId))
+}
+
 /** Odhod velja na drugih napravah s podpisom naprave, ki odhaja; sredisce tam nima nujno polnega dostopa (lastnik 27. 12. 2026). */
 private fun preizkusPodpisanegaOdhoda() {
     println("- odhod s podpisom naprave")
@@ -2319,6 +2349,7 @@ private fun preizkusPodpisanegaOdhoda() {
         sosed.zdruzi(u.krog.json(), preveriPodpise = true, porok = { it == hubId })
         preveri("sredisce s polnim dostopom napravo odstrani (podpisan $podpisan)", !sosed.jeClan(pcId) && !sosed.jeClan("$pcId-os"))
         preveri("odjava ni odstranitev (podpisan $podpisan)", !u.krog.jeOdstranjena(pcId) && !u.krog.jeOdstranjena("$pcId-os"))
+        if (podpisan) preveri("podpisan odhod tudi na tretji napravi ni odstranitev", !sosed.jeOdstranjena(pcId) && !sosed.jeOdstranjena("$pcId-os"))
     }
     // Sredisce pozna se en id naprave, ki ga ona sama ne: podpise ga samo, naprava pa zato ni odstranjena.
     val shramba = LazniPomnilnik(); val u = usmerjevalnik(shramba); u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
@@ -2329,6 +2360,14 @@ private fun preizkusPodpisanegaOdhoda() {
     u.odidi(pcId, JsonLahki.objekt(odhaja.umikiOdhoda()))
     for ((kdaj, k) in listOf("takoj" to u.krog, "po zagonu" to usmerjevalnik(shramba).krog)) for (id in listOf(pcId, "$pcId-os", "pc-stari"))
         preveri("odjava z nepopolnim seznamom ni odstranitev ($kdaj, $id)", !k.jeClan(id) && k.jeUmaknjen(id) && !k.jeOdstranjena(id))
+    // Tretja naprava, ki srediscu priznava poln dostop: odhod ostane odhod, tudi za id-je, ki jih naprava, ki odhaja, ne pozna.
+    val tretja = KrogZaupanja(); for (c in clani) tretja.dodaj(c)
+    tretja.dodaj(KrogZaupanja.Clan("pc-stari", pcKljuc, "PC", "linux", 1.0, hubId))
+    tretja.zdruzi(u.krog.json(), preveriPodpise = true, porok = { it == hubId })
+    for (id in listOf(pcId, "$pcId-os", "pc-stari")) {
+        preveri("nepopoln odhod: naprava na tretji napravi ni vec clanica ($id)", !tretja.jeClan(id))
+        preveri("nepopoln odhod na tretji napravi ni odstranitev ($id)", !tretja.jeOdstranjena(id))
+    }
 }
 
 private fun preizkusDvojnePovezave() {
@@ -2442,6 +2481,74 @@ private fun preizkusDnevnika() {
     SafeerLog.napaka("Preizkus", "ne sme vreci")
     SafeerLog.izhod = prej
     preveri("dnevnik ne vrze, tudi ko izhod odpove", true)
+}
+
+/** Potrdi odjemalec, ne sredisce: vrnitev mora priti do sredisca in do drugih naprav (pregled 27. 12. 2026). */
+private fun preizkusVrnitveCezSredisce() {
+    println("\nVrnitev odstranjene naprave cez sredisce")
+    for (zaupa in listOf(true, false)) {
+        val (hub, telefon, tretji, clanH, x) = List(5) { parKljucev() }
+        fun k(p: java.security.KeyPair) = b64(p.public.encoded)
+        fun id(p: java.security.KeyPair) = KrogZaupanja.idIzKljuca(k(p))
+        fun vnos(kdo: java.security.KeyPair, ob: Double, p: java.security.KeyPair) = KrogZaupanja.Clan(id(p), k(p), "N", "tv", ob, id(kdo), 0.0,
+            podpisi(kdo, KrogZaupanja.podatkiClana(id(p), k(p), "tv", ob, id(kdo))))
+        fun umik(ob: Double) = """{"v":1,"clani":{},"umiki":{"${id(x)}":{"umaknjeno":$ob,"umaknil":"${id(telefon)}","podpis":"${podpisi(telefon, KrogZaupanja.podatkiUmika(id(x), ob, id(telefon)))}"}}}"""
+        val zdaj = KrogZaupanja.zdaj(); val zacetek = """{"v":1,"clani":{""" + listOf(hub, telefon, tretji, clanH, x).joinToString(",") {
+            """"${id(it)}":{"kljuc":"${k(it)}","ime":"N","platforma":"tv","dodano":5.0,"dodal":"${id(telefon)}","podpis":"${podpisi(telefon, KrogZaupanja.podatkiClana(id(it), k(it), "tv", 5.0, id(telefon)))}"}""" } + """},"umiki":{}}"""
+        fun KrogZaupanja.osnova(p: java.security.KeyPair) = also { it.zdruzi(zacetek); it.lastniKljuc = k(p); it.podpisnik = { b -> podpisi(p, b) }
+            it.zdruzi(umik(zdaj - 100), preveriPodpise = true, porok = { i -> i == id(telefon) }); check(it.jeOdstranjena(id(x))) }
+        val u = usmerjevalnik(); u.krog.osnova(hub); u.vpisiLastniKljuc(id(hub), "Hub", k(hub), "tv"); u.sosedJamci = { zaupa && it == id(telefon) }
+        u.krog.obPredlogu = { u.posredujVrnitve(it) }
+        val kt = KrogZaupanja().osnova(telefon); val k3 = KrogZaupanja().osnova(tretji)
+        val vt = Lazni(); val v3 = Lazni(); val predlogi = ArrayList<KrogZaupanja.Clan>(); kt.obPredlogu = { predlogi += it }
+        u.obdelaj(vt, registracija(id(telefon), "sender")); u.obdelaj(v3, registracija(id(tretji), "sender"))
+        val vsa = ArrayList<String>()
+        fun dostavi(o: Lazni, kr: KrogZaupanja) { vsa += o.prejeto; for (s in o.prejeto.toList()) if (tip(s) == "trust.proposal")
+            kr.sprejmiPredlog(JsonLahki.objekt(s)!!.surovo("payload")!!) { it == id(telefon) } else if (tip(s) == "trust.update")
+            kr.zdruzi(JsonLahki.objekt(s)!!.surovo("payload")!!, varujUmike = true, porok = { it == id(telefon) }); o.pocisti() }
+        dostavi(vt, kt); dostavi(v3, k3); predlogi.clear()
+        // Sosednje sredisce prinese predlog navadnega clana; sredisce ga zavrne.
+        val n = vnos(clanH, Math.round((zdaj - 50) * 1000) / 1000.0, x)
+        u.krog.zdruzi("""{"v":1,"clani":{"${n.id}":{"kljuc":"${n.kljuc}","ime":"N","platforma":"tv","dodano":${"%.3f".format(java.util.Locale.ROOT, n.dodano)},"dodal":"${n.dodal}","podpis":"${n.podpis}"}},"umiki":{}}""", preveriPodpise = true, porok = { it == id(telefon) && zaupa })
+        val pozni = Lazni(); u.obdelaj(pozni, registracija(id(clanH), "sender"))
+        dostavi(vt, kt); dostavi(v3, k3)
+        preveri("odjemalec izve za predlog, ki ga sredisce zavrne (zaupa $zaupa)", predlogi.any { it.kljuc == k(x) } && !kt.jeClan(id(x)) && !k3.jeClan(id(x)) && !u.krog.jeClan(id(x)))
+        preveri("predlog dobi tudi naprava, ki se poveze pozneje (zaupa $zaupa)", pozni.prejeto.any { tip(it) == "trust.proposal" && n.podpis.take(40) in it })
+        preveri("predlog ne gre v trust.update, ki bi ga starejsa naprava sprejela", (vsa + pozni.prejeto).none { tip(it) == "trust.update" && n.podpis.take(40) in it })
+        val nevedna = KrogZaupanja().also { it.dodaj(vnos(telefon, 5.0, clanH)) }
+        for (s in pozni.prejeto) if (tip(s) == "trust.proposal") nevedna.sprejmiPredlog(JsonLahki.objekt(s)!!.surovo("payload")!!) { true }
+        preveri("naprava, ki odstranitve ne pozna, iz predloga ne sprejme nicesar", !nevedna.jeClan(id(x)) && nevedna.jeClan(id(clanH)))
+        preveri("telefon potrdi", predlogi.isNotEmpty() && kt.potrdiVrnitev(predlogi[0].copy(ime = "Televizor lastnika")))
+        u.obdelaj(vt, """{"id":"p1","type":"trust.names","payload":${kt.json()}}""")
+        dostavi(v3, k3)
+        preveriEnako("potrditev pride do tretje naprave (zaupa $zaupa)", true, k3.jeClan(id(x)))
+        preveriEnako("ime vrnjene naprave je iz kroga, ne iz predloga", "N", kt.clan(id(x))?.ime)
+        preveriEnako("sredisce jo prizna samo, ce potrjevalcu zaupa", zaupa, u.krog.jeClan(id(x)))
+        v3.pocisti()
+        u.obdelaj(pozni, """{"id":"p3","type":"trust.proposal","target":"${id(tretji)}","payload":${KrogZaupanja.krogIz(listOf(n))}}""")
+        preveri("naprava predloga ne poslje drugi mimo sredisca", v3.prejeto.none { tip(it) == "trust.proposal" })
+        // Tuja potrditev (cel krog ob vsaki povezavi) ni potrditev posiljatelja; en podpisnik drugih ne izrine.
+        v3.pocisti(); val tuja = vnos(telefon, Math.round((zdaj + 5) * 1000) / 1000.0, tretji)
+        u.obdelaj(pozni, """{"id":"p4","type":"trust.names","payload":${KrogZaupanja.krogIz(listOf(tuja))}}""")
+        preveri("vnosa, ki ga posiljatelj ni podpisal, sredisce ne posreduje", v3.prejeto.none { tip(it) == "trust.proposal" })
+        for (i in 1..50) u.obdelaj(pozni, """{"id":"z$i","type":"trust.names","payload":${KrogZaupanja.krogIz(listOf(vnos(clanH, Math.round((zdaj + 10) * 1000 + i) / 1000.0, tretji)))}}""")
+        preveri("50 sporocil istega clana ne da 50 razposiljanj", v3.prejeto.count { tip(it) == "trust.proposal" } in 1..16)
+        val kasna = Lazni(); u.obdelaj(kasna, registracija("${id(tretji)}-os", "sender"))
+        if (!zaupa) preveri("potrditev telefona ostane za pozne naprave", kasna.prejeto.any { tip(it) == "trust.proposal" && "\"dodal\":\"${id(telefon)}\"" in it })
+        // Telefon napravo znova odstrani: stara potrditev je ne sme obuditi pri napravi s praznim krogom.
+        u.krog.zdruzi(umik(KrogZaupanja.zdaj() + 1), preveriPodpise = true, porok = { i -> i == id(telefon) })
+        for (pozna in listOf(true, false)) {
+            val v = Lazni(); u.obdelaj(v, registracija("${id(tretji)}-k$pozna", "sender")); val prazna = KrogZaupanja()
+            preveri("presezene potrditve sredisce novi napravi ne poslje (zaupa $zaupa)", v.prejeto.none { tip(it) == "trust.proposal" && "\"${id(x)}\":" in it })
+            for (s in v.prejeto.toList()) { val t = JsonLahki.objekt(s)!!.surovo("payload").orEmpty()
+                if (tip(s) == "trust.update") prazna.zdruzi(t, varujUmike = true, porok = { pozna && it == id(telefon) })
+                if (tip(s) == "trust.proposal") prazna.sprejmiPredlog(t) { pozna && it == id(telefon) } }
+            preveri("znova odstranjena naprava pri novi napravi ni clanica (zaupa $zaupa, nova zaupa $pozna)", prazna.jeClan(id(tretji)) && !prazna.jeClan(id(x)))
+        }
+        val pred = u.krog.stevilo(); val tujec = parKljucev(); val nov = vnos(telefon, zdaj, tujec)
+        u.obdelaj(vt, """{"id":"p2","type":"trust.names","payload":${KrogZaupanja().also { it.dodaj(nov) }.json()}}""")
+        preveri("nova naprava po tej poti ne vstopi", u.krog.stevilo() == pred && v3.prejeto.none { id(tujec) in it })
+    }
 }
 
 private fun preizkusImenVKrogu() {
@@ -2820,12 +2927,14 @@ fun main() {
     preizkusImenaSoseda()
     preizkusVarovalke()
     preizkusPodpisanegaOdhoda()
+    preizkusPozabiNapravo()
     preizkusOdhodaIzPrihodnosti()
     preizkusPonovnegaVpisa()
     preizkusDvojnePovezave()
     preizkusIdentitete()
     preizkusDnevnika()
     preizkusImenVKrogu()
+    preizkusVrnitveCezSredisce()
     preizkusPredajeInGatewaya()
     preizkusSeznanitveBrezReleja()
     println()

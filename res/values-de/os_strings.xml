@@ -828,4 +828,6 @@
     <string name="os_krog_odobreno">%1$s hat dir vollen Zugriff gewährt.</string>
     <string name="os_krog_dovoljeno">Voller Zugriff für %1$s erlaubt.</string>
     <string name="os_krog_odgovor_ni">%1$s konnte nicht benachrichtigt werden; frage dort erneut.</string>
+    <string name="os_krog_vrnitev">%1$s möchte das entfernte Gerät %2$s wieder zu Safeer Link hinzufügen. Wenn du es erlaubst, erhält es auch vollen Zugriff auf Geräte, die diesem vertrauen.</string>
+    <string name="os_krog_vrnjena">Erlaubt: %1$s. Das Gerät ist überall wieder verbunden, wo dieses Gerät vollen Zugriff hat.</string>
 </resources>

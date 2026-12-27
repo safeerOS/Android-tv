@@ -40,6 +40,34 @@ private fun vnos(id: String, kljuc: String, dodano: Double, dodal: String, podpi
 private fun zmoznosti(zapis: Map<String, Set<DostopPravila.Zmoznost>>, krog: KrogZaupanja, jedro: String): Set<DostopPravila.Zmoznost> =
     DostopPravila.veljavne(zapis[jedro] ?: emptySet(), krog.jeUmaknjen(jedro))
 
+/** Linux 27. 12. 2026: star nezaokrozen vpis z uro, ki prehiteva - po umiku enega imena drugo ime iste naprave ne sme ostati clan. */
+private fun drugoImeGreZUmikom() {
+    val nakljucje = java.util.Random(7); var ostalo = 0
+    repeat(300) {
+        val n = par(); val k = javni(n); val jedro = KrogZaupanja.idIzKljuca(k)
+        val t = KrogZaupanja.zdaj() + 100 + nakljucje.nextDouble()
+        val krog = KrogZaupanja()
+        krog.zdruzi(vnos("$jedro-control", k, t, "hub")); krog.zdruzi(vnos("$jedro-os", k, t, "hub"))
+        krog.umakni("$jedro-control", "hub")
+        if (krog.jeClan("$jedro-os")) ostalo++
+    }
+    preveri("po umiku enega imena drugo ime iste naprave ni clan (ostalo $ostalo od 300)", ostalo == 0)
+}
+
+/** Varnostni pregled 27. 12. 2026: po odstranitvi clan z vnosom istega kljuca ne sme prepisati imena, ki ga uporabnik vidi v vprasanju. */
+private fun imeOdstranjeneOstane() {
+    val s = par(); val n = par(); val k = javni(n); val idS = KrogZaupanja.idIzKljuca(javni(s)); val id = KrogZaupanja.idIzKljuca(k)
+    val krog = KrogZaupanja()
+    krog.zdruzi(vnos(idS, javni(s), 1.0, idS, s))
+    krog.zdruzi(vnos(id, k, 100.0, idS, s))
+    krog.lastniKljuc = javni(s); krog.podpisnik = { podpis(s, it) }
+    check(krog.umakni(id, idS, 200.0))
+    val tuje = vnos(id, k, 100.0, "hub").replace("\"Naprava\"", "\"Tuje\",\"imenovano\":${KrogZaupanja.zdaj()}")
+    krog.zdruzi(tuje, varujUmike = true, porok = { it == idS })
+    val p = KrogZaupanja.Clan(id, k, "x", "linux", KrogZaupanja.zdaj(), "hub")
+    preveri("odstranjene naprave vnos clana ne preimenuje", krog.znanaNaprava(p)?.ime == "Naprava")
+}
+
 private class Oder {
     val sredisce = par()
     val naprava = par()
@@ -169,7 +197,7 @@ private fun krogSamoOdSredisca(izvorna: String) {
     preveri("umaknjena jedra: samo umaknjena", DostopPravila.umaknjenaJedra(listOf("a", "b", "c")) { it == "b" } == setOf("b"))
     if (izvorna.isEmpty()) return
     fun vir(pot: String) = java.io.File(izvorna, pot).readText()
-    preveri("KrogNaprave.sprejmi varuje umike", vir("si/safeer/tv/cast/KrogNaprave.kt").contains("zdruzi(json, varujUmike = true, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })"))
+    preveri("KrogNaprave.sprejmi varuje umike", vir("si/safeer/tv/cast/KrogNaprave.kt").contains("zdruzi(json, varujUmike = true, oznaka = oznaka, zaseden = { imaPravice(context, it) }, porok = { imaPolnDostop(context, it) })"))
     preveri("Dostop ob spremembi kroga zbrise zapis umaknjenih",
         vir("si/safeer/tv/cast/DostopShramba.kt").contains("KrogNaprave.obSpremembiKroga(\"dostop\") { c -> pocistiUmaknjene(c) }"))
     for (pot in listOf("si/safeer/tv/cast/CastReceiverService.kt", "si/safeer/tv/os/LinkOdjemalec.kt"))
@@ -281,5 +309,7 @@ fun main(args: Array<String>) {
     porostvoPoPodpisu()
     casInUmikPopravki()
     krogSamoOdSredisca(args.firstOrNull().orEmpty())
+    drugoImeGreZUmikom()
+    imeOdstranjeneOstane()
     println("KrogUmikTest: OK ($preverb preverb)")
 }

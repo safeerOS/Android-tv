@@ -297,6 +297,7 @@ class CastReceiverService : Service() {
         if (!isRunning) return
         // Nov rod povezave: prejsnjo zapremo, njeni pozni klici (padec, zaprtje) nic vec ne spremenijo.
         val moj = ++rod
+        oznakaOdjave = KrogNaprave.oznakaOdjave(this)      // pred zetonom in podpisom
         webSocket?.cancel()
         webSocket = null
         // Kosi tokov, ki so bili na poti po stari povezavi, so izgubljeni: tokovi se koncajo, odjemalec odpre nove.
@@ -392,7 +393,7 @@ class CastReceiverService : Service() {
                 .put("alias", deviceId).put("name", deviceName).put("platform", HubKrmilnik.platforma(this))
             klic("/cast/trust/alias", telo2) { koda2, odgovor ->
                 if (koda2 != 200) { Log.i(TAG, "Aliasa v krogu ni bilo mogoce vpisati ($koda2)."); naprej(false); return@klic }
-                try { JSONObject(odgovor).optJSONObject("ring")?.let { KrogNaprave.sprejmi(this, it.toString()) } } catch (e: Throwable) { SafeerLog.napaka("Sprejemnik", "krog iz prijave ni shranjen", e) }
+                try { JSONObject(odgovor).optJSONObject("ring")?.let { KrogNaprave.sprejmi(this, it.toString(), oznakaOdjave) } } catch (e: Throwable) { SafeerLog.napaka("Sprejemnik", "krog iz prijave ni shranjen", e) }
                 Log.i(TAG, "Id $deviceId vpisan v krog kot alias id-ja $znani.")
                 naprej(true)
             }
@@ -468,7 +469,7 @@ class CastReceiverService : Service() {
                     Log.w(TAG, "Hub podpisa ni sprejel ($koda2); z zetonom.")
                     zVstopnico(wsUrl, controlToken(), naprej); return@klic
                 }
-                j2.optJSONObject("ring")?.let { KrogNaprave.sprejmi(this, it.toString()) }
+                j2.optJSONObject("ring")?.let { KrogNaprave.sprejmi(this, it.toString(), oznakaOdjave) }
                 shraniSejo(j2.optString("session_token"))
                 Log.i(TAG, "Prijava s podpisom kljuca naprave.")
                 val locilo = if (wsUrl.contains("?")) "&" else "?"
@@ -487,7 +488,7 @@ class CastReceiverService : Service() {
         if (seja.isBlank() || (HubKrmilnik.izvoljeniHub(this) == null && HubTls.pripetiOdtis(this) == null)) return
         val trenutni = controlToken().orEmpty()
         if (trenutni.isNotBlank() && !trenutni.startsWith("saf_seja_")) return
-        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_CONTROL_TOKEN, seja).apply()
+        KrogNaprave.zapisiPovezavo(this, oznakaOdjave) { putString(KEY_CONTROL_TOKEN, seja) }
     }
 
     /** Zeton za Safeer Control; nastavi se ob seznanitvi televizorja. */
@@ -497,6 +498,8 @@ class CastReceiverService : Service() {
     /** Rod trenutne povezave; povecan ob vsakem connectToHub. */
     @Volatile
     private var rod = 0
+    /** KrogNaprave.oznakaOdjave ob zacetku te povezave; po odjavi se storitev ustavi in povezave ne zacne vec. */
+    @Volatile private var oznakaOdjave = 0L
 
     private fun odpriPovezavo(naslov: String, moj: Int) {
         if (!isRunning || moj != rod) return
@@ -982,15 +985,15 @@ class CastReceiverService : Service() {
                 return
             }
 
-            if (type == "trust.update") {
+            if (type == "trust.update" || type == "trust.proposal") {
                 // Krog zaupanja s sredisca: hranimo ga sami (kot Safeer OS v os/LinkOdjemalec), da ta program kljuce
                 // naprav pozna tudi, kadar tece sam. Brez kljuca naprave v krogu z njo ni zascite od naprave do naprave.
                 // Pregled 10. 11. 2026 (A): samo od sredisca (brez posiljatelja), ne po mesh.route od sosednjega.
                 if (!KrogZaupanja.krogOdSredisca(if (json.isNull("sender")) null else json.optString("sender"))) {
-                    Log.i(TAG, "Zavrnjeno: trust.update s posiljateljem ni od sredisca.")
+                    Log.i(TAG, "Zavrnjeno: $type s posiljateljem ni od sredisca.")
                     return
                 }
-                json.optJSONObject("payload")?.let { KrogNaprave.sprejmi(this, it.toString()) }
+                json.optJSONObject("payload")?.let { if (type == "trust.proposal") KrogNaprave.sprejmiPredlog(this, it.toString(), oznakaOdjave) else KrogNaprave.sprejmi(this, it.toString(), oznakaOdjave) }
                 return
             }
             if (type.startsWith("internet.") && internetGateway?.obdelaj(json) == true) return

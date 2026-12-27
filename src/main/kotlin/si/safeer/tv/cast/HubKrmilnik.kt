@@ -438,6 +438,7 @@ object HubKrmilnik {
     }
 
     fun izvolitev(app: Context) {
+        val oznaka = KrogNaprave.oznakaOdjave(app)
         // Po zagonu: sosede iz prejsnjega teka poklicemo takoj, tudi ce imajo manjsi id, in brez cakanja na oglase
         // mDNS (do 4 s) - sosed za nas ponovni zagon ne ve in bi nas nasel sele v svojem naslednjem krogu iskanja.
         usmerjevalnik?.let { u ->
@@ -485,13 +486,14 @@ object HubKrmilnik {
                 return@poisciVse
             }
             Log.i(TAG, "Izvolitev: umikam se hubu ${umik.id} (prioriteta ${umik.prioriteta} > ${jaz.prioriteta}) na ${umik.naslov}.")
-            umakniSe(app, umik)
+            umakniSe(app, umik, oznaka)
         }
     }
 
     /** Ugasne lastni hub in televizor priklopi na izvoljenega kot odjemalca (prijava s podpisom, zaupanje po krogu). */
     @Synchronized
-    private fun umakniSe(app: Context, hub: IzvolitevHuba.Kandidat) {
+    private fun umakniSe(app: Context, hub: IzvolitevHuba.Kandidat, oznaka: Long) {
+        if (KrogNaprave.oznakaOdjave(app) != oznaka) return      // odjava med iskanjem: ne povezemo nazaj
         ustavi(app, zapomni = false)
         Seznanitve.zapomniTrenutno(app)
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

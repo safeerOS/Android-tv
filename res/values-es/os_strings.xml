@@ -828,4 +828,6 @@
     <string name="os_krog_odobreno">%1$s te ha concedido acceso completo.</string>
     <string name="os_krog_dovoljeno">Acceso completo permitido para %1$s.</string>
     <string name="os_krog_odgovor_ni">No se pudo avisar a %1$s; vuelve a pedirlo desde allí.</string>
+    <string name="os_krog_vrnitev">%1$s quiere devolver a Safeer Link el dispositivo eliminado %2$s. Si lo permites, también tendrá acceso completo a los dispositivos que confían en este.</string>
+    <string name="os_krog_vrnjena">Permitido: %1$s. Vuelve a estar conectado donde este dispositivo tiene acceso completo.</string>
 </resources>

@@ -155,6 +155,8 @@ trap 'rm -rf "$OUT"' EXIT
     "$TEST_DIR/SkriteAplikacijePravilaTest.kt" \
     "$SRC/si/safeer/tv/link/KrogProsnjaPravila.kt" \
     "$TEST_DIR/KrogProsnjaPravilaTest.kt" \
+    "$SRC/si/safeer/tv/link/KrogVrnitevPravila.kt" \
+    "$TEST_DIR/KrogVrnitevPravilaTest.kt" \
     "$SRC/si/safeer/tv/os/YouTubeNarocnine.kt" \
     "$TEST_DIR/YouTubeNarocnineTest.kt" \
     "$SRC/si/safeer/tv/os/YoutubeKanalVrsta.kt" \
@@ -447,6 +449,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.EpizodePravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.AplikacijePredpomnilnikTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.SkriteAplikacijePravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.KrogProsnjaPravilaTestKt
+java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.link.KrogVrnitevPravilaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" YouTubeNarocnineTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" YoutubeKanalVrstaTestKt
 java -cp "$OUT/os.jar:$OKHTTP_LIBS" UradniPosnetekTestKt

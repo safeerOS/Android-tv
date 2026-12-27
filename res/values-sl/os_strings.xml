@@ -833,4 +833,6 @@
     <string name="os_krog_odobreno">%1$s ti je odobrila poln dostop.</string>
     <string name="os_krog_dovoljeno">Poln dostop za %1$s je dovoljen.</string>
     <string name="os_krog_odgovor_ni">Naprave %1$s ni bilo mogoče obvestiti; prosi znova od tam.</string>
+    <string name="os_krog_vrnitev">%1$s želi v Safeer Link vrniti odstranjeno napravo %2$s. Če dovoliš, dobi tudi poln dostop do naprav, ki zaupajo tej.</string>
+    <string name="os_krog_vrnjena">Dovoljeno: %1$s. Spet je povezana povsod, kjer ima ta naprava poln dostop.</string>
 </resources>

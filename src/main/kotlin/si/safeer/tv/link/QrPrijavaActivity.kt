@@ -153,6 +153,7 @@ class QrPrijavaActivity : Activity() {
             try { cakam.dismiss() } catch (_: Throwable) { }
             if (isFinishing) return@pridruziSQr
             if (uspelo) {
+                if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") si.safeer.tv.os.LinkUpravitelj.poSeznanitvi(this)
                 try { si.safeer.tv.cast.CastReceiverService.start(this) } catch (_: Throwable) { }
                 sporocilo(b("pridruzena"), b("naslovPridruzi"))
             } else sporocilo(when (razlog) {

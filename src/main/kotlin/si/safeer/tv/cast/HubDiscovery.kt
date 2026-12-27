@@ -262,6 +262,7 @@ object HubDiscovery {
         }
 
         var listener: NsdManager.DiscoveryListener? = null
+        val oznaka = KrogNaprave.oznakaOdjave(app)      // odjava med iskanjem: najdenega ne zapisemo
 
         fun zakljuci(naslov: String?) {
             if (!koncano.compareAndSet(false, true)) return
@@ -325,6 +326,7 @@ object HubDiscovery {
                         Log.i(TAG, "Drug Hub zunaj kroga zaupanja; ostanemo pri svojem.")
                         return@preveriHub
                     }
+                    if (KrogNaprave.oznakaOdjave(app) != oznaka) { zakljuci(null); return@preveriHub }
                     val ur = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                     if (preklop) {
                         Seznanitve.zapomniTrenutno(app)
@@ -349,6 +351,7 @@ object HubDiscovery {
                         .putString(KEY_HUB_TICKET_PATH, ticketPot)
                         .putLong(KEY_HUB_SEEN, System.currentTimeMillis())
                         .apply()
+                    if (KrogNaprave.oznakaOdjave(app) != oznaka) KrogNaprave.pocistiPovezavo(app)      // odjava med zapisom
                     zakljuci(naslov)
                 }
             }

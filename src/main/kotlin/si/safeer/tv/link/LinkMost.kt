@@ -150,26 +150,28 @@ class LinkMost(
     }
 
     /**
-     * Odklopi TO napravo od Safeer Linka: pozabi zeton in naslov.
-     *
-     * Namenoma ne posegamo v druge naprave -- to je odlocitev za napravo, ki jo ima
-     * uporabnik v roki. Ostale se odstrani v Safeer Controlu.
+     * Odjavi TO napravo iz Safeer Linka ([si.safeer.tv.cast.KrogNaprave.pozabiNapravo]). Drugih naprav ne odstranjuje:
+     * to uporabnik naredi v Safeer Controlu. Odgovor strani pove, ali je sredisce za odhod izvedelo.
      */
     @JavascriptInterface
     fun pozabiNapravo() {
-        try {
-            nastavitve().edit()
-                .remove("control_token")
-                .remove("hub_url")
-                .remove("hub_ticket_path")
-                .remove("hub_last_seen")
-                .remove(si.safeer.tv.cast.HubTls.KEY_HUB_FP)
-                .remove("seznanitve")
-                .apply()
-        } catch (e: Throwable) {
-            android.util.Log.w(TAG, "Nastavitev ni bilo mogoce pocistiti: ${e.message}")
+        dejavnost.runOnUiThread {
+            try { dejavnost.stopService(android.content.Intent(dejavnost, CastReceiverService::class.java)) } catch (_: Throwable) { }
+            // Safeer OS v isti aplikaciji bi se sicer sam povezal nazaj; nova seznanitev Link spet vklopi.
+            if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") try {
+                si.safeer.tv.os.Identiteta.pozabi(dejavnost)
+                si.safeer.tv.os.Host.domov(dejavnost)          // naslov in zeton oddaljenega sredisca
+                si.safeer.tv.os.LinkUpravitelj.pridobi(dejavnost).krajevniNacin()
+            } catch (e: Throwable) { android.util.Log.w(TAG, "Safeer OS ob odjavi: ${e.javaClass.simpleName}") }
+            Thread {
+                try {
+                    si.safeer.tv.cast.KrogNaprave.pozabiNapravo(dejavnost) { sporoceno -> odziv("pozabljeno", sporoceno) }
+                } catch (e: Throwable) {
+                    android.util.Log.w(TAG, "Odjava ni uspela: ${e.message}")
+                    napaka("odjava_ni_uspela", "Odjava ni uspela: ${e.message}")
+                }
+            }.start()
         }
-        odziv("pozabljeno", true)
     }
 
     /** Kako se ta naprava predstavi v Safeer Linku (televizor, tablica ...). */
@@ -266,6 +268,7 @@ class LinkMost(
     private fun seznanitevKoncana(uspelo: Boolean) {
         odziv("seznanitev", uspelo)
         if (uspelo) {
+            if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") dejavnost.runOnUiThread { si.safeer.tv.os.LinkUpravitelj.poSeznanitvi(dejavnost) }
             // Sprejemnik lahko zdaj stece: televizor je od tu naprej dosegljiv.
             try {
                 CastReceiverService.start(

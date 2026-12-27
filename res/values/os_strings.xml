@@ -833,4 +833,6 @@
     <string name="os_krog_dovoljeno">Full access allowed for %1$s.</string>
     <string name="os_krog_odgovor_ni">%1$s could not be notified; ask again from there.</string>
     <string name="os_trgovina_ime" translatable="false">Safeer Store</string>
+    <string name="os_krog_vrnitev">%1$s wants to bring the removed device %2$s back to Safeer Link. If you allow it, it also gets full access to devices that trust this one.</string>
+    <string name="os_krog_vrnjena">Allowed: %1$s. It is back wherever this device has full access.</string>
 </resources>

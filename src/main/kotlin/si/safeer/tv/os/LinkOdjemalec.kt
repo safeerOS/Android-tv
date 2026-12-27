@@ -214,6 +214,7 @@ class LinkOdjemalec(private val context: Context) {
     private fun klic(pot: String, telo: JSONObject?, zeton: String?, naprej: (Int, String) -> Unit) {
         val p = poverilnice ?: return
         val k = odjemalec ?: return
+        val oznaka = KrogNaprave.oznakaOdjave(context)
         val z = Request.Builder().url(osnovaHttp(naslovHuba(p)) + pot)
         if (zeton != null) z.addHeader("X-Safeer-Token", zeton)
         z.post((telo?.toString() ?: "").toRequestBody("application/json".toMediaTypeOrNull()))
@@ -224,7 +225,7 @@ class LinkOdjemalec(private val context: Context) {
                     val odgovor = it.body?.string().orEmpty()
                     // Sredisce nima virov za to napravo (ni_virov): uporabnik izve, katera naprava; poskus se ponovi sam.
                     if (it.code == 503) javiBrezVirov(odgovor)
-                    naprej(it.code, odgovor)
+                    if (KrogNaprave.oznakaOdjave(context) == oznaka) naprej(it.code, odgovor)      // pozen odgovor po odjavi ne velja
                 }
             }
         })
@@ -238,6 +239,7 @@ class LinkOdjemalec(private val context: Context) {
     private fun povezi() {
         val p = poverilnice ?: return
         if (!tece) return
+        oznakaOdjave = KrogNaprave.oznakaOdjave(context)       // pred podpisom: po poznejsi odjavi krog s te povezave ne velja
         // S podpisom tudi, ce je nas kljuc v krogu pod starim id-jem: hub nov id sam vpise kot alias.
         if (KrogNaprave.lahkoSPodpisom(context, idNaprave)) poveziSPodpisom(p) else poveziZZetonom(p)
     }
@@ -259,7 +261,7 @@ class LinkOdjemalec(private val context: Context) {
                 val j = try { JSONObject(telo2) } catch (_: Throwable) { JSONObject() }
                 val vstopnica = j.optString("ticket")
                 if (koda2 != 200 || vstopnica.isBlank()) { poveziZZetonom(p); return@klic }
-                j.optJSONObject("ring")?.let { KrogNaprave.sprejmi(context, it.toString()) }
+                j.optJSONObject("ring")?.let { KrogNaprave.sprejmi(context, it.toString(), oznakaOdjave) }
                 sejniZeton = j.optString("session_token", "")
                 Log.i(TAG, "Prijava s podpisom kljuca naprave.")
                 odpriZVstopnico(p, vstopnica)
@@ -301,7 +303,7 @@ class LinkOdjemalec(private val context: Context) {
             if (koda == 409) vpisZavrnjen = p.zeton
             if (koda != 200) { Log.i(TAG, "Sredisce kroga zaupanja ne pozna ($koda)."); return@klic }
             val ring = try { JSONObject(odgovor).optJSONObject("ring") } catch (_: Throwable) { null }
-            if (KrogNaprave.sprejmi(context, ring?.toString())) Log.i(TAG, "Kljuc naprave vpisan v krog zaupanja.")
+            if (KrogNaprave.sprejmi(context, ring?.toString(), oznakaOdjave)) Log.i(TAG, "Kljuc naprave vpisan v krog zaupanja.")
         }
     }
 
@@ -349,6 +351,7 @@ class LinkOdjemalec(private val context: Context) {
                         .put("capabilities", JSONArray(listOf("url", "text", KlepetLinka.ZMOZNOST, KlepetLinka.ZMOZNOST_IZBRIS, si.safeer.tv.cast.E2e.ZMOZNOST,
                             si.safeer.tv.cast.SeznamSprememb.ZMOZNOST)))))
                 webSocket.send(prijava.toString())
+                ponudiKrog()             // potrditev vrnitve, narejena brez povezave
                 javiStanje(true, "")
             }
 
@@ -465,7 +468,7 @@ class LinkOdjemalec(private val context: Context) {
      * samo imena clanov, ki jih ze pozna z istim kljucem, in jih razposlje vsem. Prazno ime po tej poti ne gre.
      */
     private fun preimenujPrekoKroga(id: String, ime: String): Boolean {
-        val w = ws ?: run { Log.w(TAG, "Preimenovanje prek kroga: ni povezave s srediscem."); return false }
+        if (ws == null) { Log.w(TAG, "Preimenovanje prek kroga: ni povezave s srediscem."); return false }
         val cisto = ime.trim()
         if (cisto.isEmpty()) return false
         val krog = KrogNaprave.krog(context)
@@ -473,11 +476,14 @@ class LinkOdjemalec(private val context: Context) {
         Log.i(TAG, "Preimenovanje prek kroga: ${clan.id} in sorodniki.")
         val zdaj = si.safeer.tv.cast.KrogZaupanja.zdaj()
         krog.clani().filter { it.kljuc == clan.kljuc }.forEach { krog.preimenuj(it.id, cisto, maxOf(zdaj, it.imenovano + 0.001)) }
-        return try {
-            w.send(JSONObject().put("id", UUID.randomUUID().toString()).put("type", "trust.names")
-                .put("payload", JSONObject(krog.json())).toString())
-        } catch (_: Throwable) { false }
+        return ponudiKrog()
     }
+
+    /** Srediscu ponudi imena in potrjene vrnitve iz nasega kroga (trust.names); brez povezave jih dobi ob naslednji prijavi. */
+    fun ponudiKrog(): Boolean = try {
+        ws?.send(JSONObject().put("id", UUID.randomUUID().toString()).put("type", "trust.names")
+            .put("payload", JSONObject(KrogNaprave.krog(context).json())).toString()) == true
+    } catch (_: Throwable) { false }
 
     private fun koncajUkaz(refId: String, izid: JSONObject?, napaka: String) {
         val c = cakajoci.remove(refId) ?: return
@@ -512,6 +518,7 @@ class LinkOdjemalec(private val context: Context) {
     }
 
     @Volatile private var generacija = 0
+    @Volatile private var oznakaOdjave = 0L
 
     /** Na releju: vsakih 5 min preverimo, ali je domaci hub spet v LAN; ce je, gremo domov. */
     private val nazajVLan: Runnable = Runnable {
@@ -644,14 +651,14 @@ class LinkOdjemalec(private val context: Context) {
                 try { ws?.send(JSONObject().put("id", UUID.randomUUID().toString()).put("type", "pair.reject")
                     .put("payload", JSONObject().put("pair_id", id)).toString()) } catch (_: Throwable) { }
             }
-            "trust.update" -> {
+            "trust.update", "trust.proposal" -> {
                 // Krog zaupanja s sredisca: hranimo ga sami, da prezivimo menjavo sredisca.
                 // Pregled 10. 11. 2026 (A): samo od sredisca (brez posiljatelja), ne po mesh.route od sosednjega.
                 if (!si.safeer.tv.cast.KrogZaupanja.krogOdSredisca(if (json.isNull("sender")) null else json.optString("sender"))) {
                     Log.i(TAG, "Zavrnjeno: trust.update s posiljateljem ni od sredisca.")
                     return
                 }
-                json.optJSONObject("payload")?.let { KrogNaprave.sprejmi(context, it.toString()) }
+                json.optJSONObject("payload")?.toString()?.let { if (json.optString("type") == "trust.proposal") KrogNaprave.sprejmiPredlog(context, it, oznakaOdjave) else KrogNaprave.sprejmi(context, it, oznakaOdjave) }
             }
         }
     }
