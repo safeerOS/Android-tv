@@ -159,7 +159,7 @@ class LinkMost(
             try { dejavnost.stopService(android.content.Intent(dejavnost, CastReceiverService::class.java)) } catch (_: Throwable) { }
             // Safeer OS v isti aplikaciji bi se sicer sam povezal nazaj; nova seznanitev Link spet vklopi.
             val oddaljeno = if (si.safeer.tv.BuildConfig.FLAVOR == "brskalnik") null else try {
-                si.safeer.tv.os.Host.poverilnice(dejavnost)?.let { Triple(it.url, it.zeton, it.odtis) }
+                si.safeer.tv.os.Host.poverilnice(dejavnost)?.let { Triple(it.hubUrl, it.zeton, it.odtis) }
             } catch (_: Throwable) { null }
             if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") try {
                 si.safeer.tv.os.Identiteta.pozabi(dejavnost)
