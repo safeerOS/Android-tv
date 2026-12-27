@@ -46,7 +46,12 @@ object KrogVrnitev {
         Thread {                                  // podpis in zapis ne smeta ustaviti zaslona
             val uspelo = KrogNaprave.krog(c).potrdiVrnitev(p)
             // Sredisce je lahko druga naprava: brez tega bi potrditev ostala samo tu. Brez povezave gre ob naslednji.
-            if (uspelo) odjemalec.ponudiKrog()
+            if (uspelo) {
+                odjemalec.ponudiKrog()
+                // Brskalnik in sprejemnik imata svojo povezavo s srediscem.
+                si.safeer.tv.cast.CastReceiverService.instance?.posljiSporocilo(org.json.JSONObject().put("id", java.util.UUID.randomUUID().toString())
+                    .put("type", "trust.names").put("payload", org.json.JSONObject(KrogNaprave.krog(c).json())))
+            }
             glavna.post { Toast.makeText(c, if (uspelo) c.getString(R.string.os_krog_vrnjena, opisNaprave(c, p)) else c.getString(R.string.os_krog_stara), Toast.LENGTH_LONG).show() }
         }.start()
     }

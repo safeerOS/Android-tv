@@ -72,12 +72,14 @@ class DomovTabletActivity : Activity(), LinkOdjemalec.Poslusalec {
         // ne kot obvestilo - to brez dovoljenja za obvestila sploh ne bi bilo vidno.
         si.safeer.tv.os.Predaja.prikaz = { po -> if (!isFinishing) si.safeer.tv.os.PredajaObvestilo.pasica(this, po) }
         si.safeer.tv.os.Predaja.cakajoca?.takeIf { it.velja() }?.let { si.safeer.tv.os.PredajaObvestilo.umakni(this); si.safeer.tv.os.PredajaObvestilo.pasica(this, it) }
+        si.safeer.tv.os.KrogPasice.pripni(this)
         si.safeer.tv.os.Posodobitve.ponudiCeJeCas(this)   // nova razlicica s safeer.si: tiha pasica, najvec enkrat na dan
         // Enkrat, ce manjka pomembno dovoljenje (prikaz cez druge aplikacije, obvestila) - stran Dovoljenja.
         si.safeer.tv.os.DovoljenjaActivity.ponudiObZagonu(this)
     }
 
     override fun onPause() {
+        si.safeer.tv.os.KrogPasice.odpni(this)
         if (si.safeer.tv.os.Predaja.prikaz != null) { si.safeer.tv.os.Predaja.prikaz = null; si.safeer.tv.os.PredajaObvestilo.umakniPasico() }
         super.onPause()
     }

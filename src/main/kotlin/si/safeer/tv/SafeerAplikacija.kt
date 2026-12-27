@@ -10,8 +10,8 @@ class SafeerAplikacija : Application() {
         si.safeer.tv.cast.Dostop.zapomniZnane(this)
         super.onCreate()
         si.safeer.tv.os.Samozaprtje.prijavi(this)
-        // Samo Safeer OS ima zaslon za vprasanje (OsActivity).
-        if (BuildConfig.FLAVOR in setOf("os", "tablica", "telefon")) si.safeer.tv.os.KrogVrnitev.zacni()
+        // Predvajalnik nima zaslona za vprasanje (KrogPasice).
+        if (BuildConfig.FLAVOR in setOf("os", "tablica", "telefon", "brskalnik")) si.safeer.tv.os.KrogVrnitev.zacni()
         LinkVticniki.jeRele = { gostitelj, vrata -> si.safeer.tv.link.GlobalLink.jeRele(gostitelj, vrata) }
         LinkVticniki.prekHuba = { metoda, pot, glave, vhod, izhod, poizvedba ->
             si.safeer.tv.link.DatotekeStreznik.prekHuba(metoda, pot, glave, vhod, izhod, poizvedba)

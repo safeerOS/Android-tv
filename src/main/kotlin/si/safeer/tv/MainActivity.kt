@@ -1196,6 +1196,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         nacinAplikacije?.let { zapomniMestoAplikacije(it) }
         si.safeer.tv.cast.CastReceiverService.krmilnikVOspredju = false
         si.safeer.tv.cast.HubKrmilnik.naPrijavoZaZaslon = null
+        si.safeer.tv.os.KrogPasice.odpni(this)
         if (!niOdhod) silenceBackgroundMedia("onPause")
         super.onPause()
     }
@@ -1217,6 +1218,7 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
         pokaziKodoZaSeznanitev()
         obravnavajCastNamero(intent)
         svezaDejavnost = false
+        si.safeer.tv.os.KrogPasice.pripni(this)
         si.safeer.tv.os.Posodobitve.ponudiCeJeCas(this)   // nova razlicica brskalnika s safeer.si: tiha pasica
         resumeBackgroundMedia()
         prevzemiOdGlasbe()
@@ -4278,6 +4280,8 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Pasica z vprasanjem ima fokus: puscice in OK so njene, ne kazalca na strani.
+        if (si.safeer.tv.os.PredajaObvestilo.imaFokus()) return super.dispatchKeyEvent(event)
         // Samo tipka OK sme dovoliti en sinteticni dotik (triggerNativeTap); puscice ne.
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in TIPKE_POTRDI) ChromiumEngineView.oznaciTipko()
         // Katerakoli tipka je vnos: stran sme nanj odgovoriti s skrivanjem vrstice (drsenje), oglas brez vnosa pa ne.
