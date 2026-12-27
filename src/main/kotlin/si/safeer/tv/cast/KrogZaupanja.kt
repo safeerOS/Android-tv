@@ -631,9 +631,10 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         fun smeVrniti(c: Clan) = Math.round(c.dodano * 1000) >= Math.round(zadnjiUmik(c.id, c.kljuc) * 1000) &&
             (sPravico(c) || potrjen(c) && !odprta(c))
         /** Vrnitev, ki smo jo videli pred umikom [u]: vrstni red ne odloca. */
-        fun vrnitevOstane(c: Clan): Boolean {
+        fun vrnitevOstane(c: Clan, u: Umik): Boolean {
             if (sPravico(c)) { priznaj(c); return true }
-            return c.dodano <= (vrnjeno[naprava(c.id)] ?: 0.0) + 0.0005 || potrjen(c) && !odprta(c)
+            return c.dodano <= (vrnjeno[if (jeIdIzKljuca(u.id)) naprava(u.id) else u.id] ?: 0.0) + 0.0005 ||     // vrnitev tistega, kar je umik odstranil
+                potrjen(c) && !odprta(c)
         }
         /** Nov umik velja za vse id-je naprave: novejsi sorodni vnos ostane samo, ce bi tudi sam veljal kot vrnitev. */
         fun znizajSorodne(u: Umik) {
@@ -642,7 +643,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             val n = naprava(u.id)
             val sorodni = clani.values.filter { it.dodano >= u.umaknjeno && idIzKljuca(it.kljuc) == n }
             for (c in sorodni) if (sPravico(c)) priznaj(c)          // najprej vrnitev s pravico: konca odstranitev za vse id-je
-            for (c in sorodni) if (!vrnitevOstane(c)) { clani[c.id] = c.copy(dodano = nizje(u.umaknjeno)); spremenjeno = true }
+            for (c in sorodni) if (!vrnitevOstane(c, u)) { clani[c.id] = c.copy(dodano = nizje(u.umaknjeno)); spremenjeno = true }
         }
         fun umikVelja(u: Umik): Boolean {
             if (!varujKljuce) return true       // nas shranjen krog
@@ -654,9 +655,9 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         }
         val zavrnjeni = HashMap<String, Double>()
         val zavrnjenaJedra = HashSet<String>()
-        /** Podpis preverimo samo, ce je naprava ze bila umaknjena: sicer dokaza nihce ne potrebuje. */
+        /** Tudi pred umikom: pozneje je podpisnik lahko ze zunaj kroga. Podpis vsakega vnosa preverimo enkrat. */
         fun dokaz(c: Clan) {
-            if (varujKljuce && c.dodal in polnDostop && dokazi[c.id]?.get(c.dodal)?.let { it.dodano >= c.dodano } != true && zadnjiUmik(c.id, c.kljuc) > 0.0 && sPravico(c)) { zapomniDokaz(c); stevciSpremenjeni = true }
+            if (varujKljuce && c.dodal in polnDostop && dokazi[c.id]?.get(c.dodal)?.let { it.dodano >= c.dodano } != true && sPravico(c)) { zapomniDokaz(c); stevciSpremenjeni = true }
         }
         /** Vnosi umaknjene naprave [id], preden jih umik zniza ali poznejsi vpis prekrije. */
         fun zajemi(id: String) { if (varujKljuce) for (c in clani.values) if (c.id == id || naprava(c.id) == naprava(id)) dokaz(c) }
@@ -686,7 +687,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                     if (zdajClan != null && clani.getValue(id).dodano >= ob) {
                         // Vrnitev vedno podpise drug clan: tak vnos umik ze razveljavi (pregled 17, M2). Umik, ki ga ze poznamo, sprejete
                         // vrnitve ne presoja znova; nov umik velja, ce je napravo vrnil nekdo brez pravice (vrstni red ne odloca).
-                        if (if (varujKljuce && (neznan || odstranitev)) vrnitevOstane(zdajClan) else potrjen(zdajClan)) continue
+                        if (if (varujKljuce && (neznan || odstranitev)) vrnitevOstane(zdajClan, u1) else potrjen(zdajClan)) continue
                         // Novejsi `dodano`, ki ga ni potrdil drug clan, si je lahko naprava izbrala sama: umik velja.
                         clani[id] = zdajClan.copy(dodano = nizje(ob))
                         spremenjeno = true
@@ -814,7 +815,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
                 if (!neznan && !odstranitev) return
                 spremenjeno = true; stevciSpremenjeni = true
                 if (varujKljuce) znizajSorodne(u)
-                val pade = varujKljuce && c != null && c.dodano >= ob && clani.getValue(id).dodano >= ob && !vrnitevOstane(c)
+                val pade = varujKljuce && c != null && c.dodano >= ob && clani.getValue(id).dodano >= ob && !vrnitevOstane(c, u)
                 if (pade) clani[id] = c!!.copy(dodano = nizje(ob))
                 if (varujKljuce) { if (neznan || pade || c != null && clani.getValue(id) != c) novi.add(u) }     // shranjen krog ob zagonu ni nov umik
             }

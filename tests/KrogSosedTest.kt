@@ -714,6 +714,14 @@ private fun starIdOdstranjen() {
         k.od(odhod).od(spet); check(k.clan(x.id)?.dodal == h.id); k.json()
     }
     preveri("dokaz o vrnitvi prezivi zagon in odhod podpisnika", krogi[0] == krogi[1] && JsonLahki.objekt(krogi[0])?.objekt("vrnitve")?.ima(x.id) == true)
+    // Vrnitev naprave ne vrne njenega odstranjenega starega imena, tudi ce vnos pride pred umikom (primerjava z Linuxom, seme 72).
+    val poznoIme = krog(V("tv-x", x.kljuc, 145.0, h.id, h))
+    for ((i, pot) in listOf(listOf(vrnitev, poznoIme, ime), listOf(vrnitev, ime, poznoIme), listOf(ime, poznoIme, vrnitev), listOf(poznoIme, vrnitev, ime), listOf(vrnitev, poznoIme, samoUmik("umikiPrej", "tv-x", "100", poln))).withIndex())
+        preveri("staro ime po vrnitvi naprave ostane odstranjeno (pot $i)", nov().also { k -> pot.forEach { j -> k.od(j) } }.let { it.jeClan(x.id) && !it.jeClan("tv-x") })
+    // Dokaz si zapomnimo tudi pred umikom: podpisnik odide, vnos prekrije navaden clan, sele nato pride odstranitev drugega.
+    val drugi = N(); val zgodnji = nov().od(krog(V(drugi.id, drugi.kljuc, 1.0, poln.id, poln))).od(vrnitev).od(odhod).od(spet)
+    zgodnji.zdruzi(samoUmik("umiki", x.id, "100", drugi), preveriPodpise = true, porok = { it == drugi.id })
+    preveri("dokaz, prejet pred umikom, gre naprej", JsonLahki.objekt(zgodnji.json())?.objekt("vrnitve")?.ima(x.id) == true)
     // Ponovljen krog stanja ne zapisuje znova (nas stari id, ki ga je podpisal navaden clan).
     var zapisov = 0
     val stevec = object : HubUsmerjevalnik.Shramba by PomniKrog() { override fun pisi(kljuc: String, vrednost: String) { zapisov++ } }
