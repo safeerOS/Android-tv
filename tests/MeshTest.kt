@@ -195,6 +195,20 @@ fun main() {
         a.obdelaj(ab, """{"type":"mesh.route","payload":{"to":"tv","msg":"{\"type\":\"pair.code\"}"}}""")
         preveriM("brez posiljatelja pair.code gre naprej", tv.zadnje("pair.code") != null)
     }
+    primer("mesh.trust po odjavi sredisca ne vrne kroga (pregled 27. 12. 2026)") {
+        fun poskus(odjavljen: Boolean): Boolean {
+            val a = hub("hub-a"); val b = hub("hub-b")
+            a.sosedJamci = { true }
+            val nova = KrogZaupanja.idIzKljuca(kljuc("nova"))
+            b.krog.dodaj(KrogZaupanja.Clan(nova, kljuc("nova"), "Nova", "linux", 1.0, nova))
+            if (odjavljen) a.krog.pozabi()
+            val (ab, _) = povezi(a, b)          // pozna povezava soseda na isto, ze odjavljeno sredisce
+            a.obdelaj(ab, """{"type":"mesh.trust","payload":${b.krog.json()}}""")
+            return a.krog.clan(nova) != null
+        }
+        preveriM("pred odjavo sosed clana doda", poskus(false))
+        preveriM("po odjavi ga ne doda", !poskus(true))
+    }
     primer("sosed samo s podpisano vstopnico clana") {
         val a = hub("hub-a")
         val v1 = a.izdajVstopnico("hub-x")

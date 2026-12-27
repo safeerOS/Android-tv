@@ -61,6 +61,16 @@ object DostopShramba {
     /** Naprave [jedra] je umik odvzel, a so morda ze spet v krogu ([KrogZaupanja.obUmiku]): zacnejo s praznim zapisom. */
     fun pozabi(ctx: Context, jedra: Set<String>) = pocisti(ctx, jedra)
 
+    /** Odjava te naprave: nobena naprava ne obdrzi dovoljenja ali privolitve. Podedovanje se ne ponovi. */
+    fun pozabiVse(ctx: Context) {
+        synchronized(this) {
+            prefs(ctx).edit().putString(KLJUC_NAPRAVE, "{}").putLong(KLJUC_PODEDOVANO, System.currentTimeMillis())
+                .remove(KLJUC_PRIVOLITEV_ZASLONA).remove(KLJUC_PRIVOLITEV_DATOTEK).remove("znani_ob_uvedbi").commit()
+            zapis = null
+        }
+        try { poCiscenju?.invoke() } catch (_: Throwable) { }
+    }
+
     private fun pocisti(ctx: Context, se: Set<String>) {
         val stevilo = synchronized(this) { odstraniUmaknjene(ctx, nalozen(ctx), prefs(ctx), se) }
         if (stevilo == 0) return

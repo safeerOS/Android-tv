@@ -158,6 +158,9 @@ class LinkMost(
         dejavnost.runOnUiThread {
             try { dejavnost.stopService(android.content.Intent(dejavnost, CastReceiverService::class.java)) } catch (_: Throwable) { }
             // Safeer OS v isti aplikaciji bi se sicer sam povezal nazaj; nova seznanitev Link spet vklopi.
+            val oddaljeno = if (si.safeer.tv.BuildConfig.FLAVOR == "brskalnik") null else try {
+                si.safeer.tv.os.Host.poverilnice(dejavnost)?.let { Triple(it.url, it.zeton, it.odtis) }
+            } catch (_: Throwable) { null }
             if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") try {
                 si.safeer.tv.os.Identiteta.pozabi(dejavnost)
                 si.safeer.tv.os.Host.domov(dejavnost)          // naslov in zeton oddaljenega sredisca
@@ -165,7 +168,12 @@ class LinkMost(
             } catch (e: Throwable) { android.util.Log.w(TAG, "Safeer OS ob odjavi: ${e.javaClass.simpleName}") }
             Thread {
                 try {
-                    si.safeer.tv.cast.KrogNaprave.pozabiNapravo(dejavnost) { sporoceno -> odziv("pozabljeno", sporoceno) }
+                    si.safeer.tv.cast.KrogNaprave.pozabiNapravo(dejavnost, oddaljeno) { sporoceno -> odziv("pozabljeno", sporoceno) }
+                    // Odgovor, ki je prisel med prvim brisanjem in povecanjem stevca odjav, bi identiteto shranil znova.
+                    if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") {
+                        si.safeer.tv.os.Identiteta.pozabi(dejavnost)
+                        si.safeer.tv.os.Host.domov(dejavnost)
+                    }
                 } catch (e: Throwable) {
                     android.util.Log.w(TAG, "Odjava ni uspela: ${e.message}")
                     napaka("odjava_ni_uspela", "Odjava ni uspela: ${e.message}")

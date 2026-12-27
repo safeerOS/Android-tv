@@ -124,6 +124,13 @@ object PredajaObvestilo {
 
     fun imaFokus(): Boolean = pasica?.hasFocus() == true
 
+    /** Vprasanju, ki odpira dostop, vrne fokus; true = tipka je porabljena za to. */
+    fun fokusiraj(): Boolean {
+        if (!vidnaPrevidna) return false
+        val v = pasica ?: return false
+        return !v.hasFocus() && (v.tag as? View)?.requestFocus() == true
+    }
+
     fun umakniPasico(potekla: Boolean = false) {
         val okno = pasica?.parent as? View
         // Odlozena pride na vrsto pred tistim, kar ob zaprtju objavi zaslon; iz vrste gre sele ob prikazu.

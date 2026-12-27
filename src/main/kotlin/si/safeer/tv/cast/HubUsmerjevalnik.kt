@@ -134,7 +134,9 @@ class HubUsmerjevalnik(
         /** [KrogZaupanja.stUmikov] ob izdaji: zeton izpred umika po vrnitvi naprave ne velja. */
         val umikov: Int = 0,
         /** Zeton je naprava dobila sama zase (sorodni program, lastno povabilo): ni nova seznanitev in vnosa v krogu ne pomladi. */
-        val lastna: Boolean = false)
+        val lastna: Boolean = false,
+        /** Zeton je izdala pot /cast/pair/sibling: sorodni program ga sme zahtevati znova. */
+        val sorodnikov: Boolean = false)
 
     /** Zeton naprave, ki po izdaji ni bila umaknjena iz kroga in ima pod svojim id-jem se isti kljuc. */
     private fun velja(n: SeznanjenaNaprava): Boolean = niUmaknjen(n) &&
@@ -573,7 +575,7 @@ class HubUsmerjevalnik(
                 naprava.logicno("brez_poroka") == true, naprava.niz("jedro") ?: krog.clan(id)?.let { KrogZaupanja.idIzKljuca(it.kljuc) }.orEmpty(),
                 naprava.stevilo("umikov")?.toInt() ?: 0, 
                 // Zeton izpred te razlicice izvora ne pove: clanici vnosa ne pomladi.
-                naprava.logicno("lastna") ?: (krog.clanZaId(id) != null))
+                naprava.logicno("lastna") ?: (krog.clanZaId(id) != null), naprava.logicno("sorodnikov") ?: false)
             // Stare shrambe imajo isto napravo veckrat (vsaka ponovna seznanitev je dodala zeton);
             // obdrzimo najnovejso seznanitev.
             val obstojeca = zetoni.entries.firstOrNull { it.value.deviceId == id }
@@ -616,7 +618,7 @@ class HubUsmerjevalnik(
                     .logicno("brez_poroka", naprava.brezPoroka)
                     .niz("jedro", naprava.jedro)
                     .stevilo("umikov", naprava.umikov.toDouble())
-                    .logicno("lastna", naprava.lastna)
+                    .logicno("lastna", naprava.lastna).logicno("sorodnikov", naprava.sorodnikov)
                     .toString()
             )
         }
@@ -700,6 +702,9 @@ class HubUsmerjevalnik(
     /** Ali ima naprava na TEJ napravi poln dostop, ki ga je odprl uporabnik sam (ne porocen); nastavi HubKrmilnik. */
     @Volatile
     var sosedJamci: (String) -> Boolean = { false }
+    /** Stanje kroga ob nastanku sredisca: kar pride od sosedov po odjavi te naprave, ne velja. */
+    private val oznakaOdjaveOb by lazy { krog.oznakaOdjave }
+    init { oznakaOdjaveOb }
 
     /** Ali je uporabnik napravi tu odprl karkoli, tudi samo del; nastavi HubKrmilnik (isto pravilo kot KrogNaprave.sprejmi). */
     @Volatile
@@ -739,7 +744,7 @@ class HubUsmerjevalnik(
         val sorodnik = sorodnikOd != null && jedroNaprave(sorodnikOd).isNotEmpty()
         if (brez && !istiKljuc && !sorodnik && !(dokazan && KrogZaupanja.jeIdIzKljuca(id)) && !(splet && id.startsWith("web-"))) return null
         val zeton = "saf_tv_" + nakljucni(24)
-        vpisiZeton(zeton, SeznanjenaNaprava(id, ime, ura() / 1000.0, brez, if (dokazan) KrogZaupanja.idIzKljuca(kljuc) else sorodnikOd?.let { jedroNaprave(it) }.orEmpty(), lastna = sorodnik || kdo != null && istiKljuc))
+        vpisiZeton(zeton, SeznanjenaNaprava(id, ime, ura() / 1000.0, brez, if (dokazan) KrogZaupanja.idIzKljuca(kljuc) else sorodnikOd?.let { jedroNaprave(it) }.orEmpty(), lastna = sorodnik || kdo != null && istiKljuc, sorodnikov = sorodnikOd != null))
         if (splet) spletniRok[zeton] = ura() + SPLETNI_ZETON_VELJA_MS
         shraniZetone()
         return zeton
@@ -753,6 +758,9 @@ class HubUsmerjevalnik(
 
     /** Ali je [id] ze seznanjen ali ima dostop: naprava brez kljuca ni v krogu, njen id pa vseeno ni prost. */
     internal fun jeZaseden(id: String): Boolean = sosedJamci(id) || imaDostop(id) || synchronized(kljucnica) { zetoni.any { (z, n) -> n.deviceId == id && ura() <= (spletniRok[z] ?: Long.MAX_VALUE) && velja(n) } }
+
+    /** Vsi zetoni za [id] so bili izdani kot sorodnikovi; samostojno seznanjene naprave sorodnik ne prevzame. */
+    internal fun samoSorodnik(id: String): Boolean = synchronized(kljucnica) { zetoni.values.all { it.deviceId != id || it.sorodnikov || it.lastna } }
 
     /**
      * Ali sme [kdo] (null = uporabnik na zaslonu sredisca) dati zeton za [id]. Zeton za id clana je prijava kot ta clan, zato ga
@@ -2469,7 +2477,7 @@ class HubUsmerjevalnik(
                 // zdaj podpisujeta vnose). Sosed tako ne more podtakniti tujega kljuca. Izjema je sosed, ki mu je uporabnik te
                 // naprave sam odprl poln dostop: naprava, znana njemu, mora biti vidna tudi tu (KrogZaupanja.jamciSosed).
                 if (krog.zdruzi(krogJson, obvesti = false, preveriPodpise = true, sosedJamci = sosedJamci(sosedId),
-                        zaseden = ::jeZaseden, porok = { it == lastniId || sosedJamci(it) })) {
+                        zaseden = ::jeZaseden, porok = { it == lastniId || sosedJamci(it) }, oznaka = oznakaOdjaveOb)) {
                     val s = sporociloKroga()
                     for (p in register.povezanePovezave()) if (p !is Namestnik) posljiVarno(p, s)
                     posljiKrogSosedom(od)

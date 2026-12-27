@@ -200,7 +200,7 @@ fun main(args: Array<String>) {
 
     // Vez: jamstvo ima samo dostop, ki ga je dal uporabnik sam.
     val mapa = File(args[0], "si/safeer/tv/cast")
-    preveri("mesh.trust vprasa za prijavljenega soseda", "preveriPodpise = true, sosedJamci = sosedJamci(sosedId),\n                        zaseden = ::jeZaseden, porok = { it == lastniId || sosedJamci(it) })" in File(mapa, "HubUsmerjevalnik.kt").readText())
+    preveri("mesh.trust vprasa za prijavljenega soseda", "preveriPodpise = true, sosedJamci = sosedJamci(sosedId),\n                        zaseden = ::jeZaseden, porok = { it == lastniId || sosedJamci(it) }, oznaka = oznakaOdjaveOb)" in File(mapa, "HubUsmerjevalnik.kt").readText())
     preveri("porocen dostop ne jamci", "u.sosedJamci = { id -> KrogNaprave.imaPolnDostop(app, id) }" in File(mapa, "HubKrmilnik.kt").readText() &&
         "try { DostopShramba.zmoznosti(context, id, porocitev = false).containsAll(DostopPravila.VSE_ZMOZNOSTI)" in File(mapa, "KrogNaprave.kt").readText())
     // Pravice veljajo po stanju pred zdruzevanjem: isti krog si poroka ne naredi sam (star id brez kljuca, ki ima tu poln dostop).

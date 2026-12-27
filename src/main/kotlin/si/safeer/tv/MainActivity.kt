@@ -4282,6 +4282,9 @@ class MainActivity : android.app.Activity(), si.safeer.tv.cast.CastReceiverServi
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Pasica z vprasanjem ima fokus: puscice in OK so njene, ne kazalca na strani.
         if (si.safeer.tv.os.PredajaObvestilo.imaFokus()) return super.dispatchKeyEvent(event)
+        // Fokus je usel z vprasanja: prva tipka daljinca ga vrne nanj (in nic drugega ne naredi).
+        if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode in TIPKE_POTRDI || event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) &&
+            si.safeer.tv.os.PredajaObvestilo.fokusiraj()) return true
         // Samo tipka OK sme dovoliti en sinteticni dotik (triggerNativeTap); puscice ne.
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in TIPKE_POTRDI) ChromiumEngineView.oznaciTipko()
         // Katerakoli tipka je vnos: stran sme nanj odgovoriti s skrivanjem vrstice (drsenje), oglas brez vnosa pa ne.

@@ -1495,6 +1495,10 @@ private fun preizkusPorokaNovihNaprav() {
     dl.imaDostop = { it == "tv-dnevna" }
     preveriEnako("sorodnik ne prevzame id-ja z dostopom", 409, sorodnik("tv-dnevna"))
     preveri("in njegov zeton ostane", dl.jeVeljavenZeton("saf_tv_dn"))
+    dl.imaDostop = { false }
+    preveriEnako("sorodnik ne prevzame samostojno seznanjene naprave", 409, sorodnik("tv-dnevna"))
+    preveri("tudi brez dostopa njen zeton ostane", dl.jeVeljavenZeton("saf_tv_dn"))
+    dl.imaDostop = { it == "tv-dnevna" }
     preveriEnako("nov sorodnik dobi zeton", 200, sorodnik("tv-os"))
     // Clan s starim id-jem in samo sejo (brez seznanitve tu): njegov program dobi zeton, ki je vezan na njegov kljuc.
     val sk = usmerjevalnik(LazniPomnilnik()); val starPar = parKljucev(); val starKljuc = b64(starPar.public.encoded)

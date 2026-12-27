@@ -30,8 +30,11 @@ object KrogVrnitev {
 
     fun cakajoca(c: Context): KrogZaupanja.Clan? = pravila.naslednji { KrogNaprave.krog(c).cakaPotrditev(it) }
 
-    fun imePredlagatelja(c: Context, p: KrogZaupanja.Clan): String =
-        KrogVrnitevPravila.cistoIme(KrogNaprave.krog(c).clanZaId(p.dodal)?.ime.orEmpty()).ifBlank { p.dodal.take(12) }
+    /** Ime si clan lahko da sam ali ga da drug clan: zraven je zacetek id-ja iz njegovega kljuca. */
+    fun imePredlagatelja(c: Context, p: KrogZaupanja.Clan): String {
+        val k = KrogNaprave.krog(c).clanZaId(p.dodal) ?: return p.dodal.take(12)
+        return "${KrogVrnitevPravila.cistoIme(k.ime)} (${KrogZaupanja.idIzKljuca(k.kljuc).take(8)})".trim()
+    }
 
     /** Ime in platforma iz nasega kroga z zacetkom id-ja: tista v predlogu izbere predlagatelj. */
     fun opisNaprave(c: Context, p: KrogZaupanja.Clan): String {

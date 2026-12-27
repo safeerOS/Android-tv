@@ -139,7 +139,7 @@ object KrogNaprave {
      * odhod z njenim podpisom. Najprej pozabi tu, nato javi: brez omrezja je odjava tu vseeno popolna. [gotovo] (glavna nit): ali je
      * sredisce odhod sprejelo. Sprejemnik aplikacije ustavi klicatelj PRED tem.
      */
-    fun pozabiNapravo(context: Context, gotovo: (Boolean) -> Unit) {
+    fun pozabiNapravo(context: Context, oddaljeno: Triple<String, String, String>? = null, gotovo: (Boolean) -> Unit) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val hub = prefs.getString("hub_url", "").orEmpty()
@@ -148,11 +148,14 @@ object KrogNaprave {
         HubPairing.prekini()
         val k = krog(app)
         val umiki = try { k.umikiOdhoda() } catch (_: Throwable) { "{}" }
-        try { HubKrmilnik.ustavi(app, zapomni = false) } catch (_: Throwable) { }     // sredisce te naprave hrani zetone drugih
+        try { HubKrmilnik.ustavi(app, zapomni = true) } catch (_: Throwable) { }     // sredisce te naprave hrani zetone drugih
         k.pozabi()
         pocistiPovezavo(app)
+        try { DostopShramba.pozabiVse(app) } catch (_: Throwable) { }
         app.getSharedPreferences("safeer_krog_vrnitve", Context.MODE_PRIVATE).edit().clear().commit()      // id-ji zavrnjenih naprav
-        HubPairing.odidi(hub, zeton, odtis, umiki, gotovo)
+        // Safeer OS z oddaljenim srediscem hrani poverilnice drugje (os/Host); o odhodu obvestimo obe.
+        oddaljeno?.takeIf { it.first != hub }?.let { HubPairing.odidi(it.first, it.second, it.third, umiki) { _ -> } }
+        HubPairing.odidi(hub.ifBlank { oddaljeno?.first.orEmpty() }, zeton.ifBlank { oddaljeno?.second.orEmpty() }, odtis.ifBlank { oddaljeno?.third.orEmpty() }, umiki, gotovo)
     }
 
     /**
@@ -173,7 +176,8 @@ object KrogNaprave {
 
     /** Vse, kar pove, s kom je bila naprava povezana, ali jo povezuje nazaj. */
     private val KLJUCI_ODJAVE = listOf("control_token", "hub_url", "hub_ticket_path", "hub_last_seen", HubTls.KEY_HUB_FP, "seznanitve",
-        "cast_naprave", "cast_vzdevki", "cast_klepet_vrsta", "mesh_znani", "izvoljeni_hub_url", "izvoljeni_hub_fp", "izvoljeni_hub_id")
+        "cast_naprave", "cast_vzdevki", "cast_klepet_vrsta", "mesh_znani", "izvoljeni_hub_url", "izvoljeni_hub_fp", "izvoljeni_hub_id",
+        "prejsnji_hub_url", "prejsnji_control_token", "prejsnji_hub_fp", "prejsnji_hub_ticket_path")
 
     /** Ali je [id] seznanjen s srediscem te naprave ali mu je uporabnik tu kaj odprl. */
     private fun imaPravice(context: Context, id: String): Boolean = HubKrmilnik.usmerjevalnik?.jeZaseden(id) == true || imaDostop(context, id)

@@ -99,7 +99,8 @@ internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, p
         val zeton = synchronized(kljucnica) {
             // Star id, ki je ze seznanjen, a ni v krogu: sorodnika znova vpise samo naprava, seznanjena tu, ne clan s samo sejo. Id-ja, ki mu
             // je uporabnik tu kaj odprl, brez kode ne dobi nihce: »tv« in »tv-dnevna« sta lahko dve napravi.
-            if (clanOni == null && !imaDostop(deviceId) && !sosedJamci(deviceId) && jeZaseden(deviceId) && jePorok(lastnik)) izdajZeton(null, deviceId, ime, sorodnikOd = lastnik)
+            if (clanOni == null && !imaDostop(deviceId) && !sosedJamci(deviceId) && jeZaseden(deviceId) && jePorok(lastnik) &&
+                    samoSorodnik(deviceId)) izdajZeton(null, deviceId, ime, sorodnikOd = lastnik)
             else izdajZeton(lastnik, deviceId, ime, sorodnikOd = lastnik)
         } ?: return HubStreznik.Odgovor(409, napakaJson("Ta id ze pripada drugi napravi.", "id_zaseden"))
         naSpremembeNaprav?.invoke()
