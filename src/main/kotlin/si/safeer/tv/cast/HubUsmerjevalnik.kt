@@ -720,7 +720,7 @@ class HubUsmerjevalnik(
 
     /**
      * Ali sme [kdo] (null = uporabnik na zaslonu sredisca) dati zeton za [id]. Zeton za id clana je prijava kot ta clan, zato ga
-     * da samo naprava z istim kljucem ali s polnim dostopom; umaknjeno napravo vrne samo porok.
+     * da samo naprava z istim kljucem ali s polnim dostopom; zeton umaknjeni napravi da samo porok.
      */
     internal fun smeDatiZeton(kdo: String?, id: String): Boolean {
         if (kdo == null || kdo == lastniId) return true
@@ -738,7 +738,7 @@ class HubUsmerjevalnik(
         KrogZaupanja.ustreza(id, kljuc) && (!brezPoroka || krog.clanZaId(id).let { it == null || it.kljuc == kljuc })
 
     /** Vpis nove naprave v krog; brez poroka je vnos nepodpisan in obstojecega ne spremeni. False, ce ga krog ne sme sprejeti. */
-    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean): Boolean {
+    internal fun vpisiVKrog(id: String, kljuc: String, ime: String, platforma: String, brezPoroka: Boolean, ob: Double = KrogZaupanja.zdaj()): Boolean {
         if (!kljucUstreza(id, kljuc, brezPoroka) || !krog.smeVpisati(id, kljuc, vrne = !brezPoroka)) {
             // Krog ima pod tem id-jem se drug kljuc: pravkar izdani zeton dela za id, poroka po kljucu pa nima.
             synchronized(kljucnica) {
@@ -750,9 +750,9 @@ class HubUsmerjevalnik(
             return false
         }
         if (!brezPoroka || krog.clanZaId(id) == null)
-            krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, KrogZaupanja.zdaj(), if (brezPoroka) "" else lastniId))
+            krog.dodaj(KrogZaupanja.Clan(id, kljuc, ime, platforma, ob, if (brezPoroka) "" else lastniId))
         veziZeton(id, kljuc)
-        return true
+        return krog.clanZaId(id)?.kljuc == kljuc      // umik iz daljne prihodnosti: naprava kljub vpisu ni clan
     }
 
     /** Naprava z zetonom je kljuc vpisala v krog: porok je odslej ta kljuc ([jePorok]). */
@@ -763,10 +763,10 @@ class HubUsmerjevalnik(
 
     /**
      * Komu na omrezju pokazemo kodo za [id]: kdor jo prebere, z njo napravo seznani s porokom sredisca, zato samo porokom, kodo
-     * za id obstojecega clana ali seznanjene naprave pa samo napravam s polnim dostopom (pregled 26. 12. 2026: prej vsem clanom).
+     * za id clana, seznanjene ali umaknjene naprave pa samo napravam s polnim dostopom (pregled 26. in 27. 12. 2026).
      */
-    private fun smeVidetiKodo(kdo: String, id: String): Boolean =
-        if (krog.clanZaId(id) != null || jeZaseden(id)) sosedJamci(kdo) else jePorok(kdo)
+    internal fun smeVidetiKodo(kdo: String, id: String): Boolean =
+        if (krog.clanZaId(id) != null || jeZaseden(id) || krog.jeUmaknjen(id)) sosedJamci(kdo) else jePorok(kdo)
 
     // ------------------------------------------------------------------ seznanjanje
 
@@ -1415,19 +1415,29 @@ class HubUsmerjevalnik(
      * Naprava sama zapusti Safeer Link (»Odjavi ta racunalnik«, nezaupan racunalnik ob koncu prijave):
      * odvzamemo zetone in jo umaknemo iz kroga zaupanja - z njo vred vse id-je z istim kljucem (ista
      * naprava pod drugim imenom, npr. Control in brskalnik na istem racunalniku). Druge naprave ostanejo.
-     * Vrne id-je, ki so odsli.
+     * Vrne id-je, ki so odsli. [umiki]: njeni podpisani umiki ([KrogZaupanja.umikiOdhoda]); brez njih umik podpise to sredisce in
+     * velja samo na napravah, kjer ima poln dostop (lastnik 27. 12. 2026).
      */
-    fun odidi(deviceId: String): List<String> {
+    fun odidi(deviceId: String, umiki: JsonLahki.Pogled? = null): List<String> {
         val kljuc = krog.clanZaId(deviceId)?.kljuc
         val zaostali = HashSet<String>()
         val idji = LinkedHashSet<String>()
         idji.add(deviceId)
         if (kljuc != null) for (c in krog.clani()) if (c.kljuc == kljuc && c.id != lastniId) idji.add(c.id)
+        for (id in idji) prekliciNapravo(id)
+        if (umiki != null) {
+            val lastni = JsonLahki.Zapis()
+            for (id in idji - lastniId) {
+                // Cas dalec v prihodnosti: umik podpise sredisce, sicer naprave ne bi mogli vec vrniti.
+                val ob = umiki.objekt(id)?.stevilo("umaknjeno") ?: continue
+                if (ob <= KrogZaupanja.zdaj() + KrogZaupanja.NAJVEC_PRIHODNJE_S - 1) lastni.surovo(id, umiki.surovo(id) ?: continue)
+            }
+            krog.zdruzi("""{"v":1,"clani":{},"umiki":$lastni}""", preveriPodpise = true)
+        }
         for (id in idji) {
-            prekliciNapravo(id)
             // Umik mora biti novejsi od vpisa (vpis v isti milisekundi bi ga sicer preglasil).
             val dodano = krog.clan(id)?.dodano ?: 0.0
-            if (id != lastniId && !krog.umakni(id, deviceId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001)) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
+            if (id != lastniId && !krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001)) && krog.clan(id) != null) zaostali.add(id)   // clan je ostal v krogu: ne javi, da je odsel
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()

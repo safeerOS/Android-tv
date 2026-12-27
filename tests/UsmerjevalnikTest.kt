@@ -1430,26 +1430,26 @@ private fun preizkusPorokaNovihNaprav() {
     fun mrtev(h: HubUsmerjevalnik) = h.krog.jeClan(zrtevId) && !h.jeVeljavenZeton("saf_tv_u") && !h.jeVeljavenZeton("saf_tv_uos") && !h.jePorok(zrtevId)
     val brezUmika = LazniPomnilnik(); val hBrez = ugasnjeno(brezUmika)
     drugod.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", 2.0, clanId))
-    hBrez.krog.zdruzi(drugod.json(), preveriPodpise = true)
+    hBrez.krog.zdruzi(drugod.json(), preveriPodpise = true, porok = { it == clanId })
     preveri("nov vpis brez umika zetona ne razveljavi", hBrez.jeVeljavenZeton("saf_tv_u") && hBrez.jeVeljavenZeton("saf_tv_uos"))
     drugod.umakni(zrtevId, clanId)
     val samoUmik = drugod.json()
     drugod.dodaj(KrogZaupanja.Clan(zrtevId, zrtevKljuc, "W", "linux", KrogZaupanja.zdaj() + 1.0, clanId))
     val koncni = drugod.json()
     val s1 = LazniPomnilnik(); val h1 = ugasnjeno(s1)
-    h1.krog.zdruzi(koncni, preveriPodpise = true)
+    h1.krog.zdruzi(koncni, preveriPodpise = true, porok = { it == clanId })
     preveri("koncni krog z ze vrnjeno napravo: stari zeton ne velja", mrtev(h1))
     preveri("tudi po ponovnem zagonu ne", mrtev(usmerjevalnik(s1)))
     val h2 = ugasnjeno(LazniPomnilnik())
-    h2.krog.zdruzi(koncni, varujUmike = true)
+    h2.krog.zdruzi(koncni, varujUmike = true, porok = { it == clanId })
     preveri("isto po prijavi na sredisce", mrtev(h2))
     // Starejsa naprava vmes zapisa o preteklem umiku ne prenese; umik pride pozneje po drugi poti.
     val h3 = ugasnjeno(LazniPomnilnik())
-    h3.krog.zdruzi(koncni.replace(Regex(""","umikiPrej":.*}$"""), "}"), preveriPodpise = true)
-    h3.krog.zdruzi(samoUmik, preveriPodpise = true)
+    h3.krog.zdruzi(koncni.replace(Regex(""","umikiPrej":.*}$"""), "}"), preveriPodpise = true, porok = { it == clanId })
+    h3.krog.zdruzi(samoUmik, preveriPodpise = true, porok = { it == clanId })
     preveri("umik, ki pride za vrnitvijo, zeton razveljavi, naprava pa ostane clan", mrtev(h3))
     val izdan = h1.zagotoviLastniZeton(zrtevId, "W")
-    h1.krog.zdruzi(koncni, preveriPodpise = true); h1.krog.zdruzi(samoUmik, preveriPodpise = true)
+    h1.krog.zdruzi(koncni, preveriPodpise = true, porok = { it == clanId }); h1.krog.zdruzi(samoUmik, preveriPodpise = true, porok = { it == clanId })
     preveri("isti umik ne steje dvakrat", h1.jeVeljavenZeton(izdan))
 
     // Pregled 26. 12. 2026 (7): koda, ki jo je porabila druga naprava ali jo je zaslon preklical, v odprti prijavi ne velja vec.
@@ -1644,7 +1644,8 @@ private fun preizkusPodpisanegaKroga() {
     preveriEnako("telefon ostane v krogu", true, krogDrugi.jeClan("tel-1"))
     krogHuba.umakni("tel-1", hubId, 500.0)
     preveri("nas umik je podpisan", krogHuba.json().contains("umiki") && krogHuba.json().contains("podpis"))
-    preveriEnako("podpisan umik sprejmemo", true, krogDrugi.zdruzi(krogHuba.json(), preveriPodpise = true))
+    preveriEnako("podpisan umik naprave brez polnega dostopa ne velja", false, krogDrugi.zdruzi(krogHuba.json(), preveriPodpise = true))
+    preveriEnako("podpisan umik naprave s polnim dostopom sprejmemo", true, krogDrugi.zdruzi(krogHuba.json(), preveriPodpise = true, porok = { it == hubId }))
     preveriEnako("telefon ni vec v krogu", false, krogDrugi.jeClan("tel-1"))
 }
 
@@ -2177,6 +2178,87 @@ private fun preizkusVabilaInOdhoda() {
         u.odgovori(zahteva("POST", "/cast/auth/challenge", """{"device_id":"$pcId-control"}"""))?.koda)
 }
 
+/** Pregled 27. 12. 2026: odstranitve, ki je sredisce ne pozna, ponoven vpis ne razveljavi; kode za umaknjeno napravo clan ne vidi. */
+private fun preizkusPonovnegaVpisa() {
+    println("- ponoven vpis in koda za umaknjeno napravo")
+    val hub = parKljucev(); val clan = parKljucev(); val n = parKljucev()
+    val hubKljuc = b64(hub.public.encoded); val clanKljuc = b64(clan.public.encoded); val nKljuc = b64(n.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc); val clanId = KrogZaupanja.idIzKljuca(clanKljuc); val nId = KrogZaupanja.idIzKljuca(nKljuc)
+    val u = usmerjevalnik(LazniPomnilnik()); u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) }
+    u.krog.dodaj(KrogZaupanja.Clan(clanId, clanKljuc, "M", "phone", 1.0, hubId)); u.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, hubId))
+    u.vpisiZeton("saf_tv_m", HubUsmerjevalnik.SeznanjenaNaprava(clanId, "M", 1.0)); u.vpisiZeton("saf_tv_n", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", 1.0)); u.shraniZetone()
+
+    // Odstranjena drugje, sredisce pa umika ne pozna: vpis s starim zetonom ne sme narediti novejsega vnosa, ki bi umik razveljavil.
+    fun vpis(zeton: String) = u.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$nKljuc"}""", glave = mapOf("x-safeer-token" to zeton)))?.koda
+    preveri("ponoven vpis s starim zetonom casa vnosa ne pomladi", vpis("saf_tv_n") == 200 && u.krog.clan(nId)!!.dodano < 2.0)
+    u.vpisiZeton("saf_tv_n2", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", KrogZaupanja.zdaj() - 1.0)); u.shraniZetone()
+    preveri("vpis po novi seznanitvi ga", vpis("saf_tv_n2") == 200 && u.krog.clan(nId)!!.dodano > 1.0e9)
+
+    u.krog.umakni(nId, hubId, KrogZaupanja.zdaj())
+    for (id in listOf(nId, "$nId-os")) preveri("kode z zaslona za umaknjeno napravo clan brez polnega dostopa ne vidi ($id)", u.jePorok(clanId) && !u.smeVidetiKodo(clanId, id))
+    u.sosedJamci = { it == clanId }
+    preveri("s polnim dostopom jo vidi", u.smeVidetiKodo(clanId, nId))
+
+    // Odstranitev s casom iz daljne prihodnosti: vpis ne sme javiti uspeha, ce naprava ni clan.
+    val ob = JsonLahki.stevilo(KrogZaupanja.zdaj() + 10 * 86400.0)
+    u.krog.zdruzi("""{"v":1,"clani":{},"umiki":{"$nId":{"umaknjeno":$ob,"umaknil":"$clanId","podpis":"${podpisi(clan, KrogZaupanja.podatkiUmika(nId, ob.toDouble(), clanId))}"}}}""", varujUmike = true, porok = { it == clanId })
+    preveri("vpis pod poznejso odstranitvijo ne uspe", !u.vpisiVKrog(nId, nKljuc, "N", "linux", false) && !u.krog.jeClan(nId))
+
+    // Nepodpisan vnos dobi ob vpisu podpis, cas pa ostane skoraj enak.
+    val v = usmerjevalnik(LazniPomnilnik()); v.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    v.krog.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "linux", 1.0, hubId))
+    preveri("vnos je nepodpisan", v.krog.clan(nId)!!.podpis.isBlank())
+    v.krog.lastniKljuc = hubKljuc; v.krog.podpisnik = { podpisi(hub, it) }
+    v.vpisiZeton("saf_tv_n3", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", 1.0)); v.shraniZetone()
+    v.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$nKljuc"}""", glave = mapOf("x-safeer-token" to "saf_tv_n3")))
+    preveri("nepodpisan vnos je po vpisu podpisan in ni pomlajen", v.krog.clan(nId)!!.let { it.podpis.isNotBlank() && it.dodano > 1.0 && it.dodano < 1.01 })
+}
+
+/** Naprava z uro dalec v prihodnosti odide, umik pa podpise sredisce s svojim casom: sicer je ne bi mogli vec vrniti. */
+private fun preizkusOdhodaIzPrihodnosti() {
+    val hub = parKljucev(); val pc = parKljucev(); val hubKljuc = b64(hub.public.encoded); val pcKljuc = b64(pc.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc); val pcId = KrogZaupanja.idIzKljuca(pcKljuc)
+    val u = usmerjevalnik(LazniPomnilnik()); u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) }
+    u.krog.dodaj(KrogZaupanja.Clan(pcId, pcKljuc, "PC", "linux", 1.0, hubId))
+    for (naprej in listOf(3600.0, 10 * 86400.0)) {
+    val ob = JsonLahki.stevilo(KrogZaupanja.zdaj() + naprej)
+    val telo = """{"umiki":{"$pcId":{"umaknjeno":$ob,"umaknil":"$pcId","podpis":"${podpisi(pc, KrogZaupanja.podatkiUmika(pcId, ob.toDouble(), pcId))}"}}}"""
+    val o = u.odgovori(zahteva("POST", "/cast/devices/leave", telo, "192.168.0.50", glave = mapOf("x-safeer-token" to u.zagotoviLastniZeton(pcId, "PC"))))
+    preveri("odhod z uro v prihodnosti uspe, umik ima cas sredisca", o?.koda == 200 && !u.krog.jeClan(pcId) && ob !in u.krog.json())
+    u.krog.dodaj(KrogZaupanja.Clan(pcId, pcKljuc, "PC", "linux", KrogZaupanja.zdaj() + 1.0, hubId))
+    preveri("napravo je mogoce znova seznaniti ($naprej)", u.krog.jeClan(pcId))
+    }
+}
+
+/** Odhod velja na drugih napravah s podpisom naprave, ki odhaja; sredisce tam nima nujno polnega dostopa (lastnik 27. 12. 2026). */
+private fun preizkusPodpisanegaOdhoda() {
+    println("- odhod s podpisom naprave")
+    val hub = parKljucev(); val pc = parKljucev(); val tel = parKljucev()
+    val hubKljuc = b64(hub.public.encoded); val pcKljuc = b64(pc.public.encoded); val telKljuc = b64(tel.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc); val pcId = KrogZaupanja.idIzKljuca(pcKljuc); val telId = KrogZaupanja.idIzKljuca(telKljuc)
+    val clani = listOf(KrogZaupanja.Clan(hubId, hubKljuc, "TV", "tv", 1.0, hubId), KrogZaupanja.Clan(pcId, pcKljuc, "PC", "linux", 1.0, hubId),
+        KrogZaupanja.Clan("$pcId-os", pcKljuc, "PC", "linux", 1.0, hubId), KrogZaupanja.Clan(telId, telKljuc, "Tel", "phone", 1.0, hubId))
+    for (podpisan in listOf(true, false)) {
+        val u = usmerjevalnik(LazniPomnilnik()); u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+        u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) }
+        val sosed = KrogZaupanja(); val odhaja = KrogZaupanja().also { it.lastniKljuc = pcKljuc; it.podpisnik = { b -> podpisi(pc, b) } }
+        for (c in clani) { u.krog.dodaj(c); sosed.dodaj(c); odhaja.dodaj(c) }
+        val zeton = u.zagotoviLastniZeton(pcId, "PC")
+        // Zraven podtakne umik telefona, podpisan s svojim kljucem.
+        val tuj = """"$telId":{"umaknjeno":500,"umaknil":"$pcId","podpis":"${podpisi(pc, KrogZaupanja.podatkiUmika(telId, 500.0, pcId))}"}"""
+        val telo = if (podpisan) """{"umiki":${odhaja.umikiOdhoda().dropLast(1)},$tuj}}""" else ""
+        val o = u.odgovori(zahteva("POST", "/cast/devices/leave", telo, "192.168.0.50", glave = mapOf("x-safeer-token" to zeton)))
+        preveriEnako("odhod uspe (podpisan $podpisan)", 200, o?.koda)
+        preveri("odideta oba id-ja, telefon ostane (podpisan $podpisan)", !u.krog.jeClan(pcId) && !u.krog.jeClan("$pcId-os") && u.krog.jeClan(telId) && !u.jeVeljavenZeton(zeton))
+        sosed.zdruzi(u.krog.json(), preveriPodpise = true)
+        preveri("drugje brez zaupanja sredisca velja samo podpisan odhod (podpisan $podpisan)", sosed.jeClan(pcId) != podpisan && sosed.jeClan("$pcId-os") != podpisan && sosed.jeClan(telId))
+        sosed.zdruzi(u.krog.json(), preveriPodpise = true, porok = { it == hubId })
+        preveri("sredisce s polnim dostopom napravo odstrani (podpisan $podpisan)", !sosed.jeClan(pcId) && !sosed.jeClan("$pcId-os"))
+    }
+}
+
 private fun preizkusDvojnePovezave() {
     println("- nova povezava iste naprave zamenja staro")
     val u = usmerjevalnik(LazniPomnilnik())
@@ -2665,6 +2747,9 @@ fun main() {
     preizkusPolitikeA()
     preizkusImenaSoseda()
     preizkusVarovalke()
+    preizkusPodpisanegaOdhoda()
+    preizkusOdhodaIzPrihodnosti()
+    preizkusPonovnegaVpisa()
     preizkusDvojnePovezave()
     preizkusIdentitete()
     preizkusDnevnika()

@@ -272,7 +272,7 @@ internal fun HubUsmerjevalnik.odgovoriNaprave(zahteva: HubStreznik.Zahteva, pot:
         // Odide lahko samo naprava sama: kdo je, pove njen zeton, ne telo zahteve.
         val deviceId = napravaZeZetona(zahteva.glave["x-safeer-token"])
             ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
-        val odsli = odidi(deviceId)
+        val odsli = odidi(deviceId, JsonLahki.objekt(zahteva.telo)?.objekt("umiki"))
         if (deviceId !in odsli) return HubStreznik.Odgovor(409, napakaJson("Naprava je ostala v krogu.", "umik_zavrnjen"))   // odjemalec gleda kodo 200
         val z = JsonLahki.Zapis().logicno("left", true)
         return HubStreznik.Odgovor(200, z.stevilo("count", odsli.size.toDouble()).toString())
@@ -340,8 +340,12 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
             veziZeton(deviceId, kljuc)
             return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
         }
-        if (!vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka)) {
-            return HubStreznik.Odgovor(409, napakaJson("Ključ ne ustreza id-ju naprave.", "id_zaseden"))
+        // Vpis brez nove seznanitve ne pomladi vnosa: umik, ki ga to sredisce ne pozna, bi drugje veljal za razveljavljenega (pregled 27. 12. 2026).
+        // Nepodpisan vnos dobi podpis z najmanjsim novejsim casom.
+        val ob = krog.clan(deviceId)?.takeIf { it.kljuc == kljuc && it.dodano >= seznanjena.seznanjenaOb }
+            ?.let { if (it.podpis.isBlank()) it.dodano + 0.002 else it.dodano } ?: KrogZaupanja.zdaj()
+        if (!vpisiVKrog(deviceId, kljuc, ime, telo?.nizAli("platform").orEmpty().take(16), seznanjena.brezPoroka, ob)) {
+            return HubStreznik.Odgovor(409, napakaJson("Naprave ni mogoče vpisati: ključ ne ustreza ali pa ima njena odstranitev poznejši čas (preveri uro).", "id_zaseden"))
         }
         return HubStreznik.Odgovor(200, JsonLahki.Zapis().niz("device_id", deviceId).surovo("ring", krog.json()).toString())
     }

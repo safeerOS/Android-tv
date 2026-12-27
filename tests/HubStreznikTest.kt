@@ -470,14 +470,16 @@ fun main() {
     // 8) nepreverjene: tihe vticnice (brez zahteve) z enega naslova nad mejo izrine nova; svezih ne izrinemo
     run {
         val tihi = HubStreznik(zeljenaVrata = 0, naZahtevo = { HubStreznik.Odgovor(200, "{}") },
-            preveriVstopnico = { null }, naPovezavo = { }, rokTiheMs = 300)
+            preveriVstopnico = { null }, naPovezavo = { }, rokTiheMs = 2_000)
         preveri("drugi streznik se zazene", tihi.zazeni())
         val n = HubStreznik.NAJVEC_NEPREVERJENIH_NA_VIR + 8
         val tihe = (0 until n).map { Socket("127.0.0.1", tihi.vrata) }
-        Thread.sleep(150)
+        // Obremenjen racunalnik v 150 ms ni sprejel vseh (32 od 40, 27. 12. 2026): cakamo na stanje, krajse od roka tihe vticnice.
+        val rokSprejema = System.currentTimeMillis() + 1_500
+        while (tihi.steviloNepreverjenih() < n && System.currentTimeMillis() < rokSprejema) Thread.sleep(20)
         preveriEnako("val svezih: nobena ni izrinjena", 0, tihi.izrinjenih)
         preveriEnako("val svezih: vse so nepreverjene", n, tihi.steviloNepreverjenih())
-        Thread.sleep(400)   // zdaj so vse starejse od roka - tihe
+        Thread.sleep(2_100)   // zdaj so vse starejse od roka - tihe
         val nova = TestniOdjemalec(tihi.vrata)
         nova.posljiSurovo("GET /cast/health HTTP/1.1\r\nHost: t\r\n\r\n")
         val (prva, _) = nova.preberiGlave()

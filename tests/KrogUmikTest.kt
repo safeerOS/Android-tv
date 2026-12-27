@@ -111,10 +111,10 @@ private fun drugoOstaneKotPrej() {
     // Naprava, ki ni umaknjena: nov nepodpisan vnos (starejsa sredisca ne podpisujejo) gre skozi kot prej.
     preveri("novejsi nepodpisan vnos neumaknjene naprave se sprejme", o.krog.zdruzi(vnos(o.id, javni(o.naprava), 150.0, "hub"), varujUmike = true))
     preveri("nepodpisana nova naprava se sprejme", o.krog.zdruzi(vnos("tablica", javni(par()), 120.0, "hub"), varujUmike = true))
-    // Umik s sredisca ostane brez podpisa veljaven (umik samo jemlje).
+    // Umik s sredisca brez podpisa ne velja vec (lastnik 27. 12. 2026: drugo napravo odstrani samo naprava s polnim dostopom).
     val umik = JsonLahki.Zapis().stevilo("v", 1.0).surovo("clani", "{}").surovo("umiki", JsonLahki.Zapis().surovo("tablica",
         JsonLahki.Zapis().stevilo("umaknjeno", 400.0).niz("umaknil", "hub").toString()).toString()).toString()
-    preveri("nepodpisan umik s sredisca velja", o.krog.zdruzi(umik, varujUmike = true) && o.krog.jeUmaknjen("tablica"))
+    preveri("nepodpisan umik s sredisca ne velja", !o.krog.zdruzi(umik, varujUmike = true, porok = { true }) && !o.krog.jeUmaknjen("tablica"))
     // Vnos, starejsi od umika, naprave ne vrne in podpisa ne potrebuje.
     o.umakni()
     o.krog.zdruzi(vnos(o.id, javni(o.naprava), 150.0, "hub"), varujUmike = true)
@@ -208,10 +208,14 @@ private fun porostvoPoPodpisu() {
 private fun casInUmikPopravki() {
     val k = par()
     val kljucK = javni(k)
+    val u = par()
+    val idU = KrogZaupanja.idIzKljuca(javni(u))
     fun surovVnos(id: String, dodano: String): String =
         """{"v":1,"clani":{"$id":{"kljuc":"$kljucK","ime":"N","platforma":"linux","dodano":$dodano,"dodal":"hub"}},"umiki":{}}"""
     fun surovUmik(id: String, ob: String): String =
-        """{"v":1,"clani":{},"umiki":{"$id":{"umaknjeno":$ob,"umaknil":"hub"}}}"""
+        """{"v":1,"clani":{},"umiki":{"$id":{"umaknjeno":$ob,"umaknil":"$idU","podpis":"${podpis(u, KrogZaupanja.podatkiUmika(id, ob.toDouble(), idU))}"}}}"""
+    // Umik podpise naprava s polnim dostopom (lastnik 27. 12. 2026).
+    fun KrogZaupanja.umik(id: String, ob: String) { zdruzi(vnos(idU, javni(u), 1.0, "hub"), varujUmike = true); zdruzi(surovUmik(id, ob), varujUmike = true, porok = { it == idU }) }
     // Neskoncen ali negativen cas: vnos se preskoci.
     val c1 = KrogZaupanja()
     preveri("dodano = neskoncno preskoceno", !c1.zdruzi(surovVnos("x", "1e999"), varujUmike = true) && c1.clan("x") == null)
@@ -219,8 +223,8 @@ private fun casInUmikPopravki() {
     preveri("dodano < 0 preskoceno", !c1.zdruzi(surovVnos("x", "-5"), varujUmike = true) && c1.clan("x") == null)
     // Umik z neskoncnim ali negativnim casom ne zaklene naprave.
     c1.zdruzi(surovVnos("x", "100"), varujUmike = true)
-    c1.zdruzi(surovUmik("x", "1e999"), varujUmike = true)
-    c1.zdruzi(surovUmik("x", "-1"), varujUmike = true)
+    c1.umik("x", "1e999")
+    c1.umik("x", "-1")
     preveri("umik z neskoncnim/negativnim casom ne velja", !c1.jeUmaknjen("x") && c1.clan("x") != null)
     preveri("umakni z NaN ne velja", !c1.umakni("x", "hub", Double.NaN) && c1.clan("x") != null)
     preveri("preimenuj z NaN ne velja", !c1.preimenuj("x", "Novo", Double.NaN))
@@ -257,12 +261,12 @@ private fun casInUmikPopravki() {
     // Zdruzitev: umik, starejsi od nepotrjenega `dodano`, velja; od potrjenega ne.
     val c4 = KrogZaupanja()
     c4.zdruzi(vnos("c", javni(par()), 1000.0, "hub"), varujUmike = true)
-    c4.zdruzi(surovUmik("c", "500"), varujUmike = true)
+    c4.umik("c", "500")
     preveri("zdruzitev: umik pred nepotrjenim dodano velja", c4.jeUmaknjen("c") && c4.clan("c") == null)
     val c5 = KrogZaupanja()
     c5.zdruzi(vnos(idA, javni(a), 100.0, "hub"), varujUmike = true)
     c5.zdruzi(vnos(idLina, javni(lina), 200.0, idA, a), varujUmike = true)
-    c5.zdruzi(surovUmik(idLina, "150"), varujUmike = true)
+    c5.umik(idLina, "150")
     preveri("zdruzitev: umik pred potrjenim dodano ne velja", !c5.jeUmaknjen(idLina) && c5.clan(idLina) != null)
 }
 
