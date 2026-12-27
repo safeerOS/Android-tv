@@ -53,7 +53,7 @@ preveri("pomocnik: drug posamezen film zavrze pozen tok", re.search(r"spletnaVrs
         and "trenutna()?.id?.let(SprotnaPomocPravila::izvirniId) == id" in g)
 preveri("pomocnik: prekinjen tok ne zacne naslednje epizode", "SprotnaPomocPravila.posnetekKoncan(SprotnaPomoc.previja, polozaj, trajanje, SprotnaPomoc.pretvorjen == it.id)" in pa
         and "SprotnaPomoc.pretvorjen = tok.id" in pk2)
-preveri("pomocnik: potrjen konec epizode zaslon izve pred koncem storitve", 0 < pk2.find("SprotnaPomoc.pretvorjen = tok.id") < pk2.find("poslusalci.toList().forEach { it() }") < pk2.find("naprejPoKoncu() } else konec()")
+preveri("pomocnik: potrjen konec epizode zaslon izve pred koncem storitve", 0 < pk2.find("SprotnaPomoc.pretvorjen = tok.id") < pk2.find("poslusalci.toList().forEach { it() }") < pk2.find("naprejPoKoncu() } else if (obOdpovediToka?.invoke() != true) konec()")
         and re.search(r"poslusalec: \(\) -> Unit = \{ glavna\.post \{ SprotnaPomoc\.pretvorjen\?\.let \{ preveriNaslednjo\(odstej = false\) \}; osvezi\(\)", pa) is not None)
 ob2 = g[g.find("override fun onPlayerError(error: PlaybackException) {"):]
 preveri("pomocnik: seznam pred preskokom pocaka na pomocnika", 0 < ob2.find("SprotnaPomocPravila.cakajPomoc(") < ob2.find("YoutubeVrstaPravila.naprejPoNapaki("))
@@ -106,7 +106,7 @@ preveri("pomocnik: brez zaslona toka niti ne narocimo; okence na Domu steje kot 
         0 < prs.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return }") < prs.find("\"video.stream\"")
         and "&& !GlasbaActivity.okenceNaDomu()" in sp and re.search(r"\"video\.stream\", p, 30_000, LinkOdjemalec\.Odgovor \{ izid, napaka -> glavna\.post \{", prs) is not None)
 preveri("pomocnik: po neuspehu se izvirnik brez zaslona ne zacne sam, ob vrnitvi vprasa znova",
-        0 < ob.find("if (izid != SprotnaPomocPravila.Izid.NIHCE) { izvirnikSprotnega = izvirnik; return@runOnUiThread }") < ob.find("GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik)"))
+        re.search(r"if \(izid != SprotnaPomocPravila\.Izid\.NIHCE\) \{\s*izvirnikSprotnega = izvirnik[^}]*?return@runOnUiThread\s*\}.*?GlasbaStoritev\.predvajaj\(applicationContext, listOf\(izvirnik\)", ob, re.S) is not None)
 spr = telo_z("override fun handleRelease")
 preveri("mrtev pogled se odpne in unici, tudi ce ga ni mogoce vec ustaviti",
         "if (mrtev) { odpni(); return }" in telo("skrij") and "if (!mrtev) try { pogled.stopLoading()" in spr and "try { pogled.destroy() }" in spr)
@@ -147,8 +147,9 @@ preveri("dotik: na ozkem telefonu se gumba Nazaj in Predvajaj na napravi ne prek
         "nazaj.getChildAt(1).visibility = if (pokoncno && ozek) View.GONE else View.VISIBLE" in pz and "z.maxWidth = dp(sirinaDp - 96)" in pz)
 preveri("pomocnik: previjanje brez zaslona starega toka ne ustavi", 0 < prv.find("if (namera.brezZaslona()) { naKonec(Izid.ODSEL); return@koPovezan }") < prv.find("video.stream_stop"))
 preveri("pomocnik: ponovljena prosnja uporabi trenutno mesto posnetka", 0 < prs.find("val pozicijaMs = pozicija()") < prs.find("\"seek_ms\", pozicijaMs"))
+obn = pa[pa.find("private fun obNapaki("):pa.find("private var sprotnoPreverjeno")]
 preveri("pomocnik: napaka toka, ki ga je ustavilo previjanje, ne zacne iskanja od starega mesta",
-        0 < ob.find("if (t != null && SprotnaPomoc.previja) return") < ob.find("isceDrugega = true") and "playerError?.let { a.obNapaki(it, ciljMs) }" in pa and "PredvajanjeActivity.poNeuspelemPrevijanju(cilj)" in prv)
+        0 < obn.find("if (t != null && SprotnaPomoc.previja) return") < obn.find("zamenjajPomocnika(t, izvirnik, ciljMs)") and "playerError?.let { a.obNapaki(it, ciljMs) }" in pa and "PredvajanjeActivity.poNeuspelemPrevijanju(cilj)" in prv)
 preveri("mrtvega (se ne unicenega) pogleda igralec ne klice vec",
         "mrtev = true" in telo_z("private fun javiSmrtStrani") and "if (sproscen || mrtev) return" in telo("pokazi")
         and "if (kino || sproscen || mrtev || a.isFinishing) return" in s and "&& !mrtev) pogled.setRendererPriorityPolicy" in telo_z("protected fun odpni")
