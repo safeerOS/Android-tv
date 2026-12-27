@@ -1479,15 +1479,23 @@ class HubUsmerjevalnik(
      */
     fun odstraniNapravo(deviceId: String) {
         if (deviceId == lastniId) return
-        val kljuc = krog.clanZaId(deviceId)?.kljuc
-        if (kljuc != null && kljuc == krog.clanZaId(lastniId)?.kljuc) return
+        // Jedro kljuca pove tudi zeton (sorodni program pod imenom, ki ga krog ne pozna).
+        val jedro = synchronized(kljucnica) { zetoni.values.firstOrNull { it.deviceId == deviceId && it.jedro.isNotEmpty() }?.jedro }
+            ?: jedroNaprave(deviceId, krog.clanZaId(deviceId)?.kljuc.orEmpty())
+        if (jedro.isNotEmpty() && jedro == jedroNaprave(lastniId, krog.clanZaId(lastniId)?.kljuc.orEmpty())) return
         val idji = LinkedHashSet<String>()
         idji.add(deviceId)
-        if (kljuc != null) for (c in krog.clani()) if (c.kljuc == kljuc) idji.add(c.id)
+        if (jedro.isNotEmpty()) {
+            for (c in krog.clani()) if (KrogZaupanja.idIzKljuca(c.kljuc) == jedro) idji.add(c.id)
+            synchronized(kljucnica) { for (n in zetoni.values) if (n.jedro == jedro) idji.add(n.deviceId) }
+        }
+        idji.remove(lastniId)
         for (id in idji) {
             prekliciNapravo(id)
-            val dodano = krog.clan(id)?.dodano ?: continue
-            krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), dodano + 0.001))
+            val clan = krog.clan(id) ?: continue
+            // Staro ime, ki ga v krogu zdaj drzi druga naprava (drug kljuc), ostane njej.
+            if (jedro.isNotEmpty() && KrogZaupanja.idIzKljuca(clan.kljuc) != jedro) continue
+            krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), clan.dodano + 0.001))
         }
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
@@ -1930,6 +1938,11 @@ class HubUsmerjevalnik(
             return potrditev(id, "rejected", "Povezava je ze prijavljena pod drugim device_id.", koda = "napacen_device_id")
         }
         od.vstopnica?.let { v -> synchronized(kljucnica) { vezaneVstopnice.keys.firstOrNull { enaka(it, v) }?.let { vezaneVstopnice.remove(it) } } }
+
+        // Povezava, odprta pred odstranitvijo: brez novega zetona (nova koda) se odstranjena naprava ne prijavi.
+        if (krog.jeOdstranjena(deviceId) && synchronized(kljucnica) { zetoni.values.none { it.deviceId == deviceId } }) {
+            return potrditev(id, "rejected", "Naprava je bila odstranjena.", koda = "naprava_ni_seznanjena")
+        }
 
         val vloga = tovor.niz("role") ?: "receiver"
         val zmoznosti = tovor.nizi("capabilities").ifEmpty { listOf("url", "control") }

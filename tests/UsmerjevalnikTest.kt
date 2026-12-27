@@ -2398,6 +2398,18 @@ private fun preizkusOdstraniNapravo() {
     preveri("kjer ga nima, ostane", nezaupa.jeClan(pcId))
     u.odstraniNapravo(hubId)
     preveri("sredisce samega sebe ne odstrani", u.krog.jeClan(hubId))
+    // Varnostni pregled 27. 12. 2026: povezava, odprta pred odstranitvijo, se po njej ne prijavi.
+    u.obdelaj(Lazni("192.168.0.51"), registracija(pcId, "receiver"))
+    preveri("odstranjena naprava se ne prijavi vec", !u.povezaniPrejemniki().contains(pcId))
+    // Sorodni program (star id, zeton pod kljucem naprave): Odstrani na njegovem vnosu odstrani celo napravo.
+    val v = usmerjevalnik(LazniPomnilnik()); v.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    v.krog.lastniKljuc = hubKljuc; v.krog.podpisnik = { podpisi(hub, it) }
+    for (c in clani) v.krog.dodaj(c)
+    val pcZeton = v.zagotoviLastniZeton(pcId, "PC"); v.veziZeton(pcId, pcKljuc)
+    val o = v.odgovori(zahteva("POST", "/cast/pair/sibling", """{"device_id":"$pcId-control","name":"S"}""", "192.168.0.50", glave = mapOf("x-safeer-token" to pcZeton)))
+    preveriEnako("sorodnik dobi zeton za preizkus", 200, o?.koda)
+    v.odstraniNapravo("$pcId-control")
+    preveri("odstrani sorodnika odstrani celo napravo", !v.krog.jeClan(pcId) && !v.jeVeljavenZeton(pcZeton) && v.krog.jeClan(telId))
 }
 
 private fun preizkusDvojnePovezave() {

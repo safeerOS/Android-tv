@@ -357,13 +357,21 @@ class PredvajanjeActivity : OsActivity() {
                 // Tudi po Nazaj v okence na Domu: izvirnik igra tam naprej.
                 if (izid == SprotnaPomocPravila.Izid.ZAMENJANO || !GlasbaStoritev.naMestuVrste(mesto)) return@runOnUiThread
                 // ODSEL: izvirnik ostane znan, da ob vrnitvi iscemo znova.
-                if (izid != SprotnaPomocPravila.Izid.NIHCE) { izvirnikSprotnega = izvirnik; return@runOnUiThread }
+                if (izid != SprotnaPomocPravila.Izid.NIHCE) {
+                    izvirnikSprotnega = izvirnik
+                    // Tok, ki se je le koncal (brez napake predvajalnika), ob vrnitvi sam ne sprozi nicesar.
+                    odpovedBrezZaslona = GlasbaStoritev.predvajalnik?.playerError == null
+                    return@runOnUiThread
+                }
                 izvajalec.text = izvirnik.izvajalec
                 GlasbaStoritev.zacetnoMesto = izvirnik.id to pozicija
                 GlasbaStoritev.predvajaj(applicationContext, listOf(izvirnik), 0, streznik)
                 GlasbaStoritev.brezPomocnika(izvirnik.id)
             } })
     }
+
+    /** Menjavo pomocnika je prekinil odhod z zaslona: ob vrnitvi jo ponovimo. */
+    private var odpovedBrezZaslona = false
 
     private val odpovedToka: () -> Boolean = {
         val t = GlasbaStoritev.trenutna()?.let { SprotnaPomoc.tokZa(it) }
@@ -421,6 +429,7 @@ class PredvajanjeActivity : OsActivity() {
         val e = p?.playerError
         val tok = GlasbaStoritev.trenutna()?.let { SprotnaPomoc.tokZa(it) } != null
         val cilj = SprotnaPomoc.vzemiPrekinjenCilj()
+        if (odpovedBrezZaslona) { odpovedBrezZaslona = false; if (e == null && odpovedToka()) return }
         if (cilj == null && !SprotnaPomoc.previja) ciljSprotnega = -1L      // tok se je medtem zamenjal
         when (SprotnaPomocPravila.obVrnitvi(prekinjenaPriprava != null && pripravljamNaslov != null, cilj != null && pripravljamNaslov == null,
             // Med pripravo novega filma napaka prejsnjega ne steje.

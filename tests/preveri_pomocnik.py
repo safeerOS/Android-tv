@@ -21,6 +21,8 @@ if 'startsWith("rmnet")' not in (link / "DatotekeStreznik.kt").read_text(encodin
 pretok = (link / "Pretok.kt").read_text(encoding="utf-8")
 if "krajevniNaslov() == null" not in pretok.split("val t = Tok(", 1)[0]:
     napake.append("telefon brez domacega omrezja zacne pretvorbo")
+if "odpovedToka()" not in zaslon.split("private fun nadaljujIskanje()", 1)[-1][:1500]:
+    napake.append("po vrnitvi na zaslon se menjava pomocnika ne nadaljuje")
 if napake:
     sys.exit("NAPAKA pomocnik: " + ", ".join(napake))
 print("preveri_pomocnik: OK")
