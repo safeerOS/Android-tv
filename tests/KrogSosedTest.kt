@@ -722,6 +722,24 @@ private fun starIdOdstranjen() {
     val drugi = N(); val zgodnji = nov().od(krog(V(drugi.id, drugi.kljuc, 1.0, poln.id, poln))).od(vrnitev).od(odhod).od(spet)
     zgodnji.zdruzi(samoUmik("umiki", x.id, "100", drugi), preveriPodpise = true, porok = { it == drugi.id })
     preveri("dokaz, prejet pred umikom, gre naprej", JsonLahki.objekt(zgodnji.json())?.objekt("vrnitve")?.ima(x.id) == true)
+    // Odjavljena naprava, ki ji je poln dostop odstranil staro ime: vnos imena in umik prideta v istem krogu ali loceno (primerjava z Linuxom, seme 83).
+    val clanica = krog(V(x.id, x.kljuc, 5.0, poln.id, poln)); val odsla = samoUmik("umiki", x.id, "80", x); val nazaj = krog(V(x.id, x.kljuc, 200.0, h.id, h))
+    val obojeU = vnos.replace("\"umiki\":{}", ime.substring(ime.indexOf("\"umiki\"")).dropLast(1)); check(JsonLahki.objekt(obojeU)?.objekt("umiki")?.ima("tv-x") == true)
+    val imePrej = samoUmik("umikiPrej", "tv-x", "100", poln); val obojeP = vnos.dropLast(1) + "," + imePrej.substring(imePrej.indexOf("\"umikiPrej\""))
+    for (vnosPrej in listOf(50.0, 70.0)) for (sredisce in listOf(false, true)) for (jamci in listOf(false, true)) for ((i, pot) in listOf(listOf(obojeU), listOf(obojeP), listOf(vnos, ime), listOf(ime, vnos)).withIndex()) {
+        val k = nov(); fun od(j: String) = k.zdruzi(j, preveriPodpise = !sredisce, varujUmike = sredisce, sosedJamci = jamci, porok = { it == poln.id })
+        od(if (vnosPrej == 50.0) clanica else krog(V(x.id, x.kljuc, 55.0, h.id, h))); od(odsla); check(!k.jeClan(x.id))
+        for (j in pot) od(j)
+        val se = nov().od(k.json())
+        od(nazaj); preveri("odjavljeno in pod starim imenom odstranjeno napravo vrne samo poln dostop (vnos $vnosPrej, sredisce $sredisce, jamci $jamci, pot $i)", !k.jeClan(x.id) && !k.jeClan("tv-x") && !se.od(nazaj).jeClan(x.id))
+        od(krog(V(x.id, x.kljuc, 300.0, poln.id, poln))); preveri("odjavljeno in odstranjeno vrne poln dostop (pot $i)", k.jeClan(x.id) && !k.jeClan("tv-x"))
+    }
+    // Pripisano drugo staro ime odjavljeni napravi ne zapre vpisa s kodo pod njenim imenom (pregled 12m, 27. 12. 2026).
+    val svoje = nov().od(krog(V("tv-a", x.kljuc, 5.0, poln.id, poln))); check(svoje.jeClan("tv-a"))
+    check(svoje.umakni("tv-a", jaz.id, 80.0, odjava = true)); svoje.od(krog(V("tv-b", x.kljuc, 50.0, h.id, h)))
+    check(JsonLahki.objekt(svoje.json())?.objekt("clani")?.ima("tv-b") == true && !svoje.jeClan("tv-b"))
+    preveri("pripisano ime ne zapre vpisa pod svojim imenom", svoje.smeVpisati("tv-a", x.kljuc, vrne = true))
+    preveri("brez kode ali pod neznanim imenom vpisa ni", !svoje.smeVpisati("tv-a", x.kljuc, vrne = false) && !svoje.smeVpisati("tv-c", x.kljuc, vrne = true))
     // Ponovljen krog stanja ne zapisuje znova (nas stari id, ki ga je podpisal navaden clan).
     var zapisov = 0
     val stevec = object : HubUsmerjevalnik.Shramba by PomniKrog() { override fun pisi(kljuc: String, vrednost: String) { zapisov++ } }

@@ -223,6 +223,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         if (umaknjen && !vrne) return false
         if (jeIdIzKljuca(id)) return id.take(DOLZINA_ID_IZ_KLJUCA) == jedro
         if (vnosi.any { it.id == id && jeVeljaven(it) }) return true
+        if (umaknjen && vnosi.any { it.id == id }) return true      // njeno ime; drugo ime ji je lahko pripisal kdo drug
         vnosi.all { it.id == id } && (vnosi.isNotEmpty() || !umaknjen)
     }
 
@@ -779,6 +780,8 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             for (nov in vrnitve) if (smeVrniti(nov)) {
                 vpisi(nov)
                 if (sPravico(nov) && clan(nov.id) != null) priznaj(nov)
+            } else if (!jeIdIzKljuca(nov.id) && clani[nov.id] == null && !jeVeljaven(nov) && potrjen(nov)) {
+                vpisi(nov)      // ostane umaknjen, pove pa, cigavo je staro ime: njegova odstranitev lahko pride sele za njim
             }
             if (sosedJamci) {
                 // Drugi prehod: umiki in vsi preverljivi vnosi so ze vpisani, ostanejo clani, ki jih poznamo samo po sosedu.
