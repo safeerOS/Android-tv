@@ -47,5 +47,11 @@ fun main() {
     check(QrPravila.smePoslatiZeton(o, o.uppercase(), false)) { "pripeti odtis = koda" }
     check(!QrPravila.smePoslatiZeton(o.take(16), o.take(16), false)) { "skrajsan odtis ne velja" }
     check(QrPravila.smePoslatiZeton(o.reversed(), o, true)) { "kljuc kroga preveri potrdilo sam (HubTls.Zaupnik)" }
+    // 28. 12. 2026: naslov v kodi je »ip:vrata« brez sheme - prijava gre najprej tja, nato na shranjeni Hub.
+    check(QrPravila.osnovePrijave("192.168.1.10:8990", "https://192.168.1.20:8990") == listOf("https://192.168.1.10:8990", "https://192.168.1.20:8990"))
+    check(QrPravila.osnovePrijave("192.168.1.20:8990", "https://192.168.1.20:8990") == listOf("https://192.168.1.20:8990"))
+    check(QrPravila.osnovePrijave("", "https://192.168.1.20:8990") == listOf("https://192.168.1.20:8990"))
+    check(QrPravila.osnovePrijave("8.8.8.8:8990", "") == emptyList<String>()) { "javni naslov nikoli" }
+    check(QrPravila.osnovePrijave("", "http://192.168.1.20:8990") == emptyList<String>()) { "samo TLS" }
     println("QrPravilaTest: OK")
 }

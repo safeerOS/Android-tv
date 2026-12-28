@@ -65,6 +65,8 @@ preveri("odstranitev: uspeh samo z removed == id", 'json.optString("removed") ==
 preveri("nedosegljiva naprava ima ikono svoje vrste", 'ikonaNaprave(krog.clan(id)?.platforma.orEmpty())' in b("os/NapraveActivity.kt"))
 _pozabi = [v for v in (K / "assets/link/link.js").read_text(encoding="utf-8").splitlines() if v.strip().startswith("pozabiPotrdi:")]
 preveri("vprasanje pred »Pozabi to napravo« pove, da gredo tudi dovoljenja (vsi jeziki)", len(_pozabi) == 6 and all(any(b_ in v for b_ in ("dovoljenja", "permissions", "Berechtigungen", "permisos", "autorisations", "autorizzazioni")) for v in _pozabi))
+preveri("prijava s QR poskusi naslov iz kode in shranjeni Hub", "QrPravila.osnovePrijave(koda.naslov, HubPairing.httpBase(naslovHuba()))" in b("link/QrPrijavaActivity.kt"))
+preveri("prijava s QR prebere kljuc kroga enkrat", b("link/QrPrijavaActivity.kt").split("fun klic(")[1].split("fun b(")[0].count("kljucKroga()") == 1 and "smeZeton(koda)) return null" not in b("link/QrPrijavaActivity.kt"))
 preveri("403 pove, naj se potrdi e-naslov, v vseh jezikih", len(_nizi) == 7 and all('name="scit_z_kljuc_403"' in s for s in _nizi)
         and "AbuseChPravila.Preverba.NI_DOVOLJEN -> R.string.scit_z_kljuc_403" in b("scit/ScitActivity.kt"))
 

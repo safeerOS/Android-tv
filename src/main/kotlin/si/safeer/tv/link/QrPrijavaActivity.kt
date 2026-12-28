@@ -13,7 +13,6 @@ import si.safeer.tv.cast.HubKrmilnik
 import si.safeer.tv.cast.HubPairing
 import si.safeer.tv.cast.HubTls
 import si.safeer.tv.cast.KrogNaprave
-import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -214,7 +213,7 @@ class QrPrijavaActivity : Activity() {
         getSharedPreferences(HubPairing.PREFS_NAME, Context.MODE_PRIVATE).getString("hub_url", "") ?: ""
 
     /**
-     * POST neposredno na Hub, ki je kodo izdal (naslov iz same kode) - peer-to-peer. Odtis, ki mu
+     * POST neposredno na Hub, ki je kodo izdal (naslov iz same kode), sicer na shranjeni hub_url - peer-to-peer. Odtis, ki mu
      * zaupamo za TO povezavo, je tisti iz kode (uporabnik jo je fizicno videl/skeniral); kljuc iz
      * kroga (ce gre za izvoljeni hub) dodamo se vedno, ce je na voljo.
      * Vrne (odgovor ali null ob napaki povezave, odtis potrdila, ki smo ga videli).
@@ -228,25 +227,34 @@ class QrPrijavaActivity : Activity() {
 
     private fun klic(pot: String, koda: Prijava): Pair<JSONObject?, String?> {
         var videni: String? = null
-        // Druga ograja: brez zaupanja Hubu klic sploh ne gre ven (tudi ce bi ga kdo poklical mimo onCreate).
-        if (!smeZeton(koda)) return null to null
         return try {
-            val ciljniNaslov = koda.naslov.ifBlank { naslovHuba() }
-            val osnova = HubPairing.httpBase(ciljniNaslov)
-            if (osnova.isBlank()) return null to null
-            val povezava = URL(osnova + pot).openConnection() as HttpURLConnection
-            if (povezava !is HttpsURLConnection) return null to null
+            // Kljuc preberemo enkrat: ista vrednost odloci, ali zeton sme ven, in pripne potrdilo (druga nit ga lahko pobrise).
             val kljuc = kljucKroga()
+            // Druga ograja: brez zaupanja Hubu klic sploh ne gre ven (tudi ce bi ga kdo poklical mimo onCreate).
+            if (!QrPravila.smePoslatiZeton(koda.odtis, HubTls.pripetiOdtis(this), !kljuc.isNullOrBlank())) return null to null
             val (tovarna, zaupnik) = HubTls.odjemalec(koda.odtis, kljuc)
-            povezava.sslSocketFactory = tovarna
-            povezava.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+            // Prvi naslov, s katerim uspe povezava IN rokovanje TLS; po oddani zahtevi ne poskusamo drugje.
+            val povezava = QrPravila.osnovePrijave(koda.naslov, HubPairing.httpBase(naslovHuba())).firstNotNullOfOrNull { osnova ->
+                try {
+                    (URL(osnova + pot).openConnection() as HttpsURLConnection).apply {
+                        // Preusmeritev bi zeton v glavi odnesla drugam (kot HubTls.zavaruj).
+                        instanceFollowRedirects = false
+                        sslSocketFactory = tovarna
+                        hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+                        requestMethod = "POST"
+                        connectTimeout = 3000
+                        readTimeout = 8000
+                        setRequestProperty("x-safeer-token", HubPairing.token(this@QrPrijavaActivity).orEmpty())
+                        setRequestProperty("Content-Type", "application/json")
+                        doOutput = true
+                        connect()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Na tem naslovu ni Huba: ${e.message}")
+                    null
+                }
+            } ?: return null to null
             try {
-                povezava.requestMethod = "POST"
-                povezava.connectTimeout = 5000
-                povezava.readTimeout = 8000
-                povezava.setRequestProperty("x-safeer-token", HubPairing.token(this).orEmpty())
-                povezava.setRequestProperty("Content-Type", "application/json")
-                povezava.doOutput = true
                 val telo = JSONObject().put("qr_id", koda.id).put("secret", koda.skrivnost).toString()
                 povezava.outputStream.use { it.write(telo.toByteArray(Charsets.UTF_8)) }
                 val status = povezava.responseCode

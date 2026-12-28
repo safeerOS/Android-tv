@@ -13,6 +13,7 @@
 - Tudi povezave na kratke posnetke, prenose v živo in vdelane posnetke odprejo pravi posnetek, seznam predvajanja pa se ohrani.
 
 ### Safeer Link: odjava in odstranitev naprave
+- Prijava druge naprave s kodo QR ne javi več »Safeer Link se ne oglasi«, ko koda kaže na drugo napravo v domačem omrežju, kot jo ima telefon shranjeno.
 - »Pozabi to napravo« zdaj pozabi tudi vse znane naprave in njihova dovoljenja; po ponovni povezavi jih dodeliš znova. Vprašanje pred tem to pove.
 - Napravo, ki je bila iz kroga odstranjena ali samodejno pospravljena še pred to posodobitvijo, mora ob vrnitvi potrditi naprava s polnim dostopom.
 - Naprava, ki jo dodaš na eni napravi, je vidna tudi na drugih; novo ime pride do vseh.

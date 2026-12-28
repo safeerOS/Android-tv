@@ -61,6 +61,14 @@ object QrPravila {
     fun preselitev(imaZeton: Boolean, pripetiOdtis: String?, odtisIzKode: String): Boolean =
         imaZeton && !pripetiOdtis.isNullOrBlank() && !pripetiOdtis.equals(odtisIzKode, ignoreCase = true)
 
+    /**
+     * Kam gre prijava s QR: najprej na naslov iz kode (»ip:vrata«, samo zaseben), nato na shranjeni Hub [shranjena]
+     * (»https://…«). Klicatelj vedno zahteva pripeti odtis potrdila, zato zeton dobi samo imetnik tega potrdila.
+     */
+    fun osnovePrijave(izKode: String, shranjena: String): List<String> = listOfNotNull(
+        izKode.takeIf { zasebniNaslovSredisca(it) }?.let { "https://$it" },
+        shranjena.takeIf { it.startsWith("https://") }).distinct()
+
     /** Odtis za prikaz uporabniku: prvih 16 znakov v skupinah po stiri (»a1b2 c3d4 e5f6 a7b8«). */
     fun kratekOdtis(odtis: String): String = odtis.take(16).chunked(4).joinToString(" ")
 }
