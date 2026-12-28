@@ -26,11 +26,15 @@ function okolje(naslov, moznosti) {
     const navigacije = [];
     const shramba = new Map();
     const ura = { zdaj: 1000000 };
+    const stran = { besedilo: '' };
+    const ure = [];
     const u = new URL(naslov);
     const location = {
         get href() { return u.href; }, get hostname() { return u.hostname; }, get pathname() { return u.pathname; },
         get origin() { return u.origin; }, get search() { return u.search; },
-        assign(n) { navigacije.push(['assign', String(n)]); }, replace(n) { navigacije.push(['replace', String(n)]); },
+        get hash() { return u.hash; },
+        assign(n) { navigacije.push(['assign', String(n)]); },
+        replace(n) { navigacije.push(['replace', String(n)]); if (String(n).startsWith(u.href.split('#')[0] + '#')) u.href = String(n); },
     };
     const zgodovina = {
         klici: [],
@@ -39,7 +43,9 @@ function okolje(naslov, moznosti) {
     };
     const okno = {
         location, history: zgodovina, URL,
-        document: { addEventListener(ime, f, zajem) { poslusalci.push({ ime, f, zajem }); } },
+        document: { addEventListener(ime, f, zajem) { poslusalci.push({ ime, f, zajem }); },
+            body: { get innerText() { return stran.besedilo; } } },
+        setInterval: (f) => { ure.push(f); return ure.length; },
         sessionStorage: moznosti.brezShrambe
             ? { getItem() { throw new Error('ni shrambe'); }, setItem() { throw new Error('ni shrambe'); } }
             : { getItem: (k) => (shramba.has(k) ? shramba.get(k) : null), setItem: (k, v) => { shramba.set(k, String(v)); } },
@@ -50,7 +56,9 @@ function okolje(naslov, moznosti) {
     vm.runInContext(PRIPRAVA, okno);
     vm.runInContext(KODA, okno);
     const klik = () => poslusalci.find((p) => p.ime === 'click');
-    return { okno, poslusalci, navigacije, zgodovina, shramba, ura, klik, izvedi: (koda) => vm.runInContext(koda, okno) };
+    const tik = (ms) => { ura.zdaj += ms || 700; ure.forEach((f) => f()); };
+    const pojdi = (hash) => { u.hash = hash; };   // stran sama zamenja sidro
+    return { stran, tik, pojdi, okno, poslusalci, navigacije, zgodovina, shramba, ura, klik, izvedi: (koda) => vm.runInContext(koda, okno) };
 }
 
 /** Dotik na povezavo; vrne, ali ga je skripta prestregla. */
@@ -233,6 +241,49 @@ for (const naslov of ['https://m.youtube.com/results?search_query=x', 'https://w
         assert.strictEqual(p.poslusalci.filter((x) => x.ime === 'click').length, 1);
         p.izvedi('history.pushState({}, "", "/watch?v=bbbbbbbbbbb")');
         assert.strictEqual(p.navigacije.length, 1);
+    }
+    // ------------------------------------------------------------------ YouTube za TV: posnetek iz povezave (28. 12. 2026)
+    // Izmerjeno na TV: tv#/watch?v=X -> po ~4 s izbira racuna zamenja sidro z #/ -> po gostu domaca stran, posnetek izgubljen.
+    const CILJ = '#/watch?v=c2gB83g_HSc';
+    const TV = 'https://www.youtube.com/tv' + CILJ;
+    const VRNITEV = [['replace', TV]];
+    const IZBIRA = 'Dodaj račun\nDodaj račun otroka\nGlejte kot gost';
+    const na = (o, hash, besedilo, ms) => { o.pojdi(hash); o.stran.besedilo = besedilo || ''; o.tik(ms); };
+    const izbira = (o, ms) => na(o, '#/', IZBIRA, ms);
+    const domov = (o) => { na(o, '#/', 'Domov Glasba'); o.tik(); };
+    const primer = (opis, koraki, pricakovano, naslov) => {
+        const o = okolje(naslov || TV);
+        koraki(o);
+        assert.deepStrictEqual(o.navigacije, pricakovano, opis);
+        return o;
+    };
+    primer('dokler je izbira na zaslonu, nic', (o) => { o.tik(); izbira(o); o.tik(5000); }, []);
+    primer('po gostu nazaj na posnetek, samo enkrat', (o) => { izbira(o); domov(o); o.tik(5000); domov(o); domov(o); }, VRNITEV);
+    primer('pocasna izbira (3 min na zaslonu) se velja', (o) => { izbira(o); for (let i = 0; i < 4; i++) izbira(o, 45000); domov(o); }, VRNITEV);
+    primer('en prazen okvir med risanjem izbire ne porabi vrnitve', (o) => { izbira(o); na(o, '#/', ''); izbira(o); domov(o); }, VRNITEV);
+    primer('pred izbiro odsel drugam: cilj odpade', (o) => { na(o, '#/browse?c=FEtopics_music'); izbira(o); domov(o); }, []);
+    primer('YouTube se vrne sam: poznejsi Domov ostane', (o) => { izbira(o); na(o, CILJ); domov(o); }, []);
+    primer('brez izbire racuna gre uporabnik lahko domov', (o) => { domov(o); o.tik(5000); }, []);
+    primer('po izbiri v Glasbo, nato Domov: nic', (o) => { izbira(o); na(o, '#/browse?c=FEtopics_music'); domov(o); }, []);
+    primer('prijava v racun se ne prekine', (o) => { izbira(o); na(o, '#/', 'Prijava s telefonom: yt.be/activate'); domov(o); }, []);
+    primer('star cilj ne velja', (o) => { izbira(o); na(o, '#/', 'x', 3 * 60 * 1000); domov(o); }, []);
+    primer('brez posnetka v naslovu nic', (o) => { izbira(o); domov(o); }, [], 'https://www.youtube.com/tv');
+    // Skok na Glasbo ne sme prehiteti vrnitve na posnetek.
+    {
+        const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
+        const zac = kt.indexOf('function gostNaVsebino()');
+        const fun = kt.slice(zac, kt.indexOf('\n            }\n', zac) + 15);
+        for (const [cilj, skokov] of [[{ h: CILJ, izbira: true }, 0], [{ h: CILJ, izbira: false }, 1], [{}, 1], [null, 1]]) {
+            const okno = { zdaj: 100000, skoki: 0, GOST_VSEBINA: 'x',
+                location: { replace() { okno.skoki++; } },
+                sessionStorage: { getItem: () => JSON.stringify(cilj), setItem() {} } };
+            okno.Date = { now: () => okno.zdaj };
+            vm.createContext(okno);
+            vm.runInContext('var gostSkokOpravljen = false, domacaOdKdaj = 0; function jeDomaciZaslon() { return true; }' +
+                'function jePraznaDomaca() { return true; }' + fun, okno);
+            for (let i = 0; i < 3; i++) { vm.runInContext('gostNaVsebino()', okno); okno.zdaj += 6000; }
+            assert.strictEqual(okno.skoki, skokov, 'skok na Glasbo pri cilju ' + JSON.stringify(cilj));
+        }
     }
     console.log('youtube_zacetek_test: OK');
 })().catch((napaka) => { console.error(napaka); process.exit(1); });

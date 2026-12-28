@@ -2,7 +2,8 @@
  * YouTube v vgrajenem brskalniku: posnetek se zacne brez cakanja na oglas.
  *
  * Tece ob zacetku dokumenta, pred skriptami strani (WebViewCompat.addDocumentStartJavaScript), na youtube.com in
- * youtube-nocookie.com. Vmesnika za televizor (youtube.com/tv) se ne dotika - ta ima svojega pomocnika.
+ * youtube-nocookie.com. Vmesnik za televizor (youtube.com/tv) ima svojega pomocnika; tu zanj samo ohranimo
+ * posnetek iz povezave, ker ga je treba prebrati, preden ga stran zavrze.
  *
  * Zakaj (izmerjeno 4. 10. 2026 na m.youtube.com, docs/YOUTUBE-START.md):
  *  - Ob prehodu na posnetek znotraj strani (dotik na zadetek, naslednji posnetek) odgovor strani vsebuje oglas
@@ -19,12 +20,52 @@
 (function () {
     'use strict';
     if (window._safeer_yt_zacetek) return;
+    // YouTube za TV (izmerjeno 28. 12. 2026): pri neprijavljenem gledalcu izbira racuna cez nekaj sekund zamenja
+    // #/watch?v=X z #/; po samodejnem pritisku "kot gost" ostane domaca stran in posnetek iz povezave je izgubljen.
+    // Vrnemo ga enkrat in samo naravnost po izbiri: vse, kar uporabnik naredi drugega, cilj opusti.
+    function ohraniPosnetek() {
+        var KLJUC = 'safeer_yt_tv_cilj';
+        var IZBIRA = ['glej kot gost', 'glejte kot gost', 'ogled kot gost', 'nadaljuj kot gost', 'nadaljujte kot gost',
+            'uporabi kot gost', 'watch as guest', 'continue as guest', 'use as guest', 'browse as guest',
+            'als gast', 'como invitado', 'come ospite'];
+        var PRIJAVA = ['yt.be/activate', 'youtube.com/activate'];
+        function beri() { try { return JSON.parse(window.sessionStorage.getItem(KLJUC) || 'null'); } catch (e) { return null; } }
+        function pisi(c) { try { window.sessionStorage.setItem(KLJUC, JSON.stringify(c)); } catch (e) {} }
+        function vsebuje(b, seznam) { return seznam.some(function (v) { return b.indexOf(v) !== -1; }); }
+        if (window._safeer_yt_tv_cilj || typeof setInterval !== 'function') return;
+        window._safeer_yt_tv_cilj = true;
+        var zacetni = String(location.hash || '');
+        if (/^#\/watch\?(.*&)?v=[\w-]{6,}/.test(zacetni)) pisi({ h: zacetni, t: Date.now(), izbira: false });
+        setInterval(function () {
+            var c = beri();
+            if (!c || !c.h) return;
+            if (Date.now() - c.t > 120000) { pisi({}); return; }   // 2 min od povezave oziroma od izbire racuna
+            var besedilo = String((document.body && document.body.innerText) || '').toLowerCase();
+            if (vsebuje(besedilo, PRIJAVA)) { pisi({}); return; }   // uporabnik se prijavlja: ne motimo
+            if (vsebuje(besedilo, IZBIRA)) { c.izbira = true; c.prazno = false; c.t = Date.now(); pisi(c); return; }
+            var h = String(location.hash || '');
+            var doma = h === '' || h === '#/' || h === '#/index';
+            if (!c.izbira) {
+                if (!doma && h.indexOf('#/watch') !== 0) pisi({});   // odsel drugam se pred izbiro
+                return;
+            }
+            // En sam prazen okvir med ponovnim risanjem izbire se ne steje: pocakamo se en korak.
+            if (doma && !c.prazno) { c.prazno = true; pisi(c); return; }
+            if (doma) {
+                pisi({});
+                location.replace(String(location.href).split('#')[0] + c.h);
+            } else {
+                pisi({});   // YouTube se je vrnil sam ali pa je uporabnik odsel drugam
+            }
+        }, 700);
+    }
+
     var gost = String(location.hostname || '').toLowerCase();
     function konec(niz, rep) { return niz.length >= rep.length && niz.slice(niz.length - rep.length) === rep; }
     var jeYt = gost === 'youtube.com' || konec(gost, '.youtube.com') ||
                gost === 'youtube-nocookie.com' || konec(gost, '.youtube-nocookie.com');
     if (!jeYt) return;
-    if (String(location.href || '').indexOf('youtube.com/tv') !== -1) return;
+    if (String(location.href || '').indexOf('youtube.com/tv') !== -1) { ohraniPosnetek(); return; }
     window._safeer_yt_zacetek = true;
 
     // ------------------------------------------------------------------ 1) odgovor predvajalnika brez oglasov

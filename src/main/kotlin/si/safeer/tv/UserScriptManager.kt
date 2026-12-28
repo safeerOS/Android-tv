@@ -1226,6 +1226,11 @@ object UserScriptManager {
 
             function gostNaVsebino() {
                 if (gostSkokOpravljen) return;
+                // Posnetek iz povezave caka na vrnitev (assets/youtube_zacetek.js): takrat ne skacemo na Glasbo.
+                try {
+                    var cilj = JSON.parse(sessionStorage.getItem('safeer_yt_tv_cilj') || 'null');
+                    if (cilj && cilj.h && cilj.izbira) { domacaOdKdaj = 0; return; }
+                } catch (e) {}
                 if (!jeDomaciZaslon()) { domacaOdKdaj = 0; return; }
                 if (!domacaOdKdaj) { domacaOdKdaj = Date.now(); return; }
                 if (Date.now() - domacaOdKdaj < 5000) return;
