@@ -206,7 +206,7 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             naprave.map { it.id }.toSet() + Identiteta.id(this), mojeJedro,
         )) {
             val lepo = DatotekeActivity.lepoIme(ime).ifBlank { id }
-            nove.add(Vrstica(R.drawable.os_ikona_naprava, lepo, getString(R.string.os_naprave_nedosegljiva), "", id) {
+            nove.add(Vrstica(ikonaNaprave(krog.clan(id)?.platforma.orEmpty()), lepo, getString(R.string.os_naprave_nedosegljiva), "", id) {
                 android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
                     .setTitle(lepo)
                     .setItems(arrayOf(getString(R.string.os_naprave_odstrani))) { _, _ -> potrdiOdstranitev(id, lepo) }

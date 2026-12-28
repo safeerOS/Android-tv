@@ -62,6 +62,7 @@ preveri("vrstica Scita: opis ne stisne imena", "maxLines = 2; ellipsize = androi
 # Starejse sredisce lahko na trust.remove odgovori s cast.ack ali error: to je »ukaza ne pozna«, ne potek casa.
 preveri("odstranitev: tuj odgovor srediscu pomeni staro sredisce", '"cast.ack", "error" ->' in b("os/LinkOdjemalec.kt") and 'odstranitve.remove(ref)' in b("os/LinkOdjemalec.kt"))
 preveri("odstranitev: uspeh samo z removed == id", 'json.optString("removed") == ' in b("os/LinkOdjemalec.kt"))
+preveri("nedosegljiva naprava ima ikono svoje vrste", 'ikonaNaprave(krog.clan(id)?.platforma.orEmpty())' in b("os/NapraveActivity.kt"))
 preveri("403 pove, naj se potrdi e-naslov, v vseh jezikih", len(_nizi) == 7 and all('name="scit_z_kljuc_403"' in s for s in _nizi)
         and "AbuseChPravila.Preverba.NI_DOVOLJEN -> R.string.scit_z_kljuc_403" in b("scit/ScitActivity.kt"))
 
