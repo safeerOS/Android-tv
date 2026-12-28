@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zaslon Safeer Scita (lastnikov pregled 3. 11. 2026): stanje, zadnja ustavljena imena, izjeme, zasebni DNS. -->
 <resources>
-    <string name="scit_z_stanje_tece">On: every app on this TV is protected</string>
+    <string name="scit_z_stanje_tece">On: every app on this device is protected</string>
     <string name="scit_z_stanje_prazen">Running, but the block list is empty – it is built when the lists update</string>
     <string name="scit_z_stanje_prekinjen">Interrupted (another VPN or the system stopped it)</string>
     <string name="scit_z_stanje_izklopljen">Off</string>
@@ -24,8 +24,8 @@
     <string name="scit_z_izjema_webtor">Webtor · until %1$s · OK: revoke</string>
     <string name="scit_z_izjema_stalna">Webtor · permanent</string>
     <string name="scit_z_ni_spusceno">This name cannot be allowed.</string>
-    <string name="scit_z_zasebnost">Names are kept only on this TV (at most 20), never sent anywhere, and erased when Shield is turned off.</string>
-    <string name="scit_z_ponudba">Safeer Shield blocks ads, trackers and dangerous sites in every app on this TV. DNS stays on your network – nothing goes to a foreign server. Android will ask once for permission to set up the filter (VPN).</string>
+    <string name="scit_z_zasebnost">Names are kept only on this device (at most 20), never sent anywhere, and erased when Shield is turned off.</string>
+    <string name="scit_z_ponudba">Safeer Shield blocks ads, trackers and dangerous sites in every app on this device. DNS stays on your network – nothing goes to a foreign server. Android will ask once for permission to set up the filter (VPN).</string>
     <string name="scit_z_ne_zdaj">Not now</string>
     <string name="scit_z_spusti_vprasanje">Allow %1$s for 30 days? Ads and trackers from this name will no longer be stopped.</string>
     <string name="scit_z_spusti_da">Yes, allow</string>
@@ -41,6 +41,8 @@
     <string name="scit_z_kljuc_preverjam">Checking the key with abuse.ch…</string>
     <string name="scit_z_kljuc_shranjen">Key saved - Safeer Shield is downloading the list.</string>
     <string name="scit_z_kljuc_neveljaven">abuse.ch did not accept the key. Check it and enter it again.</string>
+    <string name="scit_z_kljuc_oblika">This does not look like an abuse.ch key (letters and digits only, at least 20). Copy the whole key and enter it again.</string>
+    <string name="scit_z_kljuc_403">abuse.ch does not allow this key yet (403). Confirm the email address of your account at auth.abuse.ch, then enter the key again.</string>
     <string name="scit_z_kljuc_ni_odgovora">abuse.ch did not answer. The key was not saved - try again later.</string>
     <string name="scit_z_po_meri">Custom filters</string>
     <string name="scit_z_po_meri_vklopljen">On</string>

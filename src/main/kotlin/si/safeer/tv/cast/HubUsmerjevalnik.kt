@@ -1401,7 +1401,9 @@ class HubUsmerjevalnik(
     fun zagotoviPridruzitev(kdo: String? = null): PridruzitevIzid = synchronized(kljucnica) {
         pocistiPridruzitve()
         // Kodo si delijo samo zaslon sredisca in naprave s polnim dostopom; drug clan bi sicer dobil skrivnost sredisca.
-        val obstojeca = pridruzitve.values.lastOrNull { vabi(it.kdo) == vabi(kdo) }
+        // Najprej lastna koda klicatelja: zaslon ne preskoci na vabilo, ki ga medtem naredi clan.
+        val obstojeca = pridruzitve.values.lastOrNull { it.kdo == kdo }
+            ?: pridruzitve.values.lastOrNull { vabi(it.kdo) == vabi(kdo) }
         if (kdo != null) obstojeca?.prejeli?.add(kdo)
         if (obstojeca != null) PridruzitevIzid(obstojeca.id, obstojeca.skrivnost, obstojeca.pin)
         else ustvariPridruzitev(kdo)
@@ -1507,14 +1509,19 @@ class HubUsmerjevalnik(
             for (c in krog.clani()) if (KrogZaupanja.idIzKljuca(c.kljuc) == jedro) idji.add(c.id)
             synchronized(kljucnica) { for (n in zetoni.values) if (n.jedro == jedro) idji.add(n.deviceId) }
         }
+        if (KrogZaupanja.jeIdIzKljuca(jedro)) idji.add(jedro)
         idji.remove(lastniId)
+        val brezVnosa = ArrayList<String>()
         for (id in idji) {
             prekliciNapravo(id)
-            val clan = krog.clan(id) ?: continue
+            val clan = krog.clan(id)
+            if (clan == null) { brezVnosa.add(id); continue }
             // Staro ime, ki ga v krogu zdaj drzi druga naprava (drug kljuc), ostane njej.
             if (jedro.isNotEmpty() && KrogZaupanja.idIzKljuca(clan.kljuc) != jedro) continue
             krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), clan.dodano + 0.001))
         }
+        // Sele po clanih: nagrobnik za id iz kljuca bi sicer njihovemu umiku vzel vnos.
+        for (id in brezVnosa) krog.umakniNeznano(id, lastniId)
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
     }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zaslon Safeer Scita (lastnikov pregled 3. 11. 2026): stanje, zadnja ustavljena imena, izjeme, zasebni DNS. -->
 <resources>
-    <string name="scit_z_stanje_tece">Attivo: tutte le app di questo televisore sono protette</string>
+    <string name="scit_z_stanje_tece">Attivo: tutte le app di questo dispositivo sono protette</string>
     <string name="scit_z_stanje_prazen">In funzione, ma l’elenco di blocco è vuoto – viene creato all’aggiornamento degli elenchi</string>
     <string name="scit_z_stanje_prekinjen">Interrotto (un’altra VPN o il sistema lo ha fermato)</string>
     <string name="scit_z_stanje_izklopljen">Disattivato</string>
@@ -24,8 +24,8 @@
     <string name="scit_z_izjema_webtor">Webtor · fino al %1$s · OK: revoca</string>
     <string name="scit_z_izjema_stalna">Webtor · permanente</string>
     <string name="scit_z_ni_spusceno">Questo nome non può essere consentito.</string>
-    <string name="scit_z_zasebnost">I nomi restano solo su questo televisore (al massimo 20), non vengono inviati da nessuna parte e si cancellano quando lo Scudo viene disattivato.</string>
-    <string name="scit_z_ponudba">Scudo Safeer blocca pubblicità, tracker e siti pericolosi in tutte le app di questo televisore. Il DNS resta nella tua rete – niente va a un server estraneo. Android chiederà una volta il permesso per il filtro (VPN).</string>
+    <string name="scit_z_zasebnost">I nomi restano solo su questo dispositivo (al massimo 20), non vengono inviati da nessuna parte e si cancellano quando lo Scudo viene disattivato.</string>
+    <string name="scit_z_ponudba">Scudo Safeer blocca pubblicità, tracker e siti pericolosi in tutte le app di questo dispositivo. Il DNS resta nella tua rete – niente va a un server estraneo. Android chiederà una volta il permesso per il filtro (VPN).</string>
     <string name="scit_z_ne_zdaj">Non ora</string>
     <string name="scit_z_spusti_vprasanje">Consentire %1$s per 30 giorni? Pubblicità e tracker da questo nome non verranno più fermati.</string>
     <string name="scit_z_spusti_da">Sì, consenti</string>
@@ -41,6 +41,8 @@
     <string name="scit_z_kljuc_preverjam">Verifica della chiave con abuse.ch…</string>
     <string name="scit_z_kljuc_shranjen">Chiave salvata – Scudo Safeer sta scaricando l\'elenco.</string>
     <string name="scit_z_kljuc_neveljaven">abuse.ch non ha accettato la chiave. Controllala e inseriscila di nuovo.</string>
+    <string name="scit_z_kljuc_oblika">Non sembra una chiave abuse.ch (solo lettere e cifre, almeno 20). Copia la chiave intera e inseriscila di nuovo.</string>
+    <string name="scit_z_kljuc_403">abuse.ch non consente ancora questa chiave (403). Conferma l’indirizzo e-mail del tuo account su auth.abuse.ch e inserisci di nuovo la chiave.</string>
     <string name="scit_z_kljuc_ni_odgovora">abuse.ch non ha risposto. La chiave non è stata salvata: riprova più tardi.</string>
     <string name="scit_z_po_meri">Filtri personalizzati</string>
     <string name="scit_z_po_meri_vklopljen">Attivo</string>

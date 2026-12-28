@@ -371,7 +371,9 @@ class ScitActivity : OsActivity() {
                 Toast.makeText(this, when {
                     shranjen && vklopljen -> R.string.scit_z_kljuc_shranjen
                     shranjen -> R.string.scit_z_kljuc_shranjen_izklopljen
-                    izid == AbuseChPravila.Preverba.NI_VELJAVEN || izid == AbuseChPravila.Preverba.OBLIKA -> R.string.scit_z_kljuc_neveljaven
+                    izid == AbuseChPravila.Preverba.NI_VELJAVEN -> R.string.scit_z_kljuc_neveljaven
+                    izid == AbuseChPravila.Preverba.OBLIKA -> R.string.scit_z_kljuc_oblika
+                    izid == AbuseChPravila.Preverba.NI_DOVOLJEN -> R.string.scit_z_kljuc_403
                     else -> R.string.scit_z_kljuc_ni_odgovora
                 }, Toast.LENGTH_LONG).show()
                 zadnjiOdtis = ""
@@ -514,9 +516,10 @@ class ScitActivity : OsActivity() {
         tag = oznaka
         contentDescription = if (opis.isEmpty()) glavno else "$glavno, $opis"
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
-        addView(besedilo(glavno, 15f, R.attr.osBesedilo).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE },
+        addView(besedilo(glavno, 15f, R.attr.osBesedilo).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (opis.isNotEmpty()) addView(besedilo(opis, 13f, opisBarva).apply { setPadding(dp(16), 0, 0, 0) })
+        if (opis.isNotEmpty()) addView(besedilo(opis, 13f, opisBarva).apply { setPadding(dp(16), 0, 0, 0); gravity = Gravity.END },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (ob != null) setOnClickListener { ob() }
     }
 

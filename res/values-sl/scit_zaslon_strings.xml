@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zaslon Safeer Scita (lastnikov pregled 3. 11. 2026): stanje, zadnja ustavljena imena, izjeme, zasebni DNS. -->
 <resources>
-    <string name="scit_z_stanje_tece">Vklopljen: vse aplikacije na tem televizorju so zaščitene</string>
+    <string name="scit_z_stanje_tece">Vklopljen: vse aplikacije na tej napravi so zaščitene</string>
     <string name="scit_z_stanje_prazen">Teče, a seznam je prazen – zgradi se ob osvežitvi seznamov</string>
     <string name="scit_z_stanje_prekinjen">Prekinjen (drug VPN ali sistem ga je ustavil)</string>
     <string name="scit_z_stanje_izklopljen">Izklopljen</string>
@@ -24,8 +24,8 @@
     <string name="scit_z_izjema_webtor">Webtor · do %1$s · OK: prekliči</string>
     <string name="scit_z_izjema_stalna">Webtor · stalna</string>
     <string name="scit_z_ni_spusceno">Tega imena ni mogoče spustiti.</string>
-    <string name="scit_z_zasebnost">Imena so samo na tem televizorju (največ 20), nikamor se ne pošiljajo in ob izklopu Ščita se izbrišejo.</string>
-    <string name="scit_z_ponudba">Safeer Ščit ustavi oglase, sledilce in nevarne strani v vseh aplikacijah na tem televizorju. DNS ostane v tvojem omrežju – nič ne gre k tujemu strežniku. Android bo enkrat vprašal za dovoljenje za filter (VPN).</string>
+    <string name="scit_z_zasebnost">Imena so samo na tej napravi (največ 20), nikamor se ne pošiljajo in ob izklopu Ščita se izbrišejo.</string>
+    <string name="scit_z_ponudba">Safeer Ščit ustavi oglase, sledilce in nevarne strani v vseh aplikacijah na tej napravi. DNS ostane v tvojem omrežju – nič ne gre k tujemu strežniku. Android bo enkrat vprašal za dovoljenje za filter (VPN).</string>
     <string name="scit_z_ne_zdaj">Ne zdaj</string>
     <string name="scit_z_spusti_vprasanje">Spustim %1$s za 30 dni? Oglasi in sledilci s tega imena ne bodo več ustavljeni.</string>
     <string name="scit_z_spusti_da">Da, spusti</string>
@@ -41,6 +41,8 @@
     <string name="scit_z_kljuc_preverjam">Preverjam ključ pri abuse.ch …</string>
     <string name="scit_z_kljuc_shranjen">Ključ je shranjen – Safeer Ščit prenaša seznam.</string>
     <string name="scit_z_kljuc_neveljaven">abuse.ch ključa ni sprejel. Preverite ga in vpišite znova.</string>
+    <string name="scit_z_kljuc_oblika">To ni videti kot ključ abuse.ch (samo črke in številke, vsaj 20 znakov). Kopirajte cel ključ in ga vpišite znova.</string>
+    <string name="scit_z_kljuc_403">abuse.ch tega ključa še ne dovoli (403). Na auth.abuse.ch potrdite e-naslov računa in ključ vpišite znova.</string>
     <string name="scit_z_kljuc_ni_odgovora">abuse.ch se ni odzval. Ključ ni shranjen – poskusite pozneje.</string>
     <string name="scit_z_po_meri">Filtri po meri</string>
     <string name="scit_z_po_meri_vklopljen">Vklopljen</string>

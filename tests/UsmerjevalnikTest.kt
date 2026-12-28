@@ -938,8 +938,37 @@ private fun preizkusCodeRabbit250() {
     val zaslon = z.zagotoviPridruzitev(null)
     val dana = z.zagotoviPridruzitev(mId)
     preveri("naprava s polnim dostopom dobi kodo zaslona", dana.id == zaslon.id)
+    z.ustvariPridruzitev(mId)
+    preveri("zaslon obdrzi svojo kodo, ko clan medtem vabi", z.zagotoviPridruzitev(null).id == zaslon.id)
     z.odstraniNapravo(mId)
     preveri("koda, ki jo ima odstranjena naprava, ne velja vec", z.pridruzi(dana.id, dana.skrivnost, nId, "N", nKljuc, dokaz = dokaz(z, dana.id, nId, nKljuc)).first == null)
+
+    // Linux 28. 12.: naprava z id iz kljuca, ki je ni v krogu, ob odstranitvi dobi nagrobnik in ga prevzamejo tudi drugi.
+    val o = sredisce()
+    o.vpisiZeton("saf_tv_tujec", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", 1.0)); o.shraniZetone()
+    o.odstraniNapravo(nId)
+    preveri("odstranjena naprava brez vnosa v krogu dobi nagrobnik", o.krog.jeOdstranjena(nId))
+    // Drugo sredisce s SVOJIM kljucem, ki prvemu zaupa poln dostop.
+    val dKljuc = b64(parKljucev().public.encoded)
+    val drugi = usmerjevalnik(LazniPomnilnik()).also { u -> u.vpisiLastniKljuc(KrogZaupanja.idIzKljuca(dKljuc), "TV2", dKljuc, "tv"); u.krog.lastniKljuc = dKljuc }
+    drugi.krog.dodaj(KrogZaupanja.Clan(hubId, hubKljuc, "TV", "tv", 1.0, hubId))
+    drugi.sosedJamci = { it == hubId }
+    drugi.krog.zdruzi(o.krog.json(), preveriPodpise = true, porok = { it == hubId })
+    preveri("nagrobnik prevzame tudi drugo sredisce", drugi.krog.jeUmaknjen(nId))
+    o.vpisiZeton("saf_tv_staro", HubUsmerjevalnik.SeznanjenaNaprava("staro-ime", "S", 1.0)); o.shraniZetone()
+    o.odstraniNapravo("staro-ime")
+    preveri("star id brez vnosa ostane brez nagrobnika", !o.krog.jeUmaknjen("staro-ime"))
+
+    // Ista naprava ima v krogu se drugo ime: tudi to dobi svoj umik.
+    val q = sredisce()
+    q.krog.dodaj(KrogZaupanja.Clan("n-control", nKljuc, "N2", "linux", 1.0, hubId))
+    q.vpisiZeton("saf_tv_glavni", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", 1.0)); q.shraniZetone()
+    q.odstraniNapravo(nId)
+    preveri("drugo ime iste naprave dobi svoj umik", "\"n-control\"" in q.krog.json().substringAfter("\"umiki\""))
+    // Brez podpisa nagrobnika ne zapisemo (sicer bi preprecil poznejsega podpisanega), lastnega kljuca nikoli.
+    val r = sredisce(); r.krog.podpisnik = { "" }
+    preveri("nepodpisan nagrobnik se ne zapise", !r.krog.umakniNeznano(nId, hubId))
+    preveri("lastni kljuc nikoli ne dobi nagrobnika", !sredisce().krog.umakniNeznano("$hubId-control", hubId))
 
     // tv5: clan vabi, nova naprava zacne, clana odstranijo drugje, koda vabila ne da zetona.
     val v = sredisce()

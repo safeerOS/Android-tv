@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Zaslon Safeer Scita (lastnikov pregled 3. 11. 2026): stanje, zadnja ustavljena imena, izjeme, zasebni DNS. -->
 <resources>
-    <string name="scit_z_stanje_tece">An: Alle Apps auf diesem Fernseher sind geschützt</string>
+    <string name="scit_z_stanje_tece">An: Alle Apps auf diesem Gerät sind geschützt</string>
     <string name="scit_z_stanje_prazen">Läuft, aber die Sperrliste ist leer – sie wird beim Aktualisieren der Listen erstellt</string>
     <string name="scit_z_stanje_prekinjen">Unterbrochen (ein anderes VPN oder das System hat ihn gestoppt)</string>
     <string name="scit_z_stanje_izklopljen">Aus</string>
@@ -24,8 +24,8 @@
     <string name="scit_z_izjema_webtor">Webtor · bis %1$s · OK: widerrufen</string>
     <string name="scit_z_izjema_stalna">Webtor · dauerhaft</string>
     <string name="scit_z_ni_spusceno">Dieser Name kann nicht zugelassen werden.</string>
-    <string name="scit_z_zasebnost">Namen bleiben nur auf diesem Fernseher (höchstens 20), werden nirgendwohin gesendet und beim Ausschalten von Schild gelöscht.</string>
-    <string name="scit_z_ponudba">Safeer Schild blockiert Werbung, Tracker und gefährliche Seiten in allen Apps auf diesem Fernseher. DNS bleibt in Ihrem Netzwerk – nichts geht an einen fremden Server. Android fragt einmal nach der Erlaubnis für den Filter (VPN).</string>
+    <string name="scit_z_zasebnost">Namen bleiben nur auf diesem Gerät (höchstens 20), werden nirgendwohin gesendet und beim Ausschalten von Schild gelöscht.</string>
+    <string name="scit_z_ponudba">Safeer Schild blockiert Werbung, Tracker und gefährliche Seiten in allen Apps auf diesem Gerät. DNS bleibt in Ihrem Netzwerk – nichts geht an einen fremden Server. Android fragt einmal nach der Erlaubnis für den Filter (VPN).</string>
     <string name="scit_z_ne_zdaj">Nicht jetzt</string>
     <string name="scit_z_spusti_vprasanje">%1$s für 30 Tage zulassen? Werbung und Tracker von diesem Namen werden nicht mehr gestoppt.</string>
     <string name="scit_z_spusti_da">Ja, zulassen</string>
@@ -41,6 +41,8 @@
     <string name="scit_z_kljuc_preverjam">Schlüssel wird bei abuse.ch geprüft …</string>
     <string name="scit_z_kljuc_shranjen">Schlüssel gespeichert – Safeer Schild lädt die Liste.</string>
     <string name="scit_z_kljuc_neveljaven">abuse.ch hat den Schlüssel nicht angenommen. Prüfe ihn und gib ihn erneut ein.</string>
+    <string name="scit_z_kljuc_oblika">Das sieht nicht nach einem abuse.ch-Schlüssel aus (nur Buchstaben und Ziffern, mindestens 20). Kopiere den ganzen Schlüssel und gib ihn erneut ein.</string>
+    <string name="scit_z_kljuc_403">abuse.ch erlaubt diesen Schlüssel noch nicht (403). Bestätige die E-Mail-Adresse deines Kontos auf auth.abuse.ch und gib den Schlüssel erneut ein.</string>
     <string name="scit_z_kljuc_ni_odgovora">abuse.ch hat nicht geantwortet. Der Schlüssel wurde nicht gespeichert – versuche es später.</string>
     <string name="scit_z_po_meri">Eigene Filter</string>
     <string name="scit_z_po_meri_vklopljen">An</string>

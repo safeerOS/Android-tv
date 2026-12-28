@@ -476,6 +476,29 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
         return spremenjeno
     }
 
+    /**
+     * Nagrobnik za napravo, ki je ni v krogu (npr. dodana z vabilom brez vnosa): sicer bi jo drugo sredisce se sprejelo.
+     * Samo id iz kljuca - pri starem id-ju ne vemo, cigav je (enako kot Linux, umakni_neznano).
+     */
+    fun umakniNeznano(id: String, kdo: String, ob: Double = zdaj()): Boolean {
+        if (!jeIdIzKljuca(id) || cas(ob) == null || ob <= 0.0) return false
+        var odvzeti = emptySet<String>()
+        val zapisan = synchronized(kljucnica) {
+            if (clani[id] != null || umiki[id] != null) return@synchronized false
+            if (lastniKljuc?.takeIf { it.isNotEmpty() }?.let { id.startsWith(idIzKljuca(it)) } == true) return@synchronized false
+            val obUmika = naMs(ob)
+            val podpis = if (smoMi(kdo)) podpisnik?.invoke(podatkiUmika(id, obUmika, kdo)).orEmpty() else ""
+            if (podpis.isEmpty()) return@synchronized false
+            val u = Umik(id, obUmika, kdo, podpis)
+            umiki[id] = u; zapomniUmik(u); zapomniOdstranitev(u); zapomniUmikKljuca(u)
+            odvzeti = zabeleziUmik(u)
+            true
+        }
+        javiUmik(odvzeti)
+        if (zapisan) { shrani(); javiSpremembo() }
+        return zapisan
+    }
+
     /** Stevec odjav te naprave: krog s povezave ali prijave, zacete pred poznejso odjavo, ne velja ([zdruzi], enako na Linuxu). */
     @Volatile
     var oznakaOdjave: Long = shramba?.beri(KLJUC_ODJAV)?.toLongOrNull() ?: 0L

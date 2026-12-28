@@ -51,6 +51,7 @@ object PridruzitevSredisca {
             // uporabniku ne spreminja izpod prstov vsakih nekaj sekund.
             val (id, skrivnost, pin) = if (preklici.isBlank()) u.zagotoviPridruzitev() else u.ustvariPridruzitev()
             b.putString("qr_id", id)
+            b.putBoolean("krajevna", true)
             b.putString("pin", pin)
             b.putString("code", pin)
             b.putLong("velja_ms", HubUsmerjevalnik.PIN_VELJA_MS)

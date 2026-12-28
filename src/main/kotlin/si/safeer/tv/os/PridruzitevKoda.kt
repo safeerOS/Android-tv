@@ -72,6 +72,7 @@ object PridruzitevKoda {
                     // nekaj sekund; brez tega bi vsak poskus skoval novo kodo.
                     val (id, skrivnost, pin) = if (preklici.isBlank()) u.zagotoviPridruzitev() else u.ustvariPridruzitev()
                     lokalni.putString("qr_id", id)
+                    lokalni.putBoolean("krajevna", true)
                     lokalni.putString("pin", pin)
                     lokalni.putString("code", pin)
                     lokalni.putLong("velja_ms", si.safeer.tv.cast.HubUsmerjevalnik.PIN_VELJA_MS)

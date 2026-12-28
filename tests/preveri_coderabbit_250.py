@@ -45,7 +45,21 @@ jam = b("os/Jamendo.kt").split("fun bajti(", 1)[1].split("private fun", 1)[0]
 preveri("slika: rezerva uporablja pravilo o preusmeritvah in gostitelju", "PreusmeritevPravila.sledi(" in jam and "preveriGostiteljaSlike(" in jam)
 preveri("slika: piskotek po pravilu", "PreusmeritevPravila.smePiskotek(" in b("os/SpletniVir.kt"))
 # koda zaslona lahko pade, ko se uporabnik medtem odstrani napravo: ob vrnitvi na zaslon nova koda
-preveri("zaslon s kodo ob vrnitvi obnovi kodo", "if (bilUstavljen && !konec) novaKoda()" in b("os/PrijavaActivity.kt"))
+z = b("os/PrijavaActivity.kt")
+preveri("zaslon s kodo preveri preklicano kodo brez preklica", 'krajevnaKoda && qrId.isNotBlank()) novaKoda("")' in z
+        and 'b.getString("qr_id") == qrId || b.getString("povezava").isNullOrBlank())) return@nova' in z)
+preveri("krajevna koda je oznacena", 'putBoolean("krajevna", true)' in b("cast/PridruzitevSredisca.kt")
+        and 'putBoolean("krajevna", true)' in b("os/PridruzitevKoda.kt"))
+# Scit na telefonu (posnetek lastnika 28. 12. 2026)
+_jeziki = sorted((pathlib.Path(__file__).resolve().parent.parent / "res").glob("values*/scit_zaslon_strings.xml"))
+_nizi = [f.read_text(encoding="utf-8") for f in _jeziki]
+preveri("napacna oblika kljuca ima svoje sporocilo v vseh jezikih", len(_nizi) == 7 and all('name="scit_z_kljuc_oblika"' in s for s in _nizi)
+        and "AbuseChPravila.Preverba.OBLIKA -> R.string.scit_z_kljuc_oblika" in b("scit/ScitActivity.kt"))
+_tv = re.compile(r'name="scit_z_(stanje_tece|zasebnost|ponudba)">[^<]*(televiz|this TV|Fernseher|televisor|téléviseur|televisore)', re.I)
+preveri("besedila Scita ne omenjajo televizorja (isti zaslon je na telefonu)", not any(_tv.search(s) for s in _nizi))
+preveri("vrstica Scita: opis ne stisne imena", "maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END" in b("scit/ScitActivity.kt"))
+preveri("403 pove, naj se potrdi e-naslov, v vseh jezikih", len(_nizi) == 7 and all('name="scit_z_kljuc_403"' in s for s in _nizi)
+        and "AbuseChPravila.Preverba.NI_DOVOLJEN -> R.string.scit_z_kljuc_403" in b("scit/ScitActivity.kt"))
 
 print("\n".join("NAPAKA " + n for n in napake) or "preveri_coderabbit_250: OK")
 sys.exit(1 if napake else 0)

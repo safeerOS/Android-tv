@@ -233,16 +233,10 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         super.onStart()
         Ozadje.uporabi(this, koren)
         link.dodaj(this)
-        // Med odsotnostjo je odvzem dostopa lahko zavrgel skupno kodo (HubUsmerjevalnik.prekliciNapravo).
-        if (bilUstavljen && !konec) novaKoda()
-        bilUstavljen = false
         if (znane == null && link.povezan && link.naprave.isNotEmpty()) znane = link.naprave.map { it.id }.toSet()
     }
 
-    private var bilUstavljen = false
-
     override fun onStop() {
-        bilUstavljen = true
         link.odstrani(this)
         super.onStop()
     }
@@ -285,10 +279,19 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
     /** Do kdaj ostane na zaslonu »✓ … je povezan« (nova koda ga ne sme takoj prepisati). */
     private var potrdiloDo = 0L
 
-    private fun novaKoda() {
-        if (System.currentTimeMillis() > potrdiloDo) stanjeQr.text = getString(R.string.os_prijava_qr_pripravljam)
-        PridruzitevKoda.nova(this, qrId) { b ->
+    /** Koda nasega sredisca (ta ali sorodna aplikacija): ponovni klic brez preklica vrne isto, dokler velja. */
+    private var krajevnaKoda = false
+    private var tiki = 0
+
+    private fun novaKoda(preklici: String = qrId) {
+        if (preklici.isNotBlank() && System.currentTimeMillis() > potrdiloDo) stanjeQr.text = getString(R.string.os_prijava_qr_pripravljam)
+        PridruzitevKoda.nova(this, preklici) { b ->
             if (konec) { PridruzitevKoda.konec(this, b.getString("qr_id").orEmpty(), false); return@nova }
+            // Preverba brez preklica: ista koda = nic za narisati in rok obnove ostane.
+            // Neuspela ali nepopolna preverba veljavne kode ne sme zbrisati.
+            if (preklici.isBlank() && qrId.isNotBlank() && (b.getString("qr_id").isNullOrBlank()
+                    || b.getString("qr_id") == qrId || b.getString("povezava").isNullOrBlank())) return@nova
+            krajevnaKoda = b.getBoolean("krajevna")
             val pin = b.getString("pin")?.takeIf { it.isNotBlank() }
                 ?: b.getString("code")?.takeIf { it.isNotBlank() }
                 ?: HubKrmilnik.aktivniPin()
@@ -354,6 +357,8 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
     private val osvezevanje = object : Runnable {
         override fun run() {
             if (konec) return
+            // Vsakih 30 s: odvzem dostopa lahko medtem zavrze kodo z zaslona (HubUsmerjevalnik.prekliciNapravo).
+            if (++tiki % 20 == 0 && krajevnaKoda && qrId.isNotBlank()) novaKoda("")
             PridruzitevKoda.zadnja(this@PrijavaActivity) { z ->
                 if (konec || z == null || z.first <= odprtoOb || z.first == zadnjaVidena) return@zadnja
                 zadnjaVidena = z.first

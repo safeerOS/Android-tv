@@ -54,6 +54,8 @@ fun main(args: Array<String>) {
     preveriVir(AbuseChPravila.ocisti(" \"a1b2 c3d4\u200B\n\" ") == "a1b2c3d4", "kljuc: ciscenje vnosa")
     preveriVir(AbuseChPravila.izKode(200) == AbuseChPravila.Preverba.VELJA && AbuseChPravila.izKode(401) == AbuseChPravila.Preverba.NI_VELJAVEN &&
         AbuseChPravila.izKode(503) == AbuseChPravila.Preverba.NI_ODGOVORA, "kljuc: izid po kodi")
+    // 28. 12. 2026: abuse.ch na veljaven kljuc z nepotrjenim e-naslovom odgovori 403.
+    preveriVir(AbuseChPravila.izKode(403) == AbuseChPravila.Preverba.NI_DOVOLJEN, "kljuc: 403 ni napacen kljuc")
     // Agent: seznam s kljucem brez kljuca ne prenasa (ni napaka), s kljucem prenese z naslovom, v katerem je kljuc.
     run {
         val mapaK = Files.createTempDirectory("scit-kljuc").toFile()
