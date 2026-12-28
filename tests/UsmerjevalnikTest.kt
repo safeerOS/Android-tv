@@ -915,6 +915,58 @@ private fun preizkusSorodnika() {
 
 // ------------------------------------------------------------ krog zaupanja
 
+/** CodeRabbit 2.1.250: vabila umaknjene naprave, koda vabila v potrdiSKodo, neveljaven kljuc, odjava med zapisom. */
+private fun preizkusCodeRabbit250() {
+    println("- CodeRabbit 2.1.250")
+    val hub = parKljucev(); val m = parKljucev(); val n = parKljucev()
+    val hubKljuc = b64(hub.public.encoded); val mKljuc = b64(m.public.encoded); val nKljuc = b64(n.public.encoded)
+    val hubId = KrogZaupanja.idIzKljuca(hubKljuc); val mId = KrogZaupanja.idIzKljuca(mKljuc); val nId = KrogZaupanja.idIzKljuca(nKljuc)
+    fun sredisce() = usmerjevalnik(LazniPomnilnik()).also { u -> u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv"); u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) } }
+
+    // tv4: naprava brez kljuca vabi, nato ji uporabnik odvzame dostop.
+    val u = sredisce()
+    u.vpisiZeton("saf_tv_brez", HubUsmerjevalnik.SeznanjenaNaprava("fon-brez", "B", 1.0)); u.shraniZetone()
+    val p = u.ustvariPridruzitev("fon-brez")
+    u.odstraniNapravo("fon-brez")
+    preveri("vabilo odstranjene naprave ne velja vec", u.pridruzi(p.id, p.skrivnost, nId, "N", nKljuc, dokaz = dokaz(u, p.id, nId, nKljuc)).first == null && !u.krog.jeClan(nId))
+
+    // Koda zaslona, ki jo je dobila naprava s polnim dostopom, ob njeni odstranitvi ne velja vec.
+    val z = sredisce()
+    z.vpisiZeton("saf_tv_poln", HubUsmerjevalnik.SeznanjenaNaprava(mId, "M", 1.0)); z.shraniZetone()
+    z.krog.dodaj(KrogZaupanja.Clan(mId, mKljuc, "M", "tv", 1.0, hubId))
+    z.sosedJamci = { it == mId }
+    val zaslon = z.zagotoviPridruzitev(null)
+    val dana = z.zagotoviPridruzitev(mId)
+    preveri("naprava s polnim dostopom dobi kodo zaslona", dana.id == zaslon.id)
+    z.odstraniNapravo(mId)
+    preveri("koda, ki jo ima odstranjena naprava, ne velja vec", z.pridruzi(dana.id, dana.skrivnost, nId, "N", nKljuc, dokaz = dokaz(z, dana.id, nId, nKljuc)).first == null)
+
+    // tv5: clan vabi, nova naprava zacne, clana odstranijo drugje, koda vabila ne da zetona.
+    val v = sredisce()
+    v.krog.dodaj(KrogZaupanja.Clan(mId, mKljuc, "M", "phone", 1.0, hubId))
+    v.vpisiZeton("saf_tv_clan", HubUsmerjevalnik.SeznanjenaNaprava(mId, "M", 1.0)); v.shraniZetone()
+    val koda = v.ustvariPridruzitev(mId).pin
+    val (pid, pin) = v.zacniSeznanitev("nova-naprava", "N", "192.168.0.60")!!
+    preveri("prijava uporabi kodo vabila", pin == koda)
+    v.krog.umakni(mId, hubId)
+    preveri("koda umaknjenega clana ne da zetona", v.potrdiSKodo(pid, pin).zeton == null)
+
+    // tv2
+    preveri("neveljaven kljuc je zavrnjen brez izjeme", runCatching { !v.krog.dodaj(KrogZaupanja.Clan("x", "!!ni-base64!!", "X", "tv", 1.0, hubId)) }.getOrDefault(false))
+
+    // tel2: odjava pocaka na zapis v teku in ga pobrise; zapis po odjavi ne tece in ne pobrise novega.
+    val k = KrogZaupanja(); val stara = k.oznakaOdjave; var shranjeno = ""
+    val vZapisu = java.util.concurrent.CountDownLatch(1); val naprej = java.util.concurrent.CountDownLatch(1)
+    val pisec = Thread { k.zaOznako(stara) { vZapisu.countDown(); naprej.await(); shranjeno = "star" } }.also { it.start() }
+    vZapisu.await()
+    val odjava = Thread { k.pozabi { shranjeno = "" } }.also { it.start(); it.join(300) }
+    preveri("odjava pocaka na zapis v teku", odjava.isAlive)
+    naprej.countDown(); pisec.join(); odjava.join()
+    preveri("odjava pobrise zapisano", shranjeno == "")
+    preveri("nova seznanitev se zapise", k.zaOznako(k.oznakaOdjave) { shranjeno = "nov" })
+    preveri("zapozneli pisec ne zapise in ne pobrise", !k.zaOznako(stara) { shranjeno = "star" } && shranjeno == "nov")
+}
+
 private fun parKljucev(): java.security.KeyPair =
     java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         .also { PARI[b64(it.public.encoded)] = it }
@@ -3005,6 +3057,7 @@ fun main() {
     preizkusVrnitveCezSredisce()
     preizkusPredajeInGatewaya()
     preizkusSeznanitveBrezReleja()
+    preizkusCodeRabbit250()
     println()
     if (napak == 0) {
         println("Vse v redu.")

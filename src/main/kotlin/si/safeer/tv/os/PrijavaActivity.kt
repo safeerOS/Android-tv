@@ -233,10 +233,16 @@ class PrijavaActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         super.onStart()
         Ozadje.uporabi(this, koren)
         link.dodaj(this)
+        // Med odsotnostjo je odvzem dostopa lahko zavrgel skupno kodo (HubUsmerjevalnik.prekliciNapravo).
+        if (bilUstavljen && !konec) novaKoda()
+        bilUstavljen = false
         if (znane == null && link.povezan && link.naprave.isNotEmpty()) znane = link.naprave.map { it.id }.toSet()
     }
 
+    private var bilUstavljen = false
+
     override fun onStop() {
+        bilUstavljen = true
         link.odstrani(this)
         super.onStop()
     }

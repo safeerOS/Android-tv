@@ -72,6 +72,8 @@ class AndroidApplicationGateway(
         tekoci = this
         si.safeer.tv.cast.KrogNaprave.obUmikuNaprav("internet") { c, idji ->
             InternetUmik.pocistiDovoljenja(tekoci?.dovoljenja ?: dovoljenja(c)) { naprava -> naprava in idji }
+            // Naprava, ki se je ze vrnila v krog, ostane clanica: njene odprte tokove zapre sele osvezitev dovoljenj.
+            tekoci?.osveziIzShrambe()
         }
         si.safeer.tv.cast.KrogNaprave.obSpremembiKroga("internet") { c -> poSpremembiKroga(c) }
         // Umik, ki se je zgodil, ko prehod ni tekel (ali pred to razlicico): dovoljenje umaknjene naprave ne ostane.

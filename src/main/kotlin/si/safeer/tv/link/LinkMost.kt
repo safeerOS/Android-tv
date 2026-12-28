@@ -168,12 +168,14 @@ class LinkMost(
             } catch (e: Throwable) { android.util.Log.w(TAG, "Safeer OS ob odjavi: ${e.javaClass.simpleName}") }
             Thread {
                 try {
-                    si.safeer.tv.cast.KrogNaprave.pozabiNapravo(dejavnost, oddaljeno) { sporoceno -> odziv("pozabljeno", sporoceno) }
-                    // Odgovor, ki je prisel med prvim brisanjem in povecanjem stevca odjav, bi identiteto shranil znova.
-                    if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") {
-                        si.safeer.tv.os.Identiteta.pozabi(dejavnost)
-                        si.safeer.tv.os.Host.domov(dejavnost)
-                    }
+                    // Odgovor, ki je prisel med prvim brisanjem in povecanjem stevca odjav, bi identiteto shranil znova: drugo
+                    // brisanje je del odjave (pod njeno kljucavnico), da ne more pobrisati ze nove seznanitve.
+                    si.safeer.tv.cast.KrogNaprave.pozabiNapravo(dejavnost, oddaljeno, pocistiSe = {
+                        if (si.safeer.tv.BuildConfig.FLAVOR != "brskalnik") {
+                            si.safeer.tv.os.Identiteta.pozabi(dejavnost)
+                            si.safeer.tv.os.Host.domov(dejavnost)
+                        }
+                    }) { sporoceno -> odziv("pozabljeno", sporoceno) }
                 } catch (e: Throwable) {
                     android.util.Log.w(TAG, "Odjava ni uspela: ${e.message}")
                     napaka("odjava_ni_uspela", "Odjava ni uspela: ${e.message}")

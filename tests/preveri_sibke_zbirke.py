@@ -15,11 +15,12 @@ NEVARNO = r"\b%s(?:\.(?:entries|keys|values))?\s*\.(?:toList|toSet|toMap|toMutab
 
 def najdi(besedilo):
     koda = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), besedilo, flags=re.S)
-    koda = re.sub(r"(?m)(^|\s)//.*$", "", koda)
+    koda = re.sub(r"(?m)(^|\s)//.*$", r"\1", koda)
     return [(koda.count("\n", 0, m.start()) + 1, m[0]) for ime in set(POLJE.findall(koda)) for m in re.finditer(NEVARNO % ime, koda)]
 
 
 assert najdi("private val s = java.util.WeakHashMap<A, B>()\nfor (x in s.entries.toList()) {}"), "preverba ne najde znane napake"
+assert najdi("private val s = java.util.WeakHashMap<A, B>()\n// opomba\ns.entries.toList()")[0][0] == 3, "komentar premakne vrstice"
 assert not najdi("private val s = java.util.WeakHashMap<A, B>()\nfor (x in s.entries.map { it.key to it.value }) {}")
 
 datoteke = [p for p in KOREN.rglob("*.kt") if re.search("WeakHashMap|ConcurrentHashMap|newKeySet|CopyOnWriteArraySet", p.read_text(encoding="utf-8"))]

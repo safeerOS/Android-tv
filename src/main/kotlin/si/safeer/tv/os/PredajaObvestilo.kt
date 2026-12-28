@@ -52,8 +52,9 @@ object PredajaObvestilo {
 
     /** Pasica v zaslonu [a]; Sprejmi preda ponudbo Medijskemu centru. */
     fun pasica(a: Activity, po: Predaja.Ponujeno) {
+        // Odlozena pasica pride na vrsto kasneje: zamenjane ali potekle ponudbe ne pokazemo (gumba delata s trenutno).
         if (!pasicaSplosna(a, besedilo(a, po), a.getString(R.string.os_predaja_sprejmi), a.getString(R.string.os_predaja_zavrni),
-                { sprejmi(a) }, { Predaja.zavrni(a) })) obvesti(a, po)
+                { sprejmi(a) }, { Predaja.zavrni(a) }, velja = { Predaja.cakajoca === po && po.velja() })) obvesti(a, po)
     }
 
     /**
@@ -61,10 +62,12 @@ object PredajaObvestilo {
      * [naDa] ob prvem gumbu, [naNe] ob drugem ali tipki Nazaj; sama se umakne po minuti. Vrne false, ce zaslon nima okna.
      * [previdno]: odlocitev odpre dostop, zato je besedilo celo in izbran gumb na televizorju drugi (Zavrni).
      */
-    fun pasicaSplosna(a: Activity, besedilo: String, daNapis: String, neNapis: String, naDa: () -> Unit, naNe: () -> Unit, previdno: Boolean = false): Boolean {
+    fun pasicaSplosna(a: Activity, besedilo: String, daNapis: String, neNapis: String, naDa: () -> Unit, naNe: () -> Unit, previdno: Boolean = false,
+                      velja: () -> Boolean = { true }): Boolean {
+        if (!velja()) return true          // ni kaj pokazati; tudi obvestila v vrstici ne
         if (vidna && vidnaPrevidna) {
             if (besedilo !in odlozene && odlozene.size >= NAJVEC_ODLOZENIH) return false
-            odlozene[besedilo] = { if (!a.isFinishing) pasicaSplosna(a, besedilo, daNapis, neNapis, naDa, naNe, previdno) }
+            odlozene[besedilo] = { if (!a.isFinishing) pasicaSplosna(a, besedilo, daNapis, neNapis, naDa, naNe, previdno, velja) }
             return true
         }
         zapriPasico(false)
@@ -135,8 +138,8 @@ object PredajaObvestilo {
         val okno = pasica?.parent as? View
         // Odlozena pride na vrsto pred tistim, kar ob zaprtju objavi zaslon; iz vrste gre sele ob prikazu.
         okno?.post {
-            val kljuc = odlozene.keys.firstOrNull()
-            if (!vidna && kljuc != null) odlozene.remove(kljuc)?.invoke()
+            // Zastarela se ne pokaze: takrat pride na vrsto naslednja.
+            while (!vidna) odlozene.remove(odlozene.keys.firstOrNull() ?: break)?.invoke()
         }
         zapriPasico(potekla)
     }

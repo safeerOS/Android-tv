@@ -7,6 +7,16 @@
 - Zvočna sled, ki jo izbereš pri filmu, ostane izbrana tudi po ogledu posnetka z YouTuba.
 - Če odpreš spletno stran, na kateri ni videa, se Safeer OS po 15 sekundah ne sesuje več: pove, da predvajanje ne gre, in se vrne na seznam. Enako velja, če televizorju zmanjka pomnilnika in sistem ustavi stran.
 
+### Povezave na YouTube v brskalniku na televizorju
+- Posnetek iz povezave (na primer iz iskanja Google) se po izbiri »Glejte kot gost« predvaja. Prej se je izgubil in odprl se je zavihek Glasba.
+- Gosta izbereš sam z daljincem. Prej je samodejni pritisk lahko odprl dodajanje računa.
+- Tudi povezave na kratke posnetke, prenose v živo in vdelane posnetke odprejo pravi posnetek, seznam predvajanja pa se ohrani.
+
+### Safeer Link: odjava in odstranitev naprave
+- Po odjavi pozna seznanitev ne shrani več poverilnic in ne prepiše novejše seznanitve.
+- Ko odstraniš napravo, njena odprta vabila ne veljajo več.
+- Če odjave ni mogoče sporočiti drugim napravam, obvestilo o tem ostane vidno.
+
 ### Pretvarjanje na drugi napravi (Safeer Link)
 - Seznam predvajanja se po pretvorjenem posnetku nadaljuje z naslednjim.
 - Datoteke, ki je naprava ne zna predvajati, seznam ne preskoči več takoj: najprej poišče napravo, ki jo zna pretvoriti.

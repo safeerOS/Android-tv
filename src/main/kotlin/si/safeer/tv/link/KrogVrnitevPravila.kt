@@ -9,7 +9,9 @@ class KrogVrnitevPravila<P> {
     private val cakajoci = LinkedHashMap<String, Vnos<P>>()
 
     /** Vrne true, ce je treba uporabnika vprasati na novo. [zavrnjenoOb]: kdaj je ta [kljuc] nazadnje zavrnil (0 = nikoli). */
-    @Synchronized fun prejmi(kljuc: String, predlog: P, zavrnjenoOb: Long, zdaj: Long, odstranjenoOb: Long = 0L): Boolean {
+    @Synchronized fun prejmi(kljuc: String, predlog: P, zavrnjenoObZdaj: () -> Long, zdaj: Long, odstranjenoOb: Long = 0L): Boolean {
+        // Cas zavrnitve se prebere pod kljucavnico: hkraten [odlocen] po Zavrni istega predloga ne pusti nazaj.
+        val zavrnjenoOb = zavrnjenoObZdaj()
         // Odstranitev po zavrnitvi je nova odlocitev; lastna odjava odstranjene naprave ni.
         if (zavrnjenoOb > 0 && odstranjenoOb <= zavrnjenoOb && zdaj - zavrnjenoOb in 0 until MIR_PO_ZAVRNITVI_MS) return false
         val nov = kljuc !in cakajoci

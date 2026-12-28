@@ -828,20 +828,20 @@ object SpletniVir {
     fun bajtiSlike(c: Context, naslov: String): ByteArray? = try {
         if (ua.isBlank()) ua = try { WebSettings.getDefaultUserAgent(c) } catch (_: Exception) { "SafeerOS" }
         // Pregled 12. 11. 2026 (S2): preusmeritvam sledimo rocno; piskotek WebView in Referer samo prvemu skoku (naslov plakata
-        // iz dodatka ni zaupanja vreden, preusmeritev ju ne sme odnesti tujemu gostitelju). Zasebni naslovi niso blokirani (lokalni dodatki).
+        // iz dodatka ni zaupanja vreden, preusmeritev ju ne sme odnesti tujemu gostitelju). Zasebni naslovi niso blokirani (lokalni dodatki), piskotek pa po [PreusmeritevPravila.smePiskotek].
         val p = PreusmeritevPravila.sledi(naslov,
             odpri = { n, _, prvi ->
                 // Lastnik 13. 12. 2026: javno ime gostitelja (varnaSlikaVira) se razresi in VSI naslovi morajo biti javni; velja za vsak skok
                 // preusmeritve. Pripenjanja naslova ni (povezava ime razresi znova), zato zascita pred zamenjavo DNS ni popolna.
-                if (OsPravila.varnaSlikaVira(n) && !OsPravila.vsiJavni(java.net.InetAddress.getAllByName(URL(n).host).map { it.address }))
-                    throw java.io.IOException("gostitelj slike ni javen")
+                OsPravila.preveriGostiteljaSlike(n)
                 val k = URL(n).openConnection() as HttpURLConnection
                 k.instanceFollowRedirects = false
                 k.connectTimeout = 8_000; k.readTimeout = 10_000
                 k.setRequestProperty("User-Agent", ua)
                 if (prvi) {
                     straniSlik[naslov]?.let { k.setRequestProperty("Referer", it) }
-                    try { CookieManager.getInstance().getCookie(n) } catch (_: Exception) { null }?.let { k.setRequestProperty("Cookie", it) }
+                    if (PreusmeritevPravila.smePiskotek(n, straniSlik[naslov]))
+                        try { CookieManager.getInstance().getCookie(n) } catch (_: Exception) { null }?.let { k.setRequestProperty("Cookie", it) }
                 }
                 k
             },

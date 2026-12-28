@@ -121,6 +121,15 @@ private fun umikZapreTokove(izvorna: String) {
         preveri("njeno dovoljenje ostane", p.prehod.dovoljenja.stanje(p.jedro) == InternetDovoljenja.Stanje.DOVOLJENO)
     } finally { p.konec() }
 
+    // Umik in vrnitev v enem zdruzevanju: naprava je se clanica, dovoljenje pa odvzeto - odprt tok se mora zapreti.
+    val v = Oder()
+    try {
+        v.odpri("tok-vrnjen-01")
+        pocakaj("tok vrnjene naprave se odpre") { v.zadnje("internet.opened", "tok-vrnjen-01") != null }
+        KrogNaprave.javiUmik(v.ctx, setOf(v.naprava, v.jedro))
+        preveri("tok naprave brez dovoljenja je zaprt", v.prehod.stanje().aktivniTokovi == 0)
+    } finally { v.konec() }
+
     // Prehod ne tece (npr. Link ugasnjen): umik vseeno zbrise dovoljenje.
     val q = Oder()
     q.konec()

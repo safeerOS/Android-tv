@@ -32,5 +32,9 @@ fun main() {
     preveri(!P.glavaSmeNaprej("https://a.example/m.json", "https://b.example/m.json"), "drug gostitelj brez glave")
     preveri(!P.glavaSmeNaprej("https://a.example/m.json", "https://a.example:8443/m.json"), "druga vrata brez glave")
     preveri(!P.glavaSmeNaprej("https://a.example/m.json", "http://a.example/m.json"), "druga shema brez glave")
+    // Suricode 28. 12.: piskotek WebView na domaci naslov samo, ce je tudi stran, ki sliko navaja, domaca (CSRF na usmerjevalnik).
+    preveri(!P.smePiskotek("http://192.168.1.1/x", null) && !P.smePiskotek("http://127.0.0.1/x", "https://a.example/"), "piskotek ne v domace omrezje")
+    preveri(P.smePiskotek("http://192.168.1.9/x.jpg", "http://192.168.1.9/"), "domaca stran sme s piskotkom na domaco sliko")
+    preveri(P.smePiskotek("https://a.example/x.jpg", null), "javna slika dobi piskotek")
     println("PreusmeritevPravilaTest: OK ($stevilo preverb)")
 }

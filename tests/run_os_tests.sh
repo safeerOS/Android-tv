@@ -611,6 +611,7 @@ java -cp "$OUT/os.jar:$OKHTTP_LIBS" si.safeer.tv.os.ZaganjalnikBetaPravilaTestKt
     "$TEST_DIR/stubs/Log.kt" \
     "$TEST_DIR/stubs/R.kt" \
     "$SRC/si/safeer/tv/os/Pin.kt" \
+    "$SRC/si/safeer/tv/cast/SamoTls.kt" \
     "$SRC/si/safeer/tv/os/NeposrednaPovezava.kt" \
     "$TEST_DIR/NeposrednaPovezavaTest.kt" \
     -include-runtime -d "$OUT/povezava.jar"

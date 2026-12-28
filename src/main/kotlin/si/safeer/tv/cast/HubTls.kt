@@ -171,7 +171,7 @@ object HubTls {
         val z = Zaupnik(pripeti, pripetiKljuc)
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(z), SecureRandom())
-        return ctx.socketFactory to z
+        return SamoTls(ctx.socketFactory) to z
     }
 
     /** Odjemalsko vticnico omeji na varne protokole. */

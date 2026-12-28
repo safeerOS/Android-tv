@@ -73,16 +73,18 @@ object HubPairing {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_CONTROL_TOKEN, null)
 
-    private fun shraniZeton(context: Context, zeton: String, odtis: String, oznaka: Long) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
-            .putString(KEY_CONTROL_TOKEN, zeton)
-            .putString(HubTls.KEY_HUB_FP, odtis)
-            .apply()
-        // Tudi v seznam seznanitev: ko ta Hub ugasne in se vrne drug znani, ni nove kode.
-        Seznanitve.zapomni(context, odtis, zeton, prefs.getString("hub_url", "") ?: "")
-        if (KrogNaprave.oznakaOdjave(context) != oznaka) KrogNaprave.pocistiPovezavo(context)      // odjava med zapisom
-    }
+    /** False = medtem odjava: nic ni zapisano in [zadnjaSeznanitev] ostane prazna. [hubUrl] = nov naslov (QR). */
+    private fun shraniZeton(context: Context, hubId: String, zeton: String, odtis: String, oznaka: Long, hubUrl: String? = null): Boolean =
+        KrogNaprave.zapisiPovezavo(context, oznaka) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (hubUrl != null) putString("hub_url", hubUrl).putString("hub_ticket_path", "/cast/ticket")
+            putString(KEY_CONTROL_TOKEN, zeton).putString(HubTls.KEY_HUB_FP, odtis)
+            // Tudi v seznam seznanitev: ko ta Hub ugasne in se vrne drug znani, ni nove kode.
+            Seznanitve.zapomni(context, odtis, zeton, hubUrl ?: prefs.getString("hub_url", "") ?: "")
+            zadnjaSeznanitev = Izid(hubId, odtis, zeton)
+        }
+
+    internal fun pozabiZadnjo() { zadnjaSeznanitev = null }
 
     /** Odjemalec, ki pred seznanitvijo sprejme katerokoli potrdilo in si zapomni njegov odtis. */
     private fun odjemalecTofu(): Pair<OkHttpClient, HubTls.Zaupnik> {
@@ -259,9 +261,13 @@ object HubPairing {
                     glavna.post { izid(false, "povezava_ni_uspela") }
                     return@Thread
                 }
-                shraniZeton(app, zeton, p.odtis, p.oznaka)
+                if (!shraniZeton(app, p.hubId, zeton, p.odtis, p.oznaka)) {
+                    zavrziPoOdjavi(p.osnova, zeton, p.odtis, j2?.optJSONObject("ring")?.toString())
+                    tece = false; odprta = null
+                    glavna.post { izid(false, "povezava_ni_uspela") }
+                    return@Thread
+                }
                 j2?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString(), p.oznaka) }
-                zadnjaSeznanitev = Izid(p.hubId, p.odtis, zeton)
                 tece = false
                 odprta = null
                 Log.i(TAG, "Naprava je seznanjena s Safeer Hubom; odtis potrdila pripet in krog shranjen.")
@@ -315,11 +321,12 @@ object HubPairing {
                     glavna.post { izid(false, "povezava_ni_uspela") }
                     return@Thread
                 }
-                app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                    .putString("hub_url", "wss://$naslov/cast/ws").putString("hub_ticket_path", "/cast/ticket").apply()
-                shraniZeton(app, zeton, odtis.lowercase(), oznaka)
+                if (!shraniZeton(app, HubUsmerjevalnik.IDENTITETA_HUBA, zeton, odtis.lowercase(), oznaka, "wss://$naslov/cast/ws")) {
+                    zavrziPoOdjavi(osnova, zeton, odtis.lowercase(), json?.optJSONObject("ring")?.toString())
+                    glavna.post { izid(false, "povezava_ni_uspela") }
+                    return@Thread
+                }
                 json?.optJSONObject("ring")?.let { KrogNaprave.sprejmi(app, it.toString(), oznaka) }
-                zadnjaSeznanitev = Izid(HubUsmerjevalnik.IDENTITETA_HUBA, odtis.lowercase(), zeton)
                 Log.i(TAG, "Naprava se je pridruzila srediscu s QR kodo; odtis potrdila pripet in krog shranjen.")
                 glavna.post { izid(true, null) }
             } catch (e: Exception) {

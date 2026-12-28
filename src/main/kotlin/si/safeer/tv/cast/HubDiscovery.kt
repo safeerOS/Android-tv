@@ -326,32 +326,31 @@ object HubDiscovery {
                         Log.i(TAG, "Drug Hub zunaj kroga zaupanja; ostanemo pri svojem.")
                         return@preveriHub
                     }
-                    if (KrogNaprave.oznakaOdjave(app) != oznaka) { zakljuci(null); return@preveriHub }
-                    val ur = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                    if (preklop) {
-                        Seznanitve.zapomniTrenutno(app)
-                        if (znanZeton != null) {
-                            Log.i(TAG, "Drug Hub, s katerim smo ze seznanjeni; prevzamem shranjeni zeton.")
-                            ur.putString("control_token", znanZeton).putString(HubTls.KEY_HUB_FP, odtisOglasa)
-                        } else if (poKrogu) {
-                            Log.i(TAG, "Drug Hub iz kroga zaupanja; brez nove kode (prijava s podpisom).")
-                            ur.remove("control_token").putString(HubTls.KEY_HUB_FP, odtisOglasa)
-                        } else {
-                            Log.i(TAG, "Drug Hub; potrebna je nova seznanitev s kodo.")
-                            // Pripetje ostane: oglas ga ne odstrani, zamenja ga sele uspela seznanitev (HubPairing).
-                            ur.remove("control_token")
+                    val zapisano = KrogNaprave.zapisiPovezavo(app, oznaka) {
+                        if (preklop) {
+                            Seznanitve.zapomniTrenutno(app)
+                            if (znanZeton != null) {
+                                Log.i(TAG, "Drug Hub, s katerim smo ze seznanjeni; prevzamem shranjeni zeton.")
+                                putString("control_token", znanZeton).putString(HubTls.KEY_HUB_FP, odtisOglasa)
+                            } else if (poKrogu) {
+                                Log.i(TAG, "Drug Hub iz kroga zaupanja; brez nove kode (prijava s podpisom).")
+                                remove("control_token").putString(HubTls.KEY_HUB_FP, odtisOglasa)
+                            } else {
+                                Log.i(TAG, "Drug Hub; potrebna je nova seznanitev s kodo.")
+                                // Pripetje ostane: oglas ga ne odstrani, zamenja ga sele uspela seznanitev (HubPairing).
+                                remove("control_token")
+                            }
                         }
+                        // Pripeti hub se je vrnil po tujem oglasu: zeton iz seznanitve spet velja.
+                        if (!preklop && istiHubPoOdtisu && !imaZeton(app)) {
+                            Seznanitve.zeton(app, pripetiZdaj.orEmpty())?.let { putString("control_token", it) }
+                        }
+                        Log.i(TAG, "Najden Safeer Hub: $naslov")
+                        putString(KEY_HUB_URL, naslov)
+                        putString(KEY_HUB_TICKET_PATH, ticketPot)
+                        putLong(KEY_HUB_SEEN, System.currentTimeMillis())
                     }
-                    // Pripeti hub se je vrnil po tujem oglasu: zeton iz seznanitve spet velja.
-                    if (!preklop && istiHubPoOdtisu && !imaZeton(app)) {
-                        Seznanitve.zeton(app, pripetiZdaj.orEmpty())?.let { ur.putString("control_token", it) }
-                    }
-                    Log.i(TAG, "Najden Safeer Hub: $naslov")
-                    ur.putString(KEY_HUB_URL, naslov)
-                        .putString(KEY_HUB_TICKET_PATH, ticketPot)
-                        .putLong(KEY_HUB_SEEN, System.currentTimeMillis())
-                        .apply()
-                    if (KrogNaprave.oznakaOdjave(app) != oznaka) KrogNaprave.pocistiPovezavo(app)      // odjava med zapisom
+                    if (!zapisano) { zakljuci(null); return@preveriHub }      // medtem odjava
                     zakljuci(naslov)
                 }
             }

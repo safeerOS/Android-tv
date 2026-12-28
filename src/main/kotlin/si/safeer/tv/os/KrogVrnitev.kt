@@ -25,7 +25,7 @@ object KrogVrnitev {
 
     private fun prejmi(c: Context, predlogi: List<KrogZaupanja.Clan>) {
         val zdaj = System.currentTimeMillis()
-        if (predlogi.count { pravila.prejmi(kljuc(it), it, shramba(c).getLong(kljuc(it), 0L), zdaj, KrogNaprave.krog(c).casOdstranitve(it)) } > 0) prikaz?.invoke()
+        if (predlogi.count { pravila.prejmi(kljuc(it), it, { shramba(c).getLong(kljuc(it), 0L) }, zdaj, KrogNaprave.krog(c).casOdstranitve(it)) } > 0) prikaz?.invoke()
     }
 
     fun cakajoca(c: Context): KrogZaupanja.Clan? = pravila.naslednji { KrogNaprave.krog(c).cakaPotrditev(it) }
@@ -60,7 +60,7 @@ object KrogVrnitev {
     }
 
     fun zavrni(c: Context, p: KrogZaupanja.Clan) {
+        shramba(c).edit().putLong(kljuc(p), System.currentTimeMillis()).apply()      // najprej cas, nato iz vrste
         pravila.odlocen(kljuc(p))
-        shramba(c).edit().putLong(kljuc(p), System.currentTimeMillis()).apply()
     }
 }

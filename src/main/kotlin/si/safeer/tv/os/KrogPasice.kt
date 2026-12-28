@@ -32,6 +32,7 @@ object KrogPasice {
         zaslon = null
         PredajaObvestilo.obZaprtju = null
         PredajaObvestilo.pozabiOdlozene()
+        vrnitevVidna = false          // zaprtje ob odhodu z zaslona obZaprtju ne javi
         KrogProsnja.prikaz = null
         KrogVrnitev.prikaz = null
         PredajaObvestilo.umakniPasico()      // vprasanje caka pri sebi in se pokaze na naslednjem zaslonu

@@ -125,7 +125,7 @@ preveri("pomocnik: Usenet - odhod med pripravo ne zacne iskanja drugega vira, no
         and all("SprotnaPomoc.preklici()" in ga[ga.find(f):][:900] for f in ("private fun zacniPripravo(", "fun prekliciPriprave()")))
 us = ga[ga.find("private fun usenetPrekPomocnika("):][:3200]
 preveri("pomocnik: prekinjena priprava filma A se po izbiri filma B ne nadaljuje", 0 < us.find("val izbira = SprotnaPomoc.izbira") < us.find("obVrnitviVPripravo")
-        and "if (!isFinishing && !isDestroyed && izbira == SprotnaPomoc.izbira) usenetPrekPomocnika(" in us and "fun preklici() { izbira++; iskanje.incrementAndGet() }" in sp
+        and "if (!isFinishing && !isDestroyed && izbira == SprotnaPomoc.izbira) usenetPrekPomocnika(" in us and "fun preklici() { izbira++; iskanje.incrementAndGet(); tecePrevijanje = 0 }" in sp
         and "prekinjenaPriprava = null" in pa[pa.find("override fun onNewIntent"):][:1500])
 zs = pa[pa.find("override fun onStart()"):pa.find("private var oknoNadaljevanja")]
 preveri("pomocnik: nadaljevana priprava dobi svoj cas", 0 < zs.find("if (prekinjenaPriprava != null) casOdprtjaMs = android.os.SystemClock.uptimeMillis()") < zs.find("osvezi()"))

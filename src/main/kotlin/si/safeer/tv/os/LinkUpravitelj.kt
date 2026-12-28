@@ -163,9 +163,10 @@ class LinkUpravitelj private constructor(private val app: Application) : LinkOdj
         val oznaka = si.safeer.tv.cast.KrogNaprave.oznakaOdjave(app)
         Sorodnik.zahtevaj(app, dovoliZagon = Nacin.jeLink(app), prezriHost = zacasnoDoma) { p ->
             prosimZaPoverilnice = false
-            if (si.safeer.tv.cast.KrogNaprave.oznakaOdjave(app) != oznaka) return@zahtevaj      // odjava med cakanjem
+            // Odjava med cakanjem: stari odgovor ne velja; ce je medtem nova seznanitev (tece), prosimo znova.
+            if (si.safeer.tv.cast.KrogNaprave.oznakaOdjave(app) != oznaka) { if (tece) zahtevajPoverilnice(); return@zahtevaj }
             if (p == null) { javi(false, if (Nacin.linkZeTece()) "ni" else "ni_linka"); return@zahtevaj }
-            Identiteta.shrani(app, p)
+            if (!si.safeer.tv.cast.KrogNaprave.zaOznako(app, oznaka) { Identiteta.shrani(app, p) }) return@zahtevaj
             if (tece) odjemalec.zazeni(p)
         }
     }

@@ -983,9 +983,13 @@ class HubUsmerjevalnik(
         }
         // Koda je bila prava: ta poskus ni ugibanje, tudi ce sredisce nima vec prostora.
         varovalka.uspeh(prijava.naslov)
-        val zeton = izdajZeton(null, prijava.deviceId, prijava.ime)
+        // Pravice vabila, iz katerega je koda (kot pri spakeKorak2), ne pravice zaslona sredisca.
+        val izbrana = prijava.kode.first { it.pin == prijava.pin }
+        val zeton = if (odprta(izbrana)) izdajZeton(izbrana.kdo, prijava.deviceId, prijava.ime, izbrana.brezPoroka) else null
         prijave.remove(pairId)
+        if (zeton != null) pridruzitve.entries.removeAll { it.value.pin == izbrana.pin }
         naSpremembePrijav?.invoke()
+        if (zeton == null) return IzidKode(null, "napacna_koda")
         return IzidKode(zeton, null)
     }
 
@@ -1348,7 +1352,10 @@ class HubUsmerjevalnik(
      */
     internal class Pridruzitev(val id: String, val odtisSkrivnosti: String, val skrivnost: String, val pin: String, val nastala: Long,
         /** Naprava, ki je povabilo odprla; null = zaslon sredisca. */
-        val kdo: String? = null, val brezPoroka: Boolean = false, var poskusov: Int = 0)
+        val kdo: String? = null, val brezPoroka: Boolean = false, var poskusov: Int = 0) {
+        /** Naprave, ki so dobile to (skupno) kodo po Linku; z odvzemom dostopa koda pade. */
+        val prejeli = HashSet<String>()
+    }
 
     data class PridruzitevIzid(val id: String, val skrivnost: String, val pin: String)
 
@@ -1395,6 +1402,7 @@ class HubUsmerjevalnik(
         pocistiPridruzitve()
         // Kodo si delijo samo zaslon sredisca in naprave s polnim dostopom; drug clan bi sicer dobil skrivnost sredisca.
         val obstojeca = pridruzitve.values.lastOrNull { vabi(it.kdo) == vabi(kdo) }
+        if (kdo != null) obstojeca?.prejeli?.add(kdo)
         if (obstojeca != null) PridruzitevIzid(obstojeca.id, obstojeca.skrivnost, obstojeca.pin)
         else ustvariPridruzitev(kdo)
     }
@@ -1462,6 +1470,8 @@ class HubUsmerjevalnik(
             koliko = odvzeti.size
             if (koliko > 0) shraniZetone()
             seje.entries.removeAll { it.value.first == deviceId }
+            // Odprta vabila naprave padejo z njo: naprave brez kljuca krog ne pozna kot umaknjene.
+            pridruzitve.values.removeAll { it.kdo == deviceId || deviceId in it.prejeli }
             // Se neprijavljene povezave: njihove vstopnice po odvzemu dostopa ne veljajo vec.
             vstopnice.values.removeAll { it.deviceId == deviceId }
             vezaneVstopnice.values.removeAll { it == deviceId }

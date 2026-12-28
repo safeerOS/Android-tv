@@ -495,14 +495,15 @@ object HubKrmilnik {
     private fun umakniSe(app: Context, hub: IzvolitevHuba.Kandidat, oznaka: Long) {
         if (KrogNaprave.oznakaOdjave(app) != oznaka) return      // odjava med iskanjem: ne povezemo nazaj
         ustavi(app, zapomni = false)
-        Seznanitve.zapomniTrenutno(app)
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KLJUC_IZVOLJENI_URL, hub.naslov).putString(KLJUC_IZVOLJENI_ODTIS, hub.odtis).putString(KLJUC_IZVOLJENI_ID, hub.id)
+        val zapisano = KrogNaprave.zapisiPovezavo(app, oznaka) {
+            Seznanitve.zapomniTrenutno(app)
+            putString(KLJUC_IZVOLJENI_URL, hub.naslov).putString(KLJUC_IZVOLJENI_ODTIS, hub.odtis).putString(KLJUC_IZVOLJENI_ID, hub.id)
             .putString("hub_url", hub.naslov).putString("hub_ticket_path", "/cast/ticket")
             .putString(HubTls.KEY_HUB_FP, hub.odtis)
             // Zeton velja samo za lastni hub; pri izvoljenem se prijavimo s podpisom kljuca (krog zaupanja).
             .putString("control_token", Seznanitve.zeton(app, hub.odtis) ?: "")
-            .apply()
+        }
+        if (!zapisano) return
         try { CastReceiverService.start(app, hub.naslov, imeHuba(app)) } catch (e: Throwable) {
             Log.w(TAG, "Sprejemnika ni bilo mogoce priklopiti na izvoljeni hub: ${e.message}")
         }

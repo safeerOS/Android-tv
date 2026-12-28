@@ -674,6 +674,12 @@ object OsPravila {
         return RX_VRHNJA_DOMENA.matches(g.substringAfterLast('.'))
     }
 
+    /** Javno ime gostitelja slike se razresi in VSI naslovi morajo biti javni (vsak skok preusmeritve). */
+    fun preveriGostiteljaSlike(naslov: String) {
+        if (varnaSlikaVira(naslov) && !vsiJavni(java.net.InetAddress.getAllByName(java.net.URL(naslov).host).map { it.address }))
+            throw java.io.IOException("gostitelj slike ni javen")
+    }
+
     /** Prebere tok do [meja] bajtov; vec = null (slika s tuje strani ne sme napolniti pomnilnika - Grok 10, M6). */
     /**
      * Najvec bajtov ene slike (naslovnica, slika kartice) iz omrezja. Dnevnik TV 28. 10. 2026 04:56: OutOfMemoryError v

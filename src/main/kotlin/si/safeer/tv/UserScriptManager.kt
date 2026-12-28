@@ -1088,7 +1088,6 @@ object UserScriptManager {
                 } catch (e) {}
             };
 
-            var guestDone = false;
             var guestDump = 0;
             var lastSkip = 0;
 
@@ -1154,8 +1153,8 @@ object UserScriptManager {
                 }
             }
 
-            // Leanback (youtube.com/tv): gumbi niso <button>, zato iscemo po vseh elementih. Umetnega Enter ne
-            // posiljamo (izmerjeno 28. 12. 2026: odprl je "Dodaj racun"); ce klik ne prime, izbere uporabnik.
+            // Leanback (youtube.com/tv): gumbi niso <button>, zato iscemo po vseh elementih. Gosta izbere
+            // uporabnik z daljincem (lastnik 28. 12. 2026; samodejni pritisk je odpiral "Dodaj racun").
             var IZBIRNIK_GUMBOV = 'button, a, [role="button"], [tabindex], ytlr-button, ' +
                 'ytlr-tv-button-renderer, ytlr-button-renderer, .ytlrButtonHost, .ytlr-button';
 
@@ -1234,21 +1233,8 @@ object UserScriptManager {
                 var hash = (location.hash || '').toLowerCase();
                 if (hash.indexOf('/search') !== -1 || hash.indexOf('/watch') !== -1) return;
                 popisiGumbe();
-                if (guestDone) return;
                 var nodes = document.querySelectorAll(IZBIRNIK_GUMBOV);
-                var i, j, el, t;
-                // Najmanjsi element z besedilom gosta: ovoj cele izbire ima isto besedilo in se vec.
-                var gumb = null, dolzina = 0;
-                for (i = 0; i < nodes.length; i++) {
-                    el = nodes[i];
-                    t = compactText(el);
-                    if (!t || (gumb && t.length > dolzina)) continue;
-                    for (j = 0; j < GOST_VZORCI.length; j++) {
-                        if (t.indexOf(GOST_VZORCI[j]) !== -1) { gumb = el; dolzina = t.length; break; }
-                    }
-                }
-                // Samo klik, brez umetnega Enter: tega YouTube za TV uporabi na izbrani plosčici (»Dodaj racun«).
-                if (gumb) { if (clickEl(gumb)) guestDone = true; return; }
+                var i, el, t;
                 for (i = 0; i < nodes.length; i++) {
                     el = nodes[i];
                     t = compactText(el);

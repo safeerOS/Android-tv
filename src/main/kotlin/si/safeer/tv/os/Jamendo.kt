@@ -155,9 +155,19 @@ object Jamendo {
      * prej brez meje (OutOfMemoryError na TV 28. 10. 2026: 64 MB za eno sliko).
      */
     fun bajti(naslov: String): ByteArray? = try {
-        val p = URL(naslov).openConnection() as HttpURLConnection
-        p.connectTimeout = 8_000; p.readTimeout = 10_000
-        p.setRequestProperty("User-Agent", "SafeerOS")
+        // Rezerva ima isto pravilo o naslovih kot SpletniVir.bajtiSlike: javni gostitelj ne vodi v domace omrezje.
+        val p = PreusmeritevPravila.sledi(naslov,
+            odpri = { n, _, _ ->
+                OsPravila.preveriGostiteljaSlike(n)
+                (URL(n).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 8_000; readTimeout = 10_000
+                    setRequestProperty("User-Agent", "SafeerOS")
+                }
+            },
+            koda = { k -> try { k.responseCode } catch (e: Exception) { k.disconnect(); throw e } },
+            location = { k -> k.getHeaderField("Location") },
+            zapri = { k -> k.disconnect() })
         try {
             if (p.responseCode != 200 || OsPravila.prevelikaNapoved(p.contentLengthLong)) null
             else p.inputStream.use { OsPravila.beriOmejeno(it, OsPravila.NAJVEC_SLIKA, p.contentLengthLong) }

@@ -139,7 +139,7 @@ object KrogNaprave {
      * odhod z njenim podpisom. Najprej pozabi tu, nato javi: brez omrezja je odjava tu vseeno popolna. [gotovo] (glavna nit): ali je
      * sredisce odhod sprejelo. Sprejemnik aplikacije ustavi klicatelj PRED tem.
      */
-    fun pozabiNapravo(context: Context, oddaljeno: Triple<String, String, String>? = null, gotovo: (Boolean) -> Unit) {
+    fun pozabiNapravo(context: Context, oddaljeno: Triple<String, String, String>? = null, pocistiSe: () -> Unit = {}, gotovo: (Boolean) -> Unit) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val hub = prefs.getString("hub_url", "").orEmpty()
@@ -149,8 +149,11 @@ object KrogNaprave {
         val k = krog(app)
         val umiki = try { k.umikiOdhoda() } catch (_: Throwable) { "{}" }
         try { HubKrmilnik.ustavi(app, zapomni = true) } catch (_: Throwable) { }     // sredisce te naprave hrani zetone drugih
-        k.pozabi()
-        pocistiPovezavo(app)
+        k.pozabi {
+            pocistiPovezavo(app)
+            HubPairing.pozabiZadnjo()
+            pocistiSe()          // poverilnice, ki jih hrani klicatelj: pred odgovorom in pred naslednjim zapisom
+        }
         try { DostopShramba.pozabiVse(app) } catch (_: Throwable) { }
         app.getSharedPreferences("safeer_krog_vrnitve", Context.MODE_PRIVATE).edit().clear().commit()      // id-ji zavrnjenih naprav
         // Safeer OS z oddaljenim srediscem hrani poverilnice drugje (os/Host); o odhodu obvestimo obe.
@@ -160,17 +163,15 @@ object KrogNaprave {
         HubPairing.odidi(glavno.first, glavno.second, glavno.third, umiki, gotovo)
     }
 
+    /** [delo] samo, ce od [oznaka] ni bilo odjave, in pod isto kljucavnico kot odjava. */
+    fun zaOznako(context: Context, oznaka: Long, delo: () -> Unit): Boolean = krog(context).zaOznako(oznaka, delo)
+
     /**
      * Edina pot za zapis poverilnic po omrezju: [oznaka] je [oznakaOdjave] ob ZACETKU opravila. Po odjavi se ne zapise nic;
-     * odjava med zapisom zapisano pobrise.
+     * odjava med zapisom pocaka in zapisano pobrise.
      */
-    fun zapisiPovezavo(context: Context, oznaka: Long, zapis: android.content.SharedPreferences.Editor.() -> Unit): Boolean {
-        if (oznakaOdjave(context) != oznaka) return false
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply(zapis).apply()
-        if (oznakaOdjave(context) == oznaka) return true
-        pocistiPovezavo(context)
-        return false
-    }
+    fun zapisiPovezavo(context: Context, oznaka: Long, zapis: android.content.SharedPreferences.Editor.() -> Unit): Boolean =
+        zaOznako(context, oznaka) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply(zapis).apply() }
 
     internal fun pocistiPovezavo(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply { for (kljuc in KLJUCI_ODJAVE) remove(kljuc) }.commit()

@@ -263,6 +263,7 @@ for (const naslov of ['https://m.youtube.com/results?search_query=x', 'https://w
     primer('en prazen okvir med risanjem izbire ne porabi vrnitve', (o) => { izbira(o); na(o, '#/', ''); izbira(o); domov(o); }, VRNITEV);
     primer('pred izbiro odsel drugam: cilj odpade', (o) => { na(o, '#/browse?c=FEtopics_music'); izbira(o); domov(o); }, []);
     primer('YouTube se vrne sam: poznejsi Domov ostane', (o) => { izbira(o); na(o, CILJ); domov(o); }, []);
+    primer('naslov posnetka z besedilom gosta ni izbira', (o) => { na(o, '#/', 'Als Gast im Zoo: dolg naslov posnetka o zivalih'); domov(o); }, []);
     primer('brez izbire racuna gre uporabnik lahko domov', (o) => { domov(o); o.tik(5000); }, []);
     primer('po izbiri v Glasbo, nato Domov: nic', (o) => { izbira(o); na(o, '#/browse?c=FEtopics_music'); domov(o); }, []);
     primer('prijava v racun se ne prekine', (o) => { izbira(o); na(o, '#/', 'Prijava s telefonom: yt.be/activate'); domov(o); }, []);
@@ -289,17 +290,12 @@ for (const naslov of ['https://m.youtube.com/results?search_query=x', 'https://w
         const okno = { location: { hash: '#/' }, document: { querySelectorAll: () => vozli },
             KeyboardEvent: function (type) { this.type = type; }, MouseEvent: function (type) { this.type = type; } };
         vm.createContext(okno);
-        vm.runInContext('var guestDone = false; function popisiGumbe() {} function compactText(e) { return e.t; }' +
+        vm.runInContext('function popisiGumbe() {} function compactText(e) { return e.t; }' +
             kt.match(/var IZBIRNIK_GUMBOV = [^;]*;/)[0] + kt.match(/var GOST_VZORCI = \[[^\]]*\];/)[0] + izrez('function clickEl(', 'window._safeer_yt_tv_search') +
             (kt.includes('function klikniNaTvNacin') ? izrez('function klikniNaTvNacin(', 'var GOST_VZORCI') : '') +
             izrez('function guestAssist()', 'function stripGlobals()') + 'guestAssist(); guestAssist();', okno);
-        assert.deepStrictEqual(dogodki, [['click', 'glejte kot gost']]);
-        // Ovoj z istim besedilom kot gumb: klik dobi notranji (poznejsi) element.
-        const oba = [vozel('glejte kot gost'), vozel('glejte kot gost')];
-        oba[0].click = () => dogodki.push(['click', 'ovoj']); oba[1].click = () => dogodki.push(['click', 'gumb']);
-        dogodki.length = 0; okno.document.querySelectorAll = () => oba;
-        vm.runInContext('guestDone = false; guestAssist();', okno);
-        assert.deepStrictEqual(dogodki, [['click', 'gumb']]);
+        // Lastnik 28. 12. 2026: gosta izbere uporabnik. Skripta se gumbov izbire ne dotakne (tudi dirka z vrnitvijo odpade).
+        assert.deepStrictEqual(dogodki, []);
     }
     // Cela TV skripta se zazene in tece brez napake (28. 12. 2026: izbrisan seznam gumbov bi jo ustavil).
     {

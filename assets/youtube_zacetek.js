@@ -42,7 +42,8 @@
             if (Date.now() - c.t > 120000) { pisi({}); return; }   // 2 min od povezave oziroma od izbire racuna
             var besedilo = String((document.body && document.body.innerText) || '').toLowerCase();
             if (vsebuje(besedilo, PRIJAVA)) { pisi({}); return; }   // uporabnik se prijavlja: ne motimo
-            if (vsebuje(besedilo, IZBIRA)) { c.izbira = true; c.prazno = false; c.t = Date.now(); pisi(c); return; }
+            // Gumb je svoja kratka vrstica; isto besedilo v naslovu posnetka ni izbira.
+            if (besedilo.split('\n').some(function (v) { return v.length <= 40 && vsebuje(v, IZBIRA); })) { c.izbira = true; c.prazno = false; c.t = Date.now(); pisi(c); return; }
             var h = String(location.hash || '');
             var doma = h === '' || h === '#/' || h === '#/index';
             if (!c.izbira) {

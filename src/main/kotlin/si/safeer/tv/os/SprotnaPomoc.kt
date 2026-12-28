@@ -113,7 +113,7 @@ object SprotnaPomoc {
     private val iskanje = java.util.concurrent.atomic.AtomicInteger()
 
     /** Nova izbira ali Nazaj med pripravo: iskanje, ki se tece, ne zacne nicesar vec. */
-    fun preklici() { izbira++; iskanje.incrementAndGet() }
+    fun preklici() { izbira++; iskanje.incrementAndGet(); tecePrevijanje = 0 }
     /** Zaporedna stevilka uporabnikove izbire: prekinjena priprava se nadaljuje samo, ce medtem ni izbral drugega. */
     @Volatile var izbira = 0
         private set

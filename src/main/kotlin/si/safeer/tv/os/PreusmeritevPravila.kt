@@ -28,6 +28,12 @@ object PreusmeritevPravila {
         return cilj.toString()
     }
 
+    /** Piskotek WebView na sliko v domacem omrezju samo, ce je tudi stran, ki jo navaja, domaca (sicer CSRF na usmerjevalnik). */
+    fun smePiskotek(slika: String, stran: String?): Boolean {
+        fun domac(u: String, obNapaki: Boolean) = try { ZasebniNaslovi.jeZasebenGostitelj(URL(u).host) } catch (_: Exception) { obNapaki }
+        return !domac(slika, true) || stran != null && domac(stran, false)
+    }
+
     /** Ali glava z nastavitvami smeda na [cilj]: samo isti gostitelj in ista vrata kot prvotni naslov. */
     fun glavaSmeNaprej(prvotni: String, cilj: String): Boolean = try {
         val a = URL(prvotni); val b = URL(cilj)

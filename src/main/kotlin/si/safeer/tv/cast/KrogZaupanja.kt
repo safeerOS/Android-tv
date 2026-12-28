@@ -407,6 +407,7 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
      */
     fun dodaj(prejet: Clan, vrnitev: Boolean = true, velja: () -> Boolean = { true }): Boolean {
         // Seznanitev pri nas je novejsa od umika, ki ga ze poznamo, tudi ce ura naprave, ki je umaknila, prehiteva (do meje, ki jo sosedje sprejmejo).
+        if (dekodirajKljuc(prejet.kljuc) == null) return false      // idIzKljuca spodaj bi ob neveljavnem Base64 vrgel
         val umik = synchronized(kljucnica) { zadnjiUmik(prejet.id, prejet.kljuc) }
         val vnos = if (vrnitev && prejet.podpis.isBlank() && prejet.dodano <= umik && umik <= zdaj() + NAJVEC_PRIHODNJE_S - 1 && smoMi(prejet.dodal))
             prejet.copy(dodano = umik + 0.002) else prejet
@@ -484,8 +485,8 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
      * »Pozabi to napravo«: odjavljena naprava ne pozna vec naprav, s katerimi je bila povezana, in nobena nima vec dostopa do nje
      * (lastnik 12. 10. 2026). Druge o odhodu obvesti [umikiOdhoda], ki ga je treba pripraviti PRED tem.
      */
-    fun pozabi() {
-        val vsi = synchronized(kljucnica) {
+    fun pozabi(pocisti: () -> Unit = {}) {
+        val vsi = synchronized(odjavaKljucnica) { val vsi = synchronized(kljucnica) {
             val vsi = clani.values.flatMap { listOf(it.id, idIzKljuca(it.kljuc)) }.toSet()
             oznakaOdjave++
             shramba?.pisi(KLJUC_ODJAV, oznakaOdjave.toString())
@@ -496,9 +497,16 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
             shraniUmike(); shrani()
             shramba?.pisi(KLJUC_STIKOV, "{}")
             vsi
-        }
+        }; pocisti(); vsi }
         try { obUmiku?.invoke(vsi) } catch (_: Throwable) { }
         javiSpremembo()
+    }
+
+    private val odjavaKljucnica = Any()
+
+    /** Zapis pod [oznaka]; odjava ([pozabi]) ne more priti med preverbo in zapis. False = po odjavi, [delo] ni teklo. */
+    fun zaOznako(oznaka: Long, delo: () -> Unit): Boolean = synchronized(odjavaKljucnica) {
+        if (oznaka != oznakaOdjave) false else { delo(); true }
     }
 
     /** Naprava s tem [kljuc]em je odsla sama: njen podpisan umik velja za vse njene vnose, tudi za id-je, ki jih sama ne pozna. */
