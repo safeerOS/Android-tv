@@ -13,6 +13,10 @@
 - Tudi povezave na kratke posnetke, prenose v živo in vdelane posnetke odprejo pravi posnetek, seznam predvajanja pa se ohrani.
 
 ### Safeer Link: odjava in odstranitev naprave
+- »Pozabi to napravo« zdaj pozabi tudi vse znane naprave in njihova dovoljenja; po ponovni povezavi jih dodeliš znova. Vprašanje pred tem to pove.
+- Napravo, ki je bila iz kroga odstranjena ali samodejno pospravljena še pred to posodobitvijo, mora ob vrnitvi potrditi naprava s polnim dostopom.
+- Naprava, ki jo dodaš na eni napravi, je vidna tudi na drugih; novo ime pride do vseh.
+- Odstranjeno napravo lahko nazaj spusti samo naprava s polnim dostopom; na njej Safeer vpraša, ali jo dovoliš ali zavrneš.
 - V meniju naprave (»Povezane naprave«) je »Odstrani iz Safeer Linka«, tudi za napravo, ki ni na zvezi. Odstrani lahko samo naprava s polnim dostopom; napravo, ki vodi Safeer Link, je treba prej posodobiti.
 - Po odjavi pozna seznanitev ne shrani več poverilnic in ne prepiše novejše seznanitve.
 - Ko odstraniš napravo, njena odprta vabila ne veljajo več.
@@ -38,3 +42,9 @@
 - Seznam zadetkov po hitrem potegu ne skoči več nazaj na vrh.
 - Vsebina se med drsenjem ne izriše več čez naslov strani.
 - V predvajalniku na ozkem telefonu se gumba »Nazaj« in »Predvajaj na napravi« ne prekrivata več, namig za daljinec pa se na dotik ne pokaže.
+
+### Iskanje
+- Med spletnimi zadetki ni več strani kanala YouTube, ki se je odprla kot posnetek s črno sliko.
+
+### Ščit
+- Če ključ abuse.ch ni sprejet, Safeer pove, ali je napačne oblike ali pa je treba na auth.abuse.ch najprej potrditi e-naslov.
