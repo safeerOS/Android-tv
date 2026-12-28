@@ -198,6 +198,22 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                 izbiraNaprave(n)
             })
         }
+        // Naprave iz kroga, ki zdaj niso na zvezi: brez te vrstice jih ni mogoce odstraniti (lastnik 28. 12. 2026).
+        val krog = si.safeer.tv.cast.KrogNaprave.krog(this)
+        val mojeJedro = si.safeer.tv.cast.KrogZaupanja.idIzKljuca(krog.clanZaId(Identiteta.id(this))?.kljuc.orEmpty())
+        for ((id, ime) in NapraveKrogaPravila.nedosegljive(
+            krog.clani().map { Triple(it.id, si.safeer.tv.cast.KrogZaupanja.idIzKljuca(it.kljuc), it.ime) },
+            naprave.map { it.id }.toSet() + Identiteta.id(this), mojeJedro,
+        )) {
+            val lepo = DatotekeActivity.lepoIme(ime).ifBlank { id }
+            nove.add(Vrstica(R.drawable.os_ikona_naprava, lepo, getString(R.string.os_naprave_nedosegljiva), "", id) {
+                android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
+                    .setTitle(lepo)
+                    .setItems(arrayOf(getString(R.string.os_naprave_odstrani))) { _, _ -> potrdiOdstranitev(id, lepo) }
+                    .setNegativeButton(getString(R.string.os_preklici), null)
+                    .let { Kontroler.pokazi(it.show()) }
+            })
+        }
         // Nova naprava: prijavno okno (prikaže QR kodo IN gumb za vpis 6-mestne kode z druge naprave -
         // en sam vstop v seznanitev, ne dva). Prej je bila tu se locena vrstica »Vpiši 6-mestno kodo«,
         // ki je podvajala isto moznost, ki jo PrijavaActivity ze ponuja na svojem zaslonu.
@@ -318,6 +334,30 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             .let { Kontroler.pokazi(it.show()) }
     }
 
+    /** Potrditev pred odstranitvijo; fokus na »Preklici«, da nehoten OK nicesar ne odstrani. */
+    private fun potrdiOdstranitev(id: String, ime: String) {
+        val okno = android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
+            .setTitle(getString(R.string.os_naprave_odstrani_naslov, ime))
+            .setMessage(getString(R.string.os_naprave_odstrani_opis))
+            .setNegativeButton(getString(R.string.os_preklici), null)
+            .setPositiveButton(getString(R.string.os_naprave_odstrani_potrdi)) { _, _ ->
+                link.odstraniNapravo(id) { napaka ->
+                    if (isFinishing || isDestroyed) return@odstraniNapravo
+                    val sporocilo = when (napaka) {
+                        "" -> getString(R.string.os_naprave_odstranjena, ime)
+                        "ni_dostopa" -> getString(R.string.os_naprave_odstrani_ni_dostopa)
+                        "sredisce" -> getString(R.string.os_naprave_odstrani_sredisce, ime)
+                        "neznan_tip" -> getString(R.string.os_naprave_odstrani_staro)
+                        else -> getString(R.string.os_naprave_odstrani_napaka, ime)
+                    }
+                    Toast.makeText(this, sporocilo, Toast.LENGTH_LONG).show()
+                    if (napaka.isEmpty()) narisi(link.naprave)
+                }
+            }
+            .let { Kontroler.pokazi(it.show()) }
+        try { okno.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus() } catch (_: Exception) { }
+    }
+
     /** Vrstica o dostopu naprave: »Sme vse ...«, »Sme: datoteke, programi« ali »Brez dostopa - samo pomaga pri povezavi«. */
     private fun opisDostopa(dano: Set<si.safeer.tv.cast.DostopPravila.Zmoznost>): String = when {
         dano.containsAll(si.safeer.tv.cast.DostopPravila.VSE_ZMOZNOSTI) -> getString(R.string.os_dostop_vrstica_poln)
@@ -376,6 +416,8 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
                 Toast.LENGTH_LONG).show()
         })
         moznosti.add(getString(R.string.os_naprave_preimenuj) to { preimenuj(n.id, n.ime) })
+        moznosti.add(getString(R.string.os_naprave_odstrani) to {
+            potrdiOdstranitev(n.id, DatotekeActivity.lepoIme(n.ime).ifBlank { n.id }) })
         android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
             .setTitle(DatotekeActivity.lepoIme(n.ime).ifBlank { n.id })
             .setItems(moznosti.map { it.first }.toTypedArray()) { _, i -> moznosti.getOrNull(i)?.second?.invoke() }

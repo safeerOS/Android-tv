@@ -835,4 +835,14 @@
     <string name="os_krog_odgovor_ni">Naprave %1$s ni bilo mogoče obvestiti; prosi znova od tam.</string>
     <string name="os_krog_vrnitev">%1$s želi v Safeer Link vrniti odstranjeno napravo %2$s. Če dovoliš, dobi tudi poln dostop do naprav, ki zaupajo tej.</string>
     <string name="os_krog_vrnjena">Dovoljeno: %1$s. Spet je povezana povsod, kjer ima ta naprava poln dostop.</string>
+    <string name="os_naprave_odstrani">Odstrani iz Safeer Linka</string>
+    <string name="os_naprave_odstrani_naslov">Odstranim napravo %1$s?</string>
+    <string name="os_naprave_odstrani_opis">Naprava ne bo več del Safeer Linka. Nazaj jo dodaš z novo kodo.</string>
+    <string name="os_naprave_odstrani_potrdi">Odstrani</string>
+    <string name="os_naprave_odstranjena">Naprava %1$s je odstranjena.</string>
+    <string name="os_naprave_odstrani_ni_dostopa">Odstrani lahko samo naprava s polnim dostopom.</string>
+    <string name="os_naprave_odstrani_sredisce">%1$s vodi Safeer Link, zato je s te naprave ni mogoče odstraniti.</string>
+    <string name="os_naprave_odstrani_staro">Posodobi napravo, ki vodi Safeer Link, in poskusi znova.</string>
+    <string name="os_naprave_odstrani_napaka">Naprave %1$s ni bilo mogoče odstraniti. Poskusi znova.</string>
+    <string name="os_naprave_nedosegljiva">Ni na zvezi</string>
 </resources>

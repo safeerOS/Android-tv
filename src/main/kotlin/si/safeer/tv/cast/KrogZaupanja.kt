@@ -477,6 +477,32 @@ class KrogZaupanja(private val shramba: HubUsmerjevalnik.Shramba? = null) {
     }
 
     /**
+     * Umik naprave z vsemi imeni njenega kljuca, ki ga podpise [kdo] (ta naprava). [jedro] in [dodatni] doda sredisce iz
+     * zetonov. Najprej clani, sele nato nagrobniki za id brez vnosa (ti bi sicer umiku clana vzeli vnos). Sebe ne umakne.
+     */
+    fun umakniNapravo(deviceId: String, kdo: String, jedro: String = "", dodatni: Set<String> = emptySet()): Set<String> {
+        fun izKljuca(id: String) = clanZaId(id)?.let { idIzKljuca(it.kljuc) } ?: id.takeIf { jeIdIzKljuca(it) }?.take(DOLZINA_ID_IZ_KLJUCA).orEmpty()
+        val j = jedro.ifEmpty { izKljuca(deviceId) }
+        if (deviceId == kdo || j.isNotEmpty() && j == izKljuca(kdo)) return emptySet()
+        val idji = LinkedHashSet<String>()
+        idji.add(deviceId)
+        idji.addAll(dodatni)
+        if (j.isNotEmpty()) for (c in clani()) if (idIzKljuca(c.kljuc) == j) idji.add(c.id)
+        if (jeIdIzKljuca(j)) idji.add(j)
+        idji.remove(kdo)
+        val brezVnosa = ArrayList<String>()
+        for (id in idji) {
+            val c = clan(id)
+            if (c == null) { brezVnosa.add(id); continue }
+            // Staro ime, ki ga v krogu zdaj drzi druga naprava (drug kljuc), ostane njej.
+            if (j.isNotEmpty() && idIzKljuca(c.kljuc) != j) continue
+            umakni(id, kdo, maxOf(zdaj(), c.dodano + 0.001))
+        }
+        for (id in brezVnosa) umakniNeznano(id, kdo)
+        return idji
+    }
+
+    /**
      * Nagrobnik za napravo, ki je ni v krogu (npr. dodana z vabilom brez vnosa): sicer bi jo drugo sredisce se sprejelo.
      * Samo id iz kljuca - pri starem id-ju ne vemo, cigav je (enako kot Linux, umakni_neznano).
      */

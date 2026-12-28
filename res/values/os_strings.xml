@@ -835,4 +835,14 @@
     <string name="os_trgovina_ime" translatable="false">Safeer Store</string>
     <string name="os_krog_vrnitev">%1$s wants to bring the removed device %2$s back to Safeer Link. If you allow it, it also gets full access to devices that trust this one.</string>
     <string name="os_krog_vrnjena">Allowed: %1$s. It is back wherever this device has full access.</string>
+    <string name="os_naprave_odstrani">Remove from Safeer Link</string>
+    <string name="os_naprave_odstrani_naslov">Remove %1$s?</string>
+    <string name="os_naprave_odstrani_opis">The device will no longer be part of Safeer Link. You can add it again with a new code.</string>
+    <string name="os_naprave_odstrani_potrdi">Remove</string>
+    <string name="os_naprave_odstranjena">%1$s has been removed.</string>
+    <string name="os_naprave_odstrani_ni_dostopa">Only a device with full access can remove devices.</string>
+    <string name="os_naprave_odstrani_sredisce">%1$s runs Safeer Link, so it cannot be removed from this device.</string>
+    <string name="os_naprave_odstrani_staro">Update the device that runs Safeer Link and try again.</string>
+    <string name="os_naprave_odstrani_napaka">%1$s could not be removed. Try again.</string>
+    <string name="os_naprave_nedosegljiva">Not connected</string>
 </resources>

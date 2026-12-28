@@ -7,6 +7,18 @@ private fun preveriEnako(opis: String, pricakovano: Any?, dobljeno: Any?) =
 
 /** Naloga 42 D: Safeer Link - naprave ozjega kroga in sinhronizacija zaupanja ([NapraveKrogaPravila]). Lazne naprave. */
 fun main() {
+    run {
+        // Nedosegljive naprave kroga (lastnik 28. 12. 2026): po ena na kljuc, brez te naprave in brez povezanih.
+        val clani = listOf(
+            Triple("n-aaaaaaaaaaaaaaaa", "n-aaaaaaaaaaaaaaaa", "Mama"), Triple("n-aaaaaaaaaaaaaaaa-control", "n-aaaaaaaaaaaaaaaa", "Mama"),
+            Triple("n-bbbbbbbbbbbbbbbb", "n-bbbbbbbbbbbbbbbb", "TV"), Triple("star-id", "n-cccccccccccccccc", "Star"),
+            Triple("n-dddddddddddddddd", "n-dddddddddddddddd", ""),
+        )
+        val dobljeno = NapraveKrogaPravila.nedosegljive(clani, setOf("star-id", "moj-id"), "n-bbbbbbbbbbbbbbbb")
+        check(dobljeno == listOf("n-aaaaaaaaaaaaaaaa" to "Mama", "n-dddddddddddddddd" to "n-dddddddddddddddd")) { "nedosegljive: $dobljeno" }
+        check(NapraveKrogaPravila.nedosegljive(clani, setOf("n-aaaaaaaaaaaaaaaa-control", "star-id", "n-dddddddddddddddd"), "n-bbbbbbbbbbbbbbbb").isEmpty()) { "povezana pod drugim id-jem" }
+    }
+
     println("Preizkus naprav ozjega kroga")
     val deli = "zaslon.deli"
     val n = { id: String, ime: String, z: Set<String>, ta: Boolean, krog: Boolean, pov: Boolean ->

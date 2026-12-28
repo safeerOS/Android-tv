@@ -485,6 +485,39 @@ class LinkOdjemalec(private val context: Context) {
             .put("payload", JSONObject(KrogNaprave.krog(context).json())).toString()) == true
     } catch (_: Throwable) { false }
 
+    /**
+     * Odstrani napravo [id] iz Safeer Linka za vse naprave (nagrobnik). Sredisce na tej napravi to stori samo, sicer
+     * ga prosimo (trust.remove). [naprej] dobi "" ob uspehu, drugace oznako razloga; na glavni niti.
+     */
+    fun odstraniNapravo(id: String, naprej: (String) -> Unit) {
+        val u = HubKrmilnik.usmerjevalnik
+        if (u != null && srediceJeTu) {
+            Thread {                                  // podpis in zapis ne smeta ustaviti zaslona
+                val napaka = u.odstraniNaZahtevo(null, id).orEmpty()
+                glavna.post { naprej(napaka) }
+            }.start()
+            return
+        }
+        val w = ws
+        if (!povezan || w == null) { glavna.post { naprej("ni_povezave") }; return }
+        val ref = UUID.randomUUID().toString()
+        val potek = Runnable { odstranitve.remove(ref); cakajoci.remove(ref)?.let { it.odgovor.na(null, "potek") } }
+        // Umik zapisemo se v krog te naprave (podpisan z njenim kljucem): sredisce, ki tu nima polnega dostopa, ga sem ne more prinesti.
+        cakajoci[ref] = CakajociUkaz(Odgovor { _, napaka ->
+            if (napaka.isNotEmpty()) naprej(napaka) else Thread {
+                KrogNaprave.krog(context).umakniNapravo(id, Identiteta.id(context))
+                glavna.post { naprej("") }
+            }.start()
+        }, potek)
+        odstranitve[ref] = id
+        val poslano = w.send(JSONObject().put("id", ref).put("type", "trust.remove").put("payload", JSONObject().put("device_id", id)).toString())
+        if (!poslano) { cakajoci.remove(ref); glavna.post { naprej("ni_povezave") }; return }
+        glavna.postDelayed(potek, 10_000)
+    }
+
+    /** Odprte zahteve trust.remove (za odgovor, ki ni trust.ack). */
+    private val odstranitve = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun koncajUkaz(refId: String, izid: JSONObject?, napaka: String) {
         val c = cakajoci.remove(refId) ?: return
         glavna.removeCallbacks(c.potek)
@@ -602,6 +635,19 @@ class LinkOdjemalec(private val context: Context) {
             "control.result" -> {
                 val ref = json.optString("ref_id"); if (ref.isBlank()) return
                 koncajUkaz(ref, json.optJSONObject("payload") ?: JSONObject(), "")
+            }
+            "trust.ack" -> {
+                val ref = json.optString("ref_id"); if (ref.isBlank()) return
+                val cilj = odstranitve.remove(ref) ?: return
+                koncajUkaz(ref, null, when {
+                    json.optString("status") != "accepted" -> json.optString("error_code").ifBlank { "zavrnjeno" }
+                    json.optString("removed") == cilj -> ""
+                    else -> "neznan_tip"      // staro sredisce potrdi, a nicesar ne odstrani
+                })
+            }
+            "cast.ack", "error" -> {
+                // Starejse sredisce trust.remove ne pozna in lahko odgovori z drugim tipom.
+                val ref = json.optString("ref_id"); if (odstranitve.remove(ref) != null) koncajUkaz(ref, null, "neznan_tip")
             }
             "control.ack" -> {
                 // Sredisce potrdi ali zavrne posredovanje; zavrnitev (naprava ni na zvezi) je konec ukaza.

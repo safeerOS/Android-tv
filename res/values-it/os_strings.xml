@@ -830,4 +830,14 @@
     <string name="os_krog_odgovor_ni">Impossibile avvisare %1$s; richiedi di nuovo da lì.</string>
     <string name="os_krog_vrnitev">%1$s vuole riportare in Safeer Link il dispositivo rimosso %2$s. Se lo consenti, avrà anche l\'accesso completo ai dispositivi che si fidano di questo.</string>
     <string name="os_krog_vrnjena">Consentito: %1$s. È di nuovo connesso ovunque questo dispositivo abbia accesso completo.</string>
+    <string name="os_naprave_odstrani">Rimuovi da Safeer Link</string>
+    <string name="os_naprave_odstrani_naslov">Rimuovere %1$s?</string>
+    <string name="os_naprave_odstrani_opis">Il dispositivo non farà più parte di Safeer Link. Puoi aggiungerlo di nuovo con un nuovo codice.</string>
+    <string name="os_naprave_odstrani_potrdi">Rimuovi</string>
+    <string name="os_naprave_odstranjena">%1$s è stato rimosso.</string>
+    <string name="os_naprave_odstrani_ni_dostopa">Solo un dispositivo con accesso completo può rimuovere dispositivi.</string>
+    <string name="os_naprave_odstrani_sredisce">%1$s gestisce Safeer Link, quindi non può essere rimosso da questo dispositivo.</string>
+    <string name="os_naprave_odstrani_staro">Aggiorna il dispositivo che gestisce Safeer Link e riprova.</string>
+    <string name="os_naprave_odstrani_napaka">Impossibile rimuovere %1$s. Riprova.</string>
+    <string name="os_naprave_nedosegljiva">Non connesso</string>
 </resources>

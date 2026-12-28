@@ -830,4 +830,14 @@
     <string name="os_krog_odgovor_ni">%1$s konnte nicht benachrichtigt werden; frage dort erneut.</string>
     <string name="os_krog_vrnitev">%1$s möchte das entfernte Gerät %2$s wieder zu Safeer Link hinzufügen. Wenn du es erlaubst, erhält es auch vollen Zugriff auf Geräte, die diesem vertrauen.</string>
     <string name="os_krog_vrnjena">Erlaubt: %1$s. Das Gerät ist überall wieder verbunden, wo dieses Gerät vollen Zugriff hat.</string>
+    <string name="os_naprave_odstrani">Aus Safeer Link entfernen</string>
+    <string name="os_naprave_odstrani_naslov">%1$s entfernen?</string>
+    <string name="os_naprave_odstrani_opis">Das Gerät gehört dann nicht mehr zu Safeer Link. Du kannst es mit einem neuen Code wieder hinzufügen.</string>
+    <string name="os_naprave_odstrani_potrdi">Entfernen</string>
+    <string name="os_naprave_odstranjena">%1$s wurde entfernt.</string>
+    <string name="os_naprave_odstrani_ni_dostopa">Nur ein Gerät mit vollem Zugriff kann Geräte entfernen.</string>
+    <string name="os_naprave_odstrani_sredisce">%1$s betreibt Safeer Link und kann von diesem Gerät nicht entfernt werden.</string>
+    <string name="os_naprave_odstrani_staro">Aktualisiere das Gerät, das Safeer Link betreibt, und versuche es erneut.</string>
+    <string name="os_naprave_odstrani_napaka">%1$s konnte nicht entfernt werden. Versuche es erneut.</string>
+    <string name="os_naprave_nedosegljiva">Nicht verbunden</string>
 </resources>

@@ -970,6 +970,44 @@ private fun preizkusCodeRabbit250() {
     preveri("nepodpisan nagrobnik se ne zapise", !r.krog.umakniNeznano(nId, hubId))
     preveri("lastni kljuc nikoli ne dobi nagrobnika", !sredisce().krog.umakniNeznano("$hubId-control", hubId))
 
+    // Ukaz trust.remove z druge naprave (lastnik 27./28. 12. 2026): samo polni dostop, tudi za nedosegljivo.
+    val t = sredisce()
+    t.vpisiZeton("saf_tv_cilj", HubUsmerjevalnik.SeznanjenaNaprava(nId, "N", 1.0)); t.shraniZetone()
+    t.krog.dodaj(KrogZaupanja.Clan(mId, mKljuc, "M", "phone", 1.0, hubId))
+    t.sosedJamci = { it == "poln" }
+    val poln = Lazni(); val navaden = Lazni(); val neprijavljen = Lazni()
+    t.obdelaj(poln, registracija("poln", "sender")); t.obdelaj(navaden, registracija("navaden", "sender"))
+    var st = 0
+    fun odstrani(o: Lazni, cilj: String): String {
+        val ref = "rm-${++st}"
+        o.pocisti(); t.obdelaj(o, """{"id":"$ref","type":"trust.remove","payload":{"device_id":"$cilj"}}""")
+        val a = o.prejeto.firstOrNull { "\"trust.ack\"" in it && "\"$ref\"" in it } ?: return "brez odgovora"
+        return Regex("\"error_code\":\"([a-z_]+)\"").find(a)?.groupValues?.get(1) ?: if ("\"accepted\"" in a && "\"removed\":\"$cilj\"" in a) "ok" else a
+    }
+    preveriEnako("odstrani: neprijavljen", "ni_prijavljena", odstrani(neprijavljen, nId))
+    preveriEnako("odstrani: brez polnega dostopa", "ni_dostopa", odstrani(navaden, nId))
+    preveri("odstrani: zavrnitev nicesar ne odstrani", !t.krog.jeUmaknjen(nId))
+    preveriEnako("odstrani: srediscne naprave ne", "sredisce", odstrani(poln, hubId))
+    preveriEnako("odstrani: sredisce tudi pod drugo pripono ne", "sredisce", odstrani(poln, "$hubId-control"))
+    // Sredisce, katerega lastni id ima pripono: varuje jedro kljuca.
+    val s2 = usmerjevalnik(LazniPomnilnik()).also { u -> u.vpisiLastniKljuc("$hubId-control", "TV", hubKljuc, "tv"); u.krog.lastniKljuc = hubKljuc; u.krog.podpisnik = { podpisi(hub, it) } }
+    preveriEnako("odstrani: sredisce s pripono se ne odstrani", "sredisce", s2.odstraniNaZahtevo(null, hubId))
+    preveriEnako("odstrani: sredisce s pripono, druga pripona", "sredisce", s2.odstraniNaZahtevo(null, "$hubId-web"))
+    preveriEnako("odstrani: sebe ne", "ta_naprava", odstrani(poln, "poln"))
+    preveriEnako("odstrani: neznane ni", "ni_znana", odstrani(poln, "ni-take"))
+    preveriEnako("odstrani: seznanjena naprava", "ok", odstrani(poln, nId))
+    preveri("odstrani: nagrobnik je v krogu", t.krog.jeUmaknjen(nId))
+    preveriEnako("odstrani: nedosegljiv clan brez zetona", "ok", odstrani(poln, mId))
+    preveri("odstrani: clan ni vec v krogu", !t.krog.jeClan(mId))
+
+    // Naprava, ki prosi, umik zapise tudi v SVOJ krog in ga podpise sama (sicer bi naprava na seznamu ostala).
+    val mk = usmerjevalnik(LazniPomnilnik()).also { u -> u.vpisiLastniKljuc(mId, "M", mKljuc, "phone"); u.krog.lastniKljuc = mKljuc; u.krog.podpisnik = { podpisi(m, it) } }.krog
+    mk.dodaj(KrogZaupanja.Clan(nId, nKljuc, "N", "phone", 1.0, mId))
+    mk.dodaj(KrogZaupanja.Clan("n-control", nKljuc, "N2", "linux", 1.0, mId))
+    mk.umakniNapravo(nId, mId)
+    preveri("odjemalec: vsa imena naprave so umaknjena", !mk.jeClan(nId) && !mk.jeClan("n-control") && mk.jeUmaknjen(nId))
+    preveri("odjemalec: sebe ne umakne", mk.umakniNapravo(mId, mId).isEmpty() && mk.jeClan(mId))
+
     // tv5: clan vabi, nova naprava zacne, clana odstranijo drugje, koda vabila ne da zetona.
     val v = sredisce()
     v.krog.dodaj(KrogZaupanja.Clan(mId, mKljuc, "M", "phone", 1.0, hubId))

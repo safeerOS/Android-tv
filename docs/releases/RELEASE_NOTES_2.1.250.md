@@ -13,6 +13,7 @@
 - Tudi povezave na kratke posnetke, prenose v živo in vdelane posnetke odprejo pravi posnetek, seznam predvajanja pa se ohrani.
 
 ### Safeer Link: odjava in odstranitev naprave
+- V meniju naprave (»Povezane naprave«) je »Odstrani iz Safeer Linka«, tudi za napravo, ki ni na zvezi. Odstrani lahko samo naprava s polnim dostopom; napravo, ki vodi Safeer Link, je treba prej posodobiti.
 - Po odjavi pozna seznanitev ne shrani več poverilnic in ne prepiše novejše seznanitve.
 - Ko odstraniš napravo, njena odprta vabila ne veljajo več.
 - Če odjave ni mogoče sporočiti drugim napravam, obvestilo o tem ostane vidno.

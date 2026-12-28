@@ -29,6 +29,17 @@ object NapraveKrogaPravila {
             .distinctBy { it.id }
             .sortedWith(compareByDescending<Naprava> { it.povezana }.thenBy { it.ime.lowercase() })
 
+    /**
+     * Clani kroga, ki zdaj niso povezani, po en na kljuc: [clani] so (id, jedro kljuca, ime), [povezane] id-ji na zvezi,
+     * [mojeJedro] ta naprava. Lastnik mora lahko odstraniti tudi napravo, ki je ni doma.
+     */
+    fun nedosegljive(clani: List<Triple<String, String, String>>, povezane: Set<String>, mojeJedro: String): List<Pair<String, String>> =
+        clani.groupBy { it.second }
+            .filter { (jedro, vsi) -> jedro != mojeJedro && vsi.none { it.first in povezane || it.first == jedro && jedro in povezane } &&
+                povezane.none { it.startsWith(jedro) } }
+            .map { (_, vsi) -> vsi.minByOrNull { it.first.length }!!.let { it.first to it.third.ifBlank { it.first } } }
+            .sortedBy { it.second.lowercase() }
+
     /** Pot ob kliku - ista kot kartica Zaslon (DomovActivity.odpriZaslon). [deliZaslon] = Daljinec.ZMOZNOST_DELI_ZASLON. */
     fun pot(zmoznosti: Set<String>, deliZaslon: String): String = when {
         ZMOZNOST_RACUNALNIK in zmoznosti -> POT_RACUNALNIK

@@ -132,6 +132,7 @@ class LinkUpravitelj private constructor(private val app: Application) : LinkOdj
 
     /** Novo ime naprave za vse naprave v Linku (hrani ga sredisce). */
     fun preimenuj(id: String, ime: String, naprej: (Boolean, String) -> Unit) = odjemalec.preimenuj(id, ime, naprej)
+    fun odstraniNapravo(id: String, naprej: (String) -> Unit) = odjemalec.odstraniNapravo(id, naprej)
 
     private fun zazeni() {
         // Sredisce ze tece (uporabnik ima Safeer Link vklopljen v brskalniku): vstopimo brez vprasanja.

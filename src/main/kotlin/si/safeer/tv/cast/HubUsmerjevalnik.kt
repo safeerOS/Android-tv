@@ -1491,6 +1491,22 @@ class HubUsmerjevalnik(
     }
 
     /**
+     * Odstranitev na zahtevo: [kdo] je naprava, ki prosi (null = uporabnik na tej napravi). Vrne null, ko je [cilj]
+     * odstranjen, sicer stabilno oznako razloga. Te naprave (sredisca) in sebe naprava ne odstrani.
+     */
+    fun odstraniNaZahtevo(kdo: String?, cilj: String): String? {
+        if (kdo != null && kdo != lastniId && (krog.jeUmaknjen(kdo) || !sosedJamci(kdo))) return "ni_dostopa"
+        fun jedro(x: String) = jedroNaprave(x, krog.clanZaId(x)?.kljuc.orEmpty()).ifEmpty { x }
+        if (cilj.isBlank()) return "ni_znana"
+        if (jedro(cilj) == jedro(lastniId)) return "sredisce"
+        if (kdo != null && jedro(cilj) == jedro(kdo)) return "ta_naprava"
+        val znana = krog.clan(cilj) != null || synchronized(kljucnica) { zetoni.values.any { it.deviceId == cilj } }
+        odstraniNapravo(cilj)
+        if (krog.jeClan(cilj)) return "ni_uspelo"
+        return if (znana || krog.jeUmaknjen(cilj)) null else "ni_znana"
+    }
+
+    /**
      * Uporabnik na srediscu odstrani DRUGO napravo: ob zeton in iz kroga (vsi id-ji z istim kljucem). Umik podpise to
      * sredisce in ni odhod, zato se naprava sama ne vrne; drugje velja, kjer ima sredisce poln dostop (lastnik 27. 12. 2026).
      */
@@ -1503,25 +1519,10 @@ class HubUsmerjevalnik(
             prekliciNapravo(deviceId)      // program te naprave same: samo zeton, iz kroga se ne odstranimo
             return
         }
-        val idji = LinkedHashSet<String>()
-        idji.add(deviceId)
-        if (jedro.isNotEmpty()) {
-            for (c in krog.clani()) if (KrogZaupanja.idIzKljuca(c.kljuc) == jedro) idji.add(c.id)
-            synchronized(kljucnica) { for (n in zetoni.values) if (n.jedro == jedro) idji.add(n.deviceId) }
-        }
-        if (KrogZaupanja.jeIdIzKljuca(jedro)) idji.add(jedro)
-        idji.remove(lastniId)
-        val brezVnosa = ArrayList<String>()
-        for (id in idji) {
-            prekliciNapravo(id)
-            val clan = krog.clan(id)
-            if (clan == null) { brezVnosa.add(id); continue }
-            // Staro ime, ki ga v krogu zdaj drzi druga naprava (drug kljuc), ostane njej.
-            if (jedro.isNotEmpty() && KrogZaupanja.idIzKljuca(clan.kljuc) != jedro) continue
-            krog.umakni(id, lastniId, maxOf(KrogZaupanja.zdaj(), clan.dodano + 0.001))
-        }
-        // Sele po clanih: nagrobnik za id iz kljuca bi sicer njihovemu umiku vzel vnos.
-        for (id in brezVnosa) krog.umakniNeznano(id, lastniId)
+        // Sorodni program pod imenom, ki ga krog ne pozna, pove zeton.
+        val zetonski = synchronized(kljucnica) { if (jedro.isEmpty()) emptySet() else zetoni.values.filter { it.jedro == jedro }.map { it.deviceId }.toSet() }
+        val idji = krog.umakniNapravo(deviceId, lastniId, jedro, zetonski)
+        for (id in idji) prekliciNapravo(id)
         synchronized(kljucnica) { seje.entries.removeAll { it.value.first in idji } }
         naSpremembeNaprav?.invoke()
     }
@@ -1883,6 +1884,16 @@ class HubUsmerjevalnik(
             val poslal = krog.clanZaId(idPovezave(od).orEmpty())?.kljuc
             posredujVrnitve(krog.zdruziVrnitve(tovor) { it == lastniId || sosedJamci(it) }.filter { poslal != null && krog.clanZaId(it.dodal)?.kljuc == poslal })
             return potrditev(id, "accepted", null, "trust")
+        }
+
+        if (tip == "trust.remove") {
+            // Lastnik 27./28. 12. 2026: drugo napravo (tudi nedosegljivo) odstrani z vsake naprave - samo tista s polnim dostopom.
+            if (register.najdi(idPovezave(od)) == null) return potrditev(id, "rejected", "Naprava ni prijavljena.", "trust", "ni_prijavljena")
+            val cilj = sporocilo.objekt("payload")?.niz("device_id").orEmpty()
+            val napaka = odstraniNaZahtevo(idPovezave(od).orEmpty(), cilj)
+            // »removed« loci pravo odstranitev od starega sredisca, ki neznano sporocilo le potrdi.
+            return if (napaka != null) potrditev(id, "rejected", napaka, "trust", napaka)
+                else ovojnica("trust.ack").niz("ref_id", id).niz("status", "accepted").niz("removed", cilj).toString()
         }
 
         if (tip == "pair.invite") {

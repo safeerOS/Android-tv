@@ -830,4 +830,14 @@
     <string name="os_krog_odgovor_ni">Impossible de prévenir %1$s ; redemandez depuis là.</string>
     <string name="os_krog_vrnitev">%1$s veut réintégrer l\'appareil supprimé %2$s dans Safeer Link. Si vous l\'autorisez, il aura aussi l\'accès complet aux appareils qui font confiance à celui-ci.</string>
     <string name="os_krog_vrnjena">Autorisé : %1$s. Il est de nouveau connecté partout où cet appareil a un accès complet.</string>
+    <string name="os_naprave_odstrani">Retirer de Safeer Link</string>
+    <string name="os_naprave_odstrani_naslov">Retirer %1$s ?</string>
+    <string name="os_naprave_odstrani_opis">L’appareil ne fera plus partie de Safeer Link. Vous pouvez le rajouter avec un nouveau code.</string>
+    <string name="os_naprave_odstrani_potrdi">Retirer</string>
+    <string name="os_naprave_odstranjena">%1$s a été retiré.</string>
+    <string name="os_naprave_odstrani_ni_dostopa">Seul un appareil avec accès complet peut retirer des appareils.</string>
+    <string name="os_naprave_odstrani_sredisce">%1$s gère Safeer Link et ne peut pas être retiré depuis cet appareil.</string>
+    <string name="os_naprave_odstrani_staro">Mettez à jour l’appareil qui gère Safeer Link et réessayez.</string>
+    <string name="os_naprave_odstrani_napaka">Impossible de retirer %1$s. Réessayez.</string>
+    <string name="os_naprave_nedosegljiva">Non connecté</string>
 </resources>

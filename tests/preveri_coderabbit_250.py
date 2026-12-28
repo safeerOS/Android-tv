@@ -58,6 +58,10 @@ preveri("napacna oblika kljuca ima svoje sporocilo v vseh jezikih", len(_nizi) =
 _tv = re.compile(r'name="scit_z_(stanje_tece|zasebnost|ponudba)">[^<]*(televiz|this TV|Fernseher|televisor|téléviseur|televisore)', re.I)
 preveri("besedila Scita ne omenjajo televizorja (isti zaslon je na telefonu)", not any(_tv.search(s) for s in _nizi))
 preveri("vrstica Scita: opis ne stisne imena", "maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END" in b("scit/ScitActivity.kt"))
+
+# Starejse sredisce lahko na trust.remove odgovori s cast.ack ali error: to je »ukaza ne pozna«, ne potek casa.
+preveri("odstranitev: tuj odgovor srediscu pomeni staro sredisce", '"cast.ack", "error" ->' in b("os/LinkOdjemalec.kt") and 'odstranitve.remove(ref)' in b("os/LinkOdjemalec.kt"))
+preveri("odstranitev: uspeh samo z removed == id", 'json.optString("removed") == ' in b("os/LinkOdjemalec.kt"))
 preveri("403 pove, naj se potrdi e-naslov, v vseh jezikih", len(_nizi) == 7 and all('name="scit_z_kljuc_403"' in s for s in _nizi)
         and "AbuseChPravila.Preverba.NI_DOVOLJEN -> R.string.scit_z_kljuc_403" in b("scit/ScitActivity.kt"))
 
