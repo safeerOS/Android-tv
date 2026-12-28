@@ -278,18 +278,64 @@ for (const naslov of ['https://m.youtube.com/results?search_query=x', 'https://w
         for (const t of ['Invite family', 'Invited to dinner', 'Invite']) assert.ok(!zadene(t), t);
         for (const t of ['Glejte kot gost', 'Watch as guest', "Regarder en tant qu'invité", 'Regarder en tant qu’invité']) assert.ok(zadene(t), t);
     }
+    // Izmerjeno na TV 28. 12. 2026: umetni Enter je zadel izbrano plosčico »Dodaj račun« (zaslon s kodo), ne gosta.
+    {
+        const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
+        const izrez = (od, doo) => kt.slice(kt.indexOf(od), kt.indexOf(doo, kt.indexOf(od)));
+        const dogodki = [];
+        const vozel = (t) => ({ t, focus() { dogodki.push(['focus', t]); }, dispatchEvent(e) { dogodki.push([e.type, t]); },
+            click() { dogodki.push(['click', t]); } });
+        const vozli = [vozel('dodaj račun dodaj račun otroka glejte kot gost'), vozel('dodaj račun'), vozel('glejte kot gost')];
+        const okno = { location: { hash: '#/' }, document: { querySelectorAll: () => vozli },
+            KeyboardEvent: function (type) { this.type = type; }, MouseEvent: function (type) { this.type = type; } };
+        vm.createContext(okno);
+        vm.runInContext('var guestDone = false; function popisiGumbe() {} function compactText(e) { return e.t; }' +
+            kt.match(/var IZBIRNIK_GUMBOV = [^;]*;/)[0] + kt.match(/var GOST_VZORCI = \[[^\]]*\];/)[0] + izrez('function clickEl(', 'window._safeer_yt_tv_search') +
+            (kt.includes('function klikniNaTvNacin') ? izrez('function klikniNaTvNacin(', 'var GOST_VZORCI') : '') +
+            izrez('function guestAssist()', 'function stripGlobals()') + 'guestAssist(); guestAssist();', okno);
+        assert.deepStrictEqual(dogodki, [['click', 'glejte kot gost']]);
+        // Ovoj z istim besedilom kot gumb: klik dobi notranji (poznejsi) element.
+        const oba = [vozel('glejte kot gost'), vozel('glejte kot gost')];
+        oba[0].click = () => dogodki.push(['click', 'ovoj']); oba[1].click = () => dogodki.push(['click', 'gumb']);
+        dogodki.length = 0; okno.document.querySelectorAll = () => oba;
+        vm.runInContext('guestDone = false; guestAssist();', okno);
+        assert.deepStrictEqual(dogodki, [['click', 'gumb']]);
+    }
+    // Cela TV skripta se zazene in tece brez napake (28. 12. 2026: izbrisan seznam gumbov bi jo ustavil).
+    {
+        const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
+        const od = kt.indexOf('"""', kt.indexOf('YOUTUBE_TV_LEANBACK_JS =')) + 3;
+        const js = kt.slice(od, kt.indexOf('"""', od));
+        for (const hash of ['#/', '#/watch?v=abcdefghijk']) {
+            const ure = [];
+            const el = () => ({ style: {}, appendChild() {}, setAttribute() {}, addEventListener() {} });
+            const okno = { console: { log() {} }, location: { hash, href: 'https://www.youtube.com/tv' + hash, replace() {} },
+                sessionStorage: { getItem: () => null, setItem() {} },
+                setInterval: (f) => ure.push(f), setTimeout: () => 0, addEventListener() {},
+                KeyboardEvent: function () {}, MouseEvent: function () {}, MutationObserver: function () { this.observe = () => {}; },
+                document: { body: { innerText: 'Glejte kot gost' }, head: el(), documentElement: el(), addEventListener() {},
+                    createElement: el, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] } };
+            okno.window = okno;
+            vm.createContext(okno);
+            vm.runInContext(js, okno);
+            assert.ok(ure.length, 'skripta mora nastaviti uro');
+            okno.location.hash = '#/';
+            ure.forEach((f) => f());
+        }
+    }
     // Skok na Glasbo ne sme prehiteti vrnitve na posnetek.
     {
         const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
         const zac = kt.indexOf('function gostNaVsebino()');
         const fun = kt.slice(zac, kt.indexOf('\n            }\n', zac) + 15);
-        for (const [cilj, skokov] of [[{ h: CILJ, izbira: true }, 0], [{ h: CILJ, izbira: false }, 1], [{}, 1], [null, 1]]) {
-            const okno = { zdaj: 100000, skoki: 0, GOST_VSEBINA: 'x',
+        for (const [cilj, skokov, stran] of [[{ h: CILJ, izbira: true }, 0], [{ h: CILJ, izbira: false }, 1], [{}, 1], [null, 1],
+                [null, 0, 'Dodaj račun Glejte kot gost'], [null, 0, 'Prijava s telefonom yt.be/activate']]) {
+            const okno = { zdaj: 100000, skoki: 0, GOST_VSEBINA: 'x', document: { body: { innerText: stran || 'Domov' } },
                 location: { replace() { okno.skoki++; } },
                 sessionStorage: { getItem: () => JSON.stringify(cilj), setItem() {} } };
             okno.Date = { now: () => okno.zdaj };
             vm.createContext(okno);
-            vm.runInContext('var gostSkokOpravljen = false, domacaOdKdaj = 0; function jeDomaciZaslon() { return true; }' +
+            vm.runInContext(kt.match(/var GOST_VZORCI = \[[^\]]*\];/)[0] + 'var gostSkokOpravljen = false, domacaOdKdaj = 0; function jeDomaciZaslon() { return true; }' +
                 'function jePraznaDomaca() { return true; }' + fun, okno);
             for (let i = 0; i < 3; i++) { vm.runInContext('gostNaVsebino()', okno); okno.zdaj += 6000; }
             assert.strictEqual(okno.skoki, skokov, 'skok na Glasbo pri cilju ' + JSON.stringify(cilj));

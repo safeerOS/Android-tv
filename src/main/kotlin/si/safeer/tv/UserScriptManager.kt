@@ -1154,25 +1154,10 @@ object UserScriptManager {
                 }
             }
 
-            // Leanback (youtube.com/tv) ni navadna spletna stran: gumbi niso <button>, ampak
-            // lastni elementi, ki poslusajo tipke. Zato iscemo po vseh elementih in poleg klika
-            // posljemo se Enter, sicer se gumb "Glej kot gost" ne odzove.
+            // Leanback (youtube.com/tv): gumbi niso <button>, zato iscemo po vseh elementih. Umetnega Enter ne
+            // posiljamo (izmerjeno 28. 12. 2026: odprl je "Dodaj racun"); ce klik ne prime, izbere uporabnik.
             var IZBIRNIK_GUMBOV = 'button, a, [role="button"], [tabindex], ytlr-button, ' +
                 'ytlr-tv-button-renderer, ytlr-button-renderer, .ytlrButtonHost, .ytlr-button';
-
-            function klikniNaTvNacin(el) {
-                var uspeh = false;
-                try { if (typeof el.focus === 'function') el.focus(); } catch (e) {}
-                try {
-                    var opis = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-                                 bubbles: true, cancelable: true };
-                    el.dispatchEvent(new KeyboardEvent('keydown', opis));
-                    el.dispatchEvent(new KeyboardEvent('keyup', opis));
-                    uspeh = true;
-                } catch (e) {}
-                if (clickEl(el)) uspeh = true;
-                return uspeh;
-            }
 
             var GOST_VZORCI = ['glej kot gost', 'glejte kot gost', 'ogled kot gost',
                 'nadaljuj kot gost', 'nadaljujte kot gost', 'uporabi kot gost',
@@ -1232,6 +1217,11 @@ object UserScriptManager {
                     if (cilj && cilj.h && cilj.izbira) { domacaOdKdaj = 0; return; }
                 } catch (e) {}
                 if (!jeDomaciZaslon()) { domacaOdKdaj = 0; return; }
+                // Izbira racuna in prijava s kodo imata isto sidro kot domaca stran: tam ne skacemo.
+                var vidno = ((document.body && document.body.innerText) || '').toLowerCase();
+                if (GOST_VZORCI.concat(['yt.be/activate', 'youtube.com/activate']).some(function(v) {
+                    return vidno.indexOf(v) !== -1;
+                })) { domacaOdKdaj = 0; return; }
                 if (!domacaOdKdaj) { domacaOdKdaj = Date.now(); return; }
                 if (Date.now() - domacaOdKdaj < 5000) return;
                 gostSkokOpravljen = true;
@@ -1247,21 +1237,23 @@ object UserScriptManager {
                 if (guestDone) return;
                 var nodes = document.querySelectorAll(IZBIRNIK_GUMBOV);
                 var i, j, el, t;
+                // Najmanjsi element z besedilom gosta: ovoj cele izbire ima isto besedilo in se vec.
+                var gumb = null, dolzina = 0;
                 for (i = 0; i < nodes.length; i++) {
                     el = nodes[i];
                     t = compactText(el);
-                    if (!t) continue;
+                    if (!t || (gumb && t.length > dolzina)) continue;
                     for (j = 0; j < GOST_VZORCI.length; j++) {
-                        if (t.indexOf(GOST_VZORCI[j]) !== -1) {
-                            if (klikniNaTvNacin(el)) { guestDone = true; return; }
-                        }
+                        if (t.indexOf(GOST_VZORCI[j]) !== -1) { gumb = el; dolzina = t.length; break; }
                     }
                 }
+                // Samo klik, brez umetnega Enter: tega YouTube za TV uporabi na izbrani plosčici (»Dodaj racun«).
+                if (gumb) { if (clickEl(gumb)) guestDone = true; return; }
                 for (i = 0; i < nodes.length; i++) {
                     el = nodes[i];
                     t = compactText(el);
                     if (t === 'začnite' || t === 'zacnite' || t === 'get started') {
-                        klikniNaTvNacin(el);
+                        clickEl(el);
                         return;
                     }
                 }
