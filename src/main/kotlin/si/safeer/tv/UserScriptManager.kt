@@ -1177,7 +1177,7 @@ object UserScriptManager {
             var GOST_VZORCI = ['glej kot gost', 'glejte kot gost', 'ogled kot gost',
                 'nadaljuj kot gost', 'nadaljujte kot gost', 'uporabi kot gost',
                 'watch as guest', 'continue as guest', 'use as guest', 'browse as guest',
-                'als gast', 'como invitado', 'invite', 'come ospite'];
+                'als gast', 'como invitado', "tant qu'invité", 'tant qu’invité', 'come ospite'];
 
             function jePrijavniZaslon() {
                 var b = ((document.body && document.body.innerText) || '').toLowerCase();

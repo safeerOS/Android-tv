@@ -85,6 +85,22 @@ fun main() {
     // Preusmeritev YouTuba na youtube.com/tv ostane, kot je bila.
     check(G.youtubeNaTv("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5") == "https://www.youtube.com/tv#/watch?v=dQw4w9WgXcQ")
     check(G.youtubeNaTv("https://youtu.be/dQw4w9WgXcQ?t=1") == "https://www.youtube.com/tv#/watch?v=dQw4w9WgXcQ")
+    // 28. 12. 2026: vse oblike povezave na posnetek ohranijo ID (prej so padle na zacetni zaslon), seznam ostane.
+    val tv = "https://www.youtube.com/tv#/watch?v=dQw4w9WgXcQ"
+    for (u in listOf("https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://m.youtube.com/shorts/dQw4w9WgXcQ?feature=share",
+            "https://www.youtube.com/live/dQw4w9WgXcQ?si=x", "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "https://www.youtube.com/v/dQw4w9WgXcQ", "https://www.youtube.com/watch/?v=dQw4w9WgXcQ")) {
+        check(G.youtubeNaTv(u) == tv) { "$u -> ${G.youtubeNaTv(u)}" }
+    }
+    for (u in listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabcdefgh123&t=5", "https://youtu.be/dQw4w9WgXcQ?list=PLabcdefgh123")) {
+        check(G.youtubeNaTv(u) == "$tv&list=PLabcdefgh123") { "$u -> ${G.youtubeNaTv(u)}" }
+    }
+    for (u in listOf("https://www.youtube.com/embed/videoseries?list=PLabcdefgh123", "https://www.youtube.com/embed/live_stream?channel=x",
+            "https://www.youtube.com/shorts/", "https://www.youtube.com/live/kratko", "https://www.youtube.com/@kanal/live")) {
+        check(G.youtubeNaTv(u) == "https://www.youtube.com/tv") { "brez ID: $u -> ${G.youtubeNaTv(u)}" }
+    }
+    check(G.youtubeNaTv("https://youtu.be//dQw4w9WgXcQ") == tv) { "dvojna posevnica: ${G.youtubeNaTv("https://youtu.be//dQw4w9WgXcQ")}" }
+    check(G.youtubeNaTv("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=%3Cx%3E") == tv) { "neveljaven seznam odpade" }
     check(G.youtubeNaTv("https://www.youtube.com/results?search_query=safeer+tv") == "https://www.youtube.com/tv#/search?q=safeer+tv")
     check(G.youtubeNaTv("https://www.youtube.com/") == "https://www.youtube.com/tv")
     check(G.youtubeNaTv("https://www.youtube.com/tv#/browse") == "https://www.youtube.com/tv#/browse")

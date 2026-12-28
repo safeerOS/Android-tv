@@ -188,15 +188,24 @@ object GooglePravila {
         val poizvedba = url.substringAfter('?', "").substringBefore('#')
         fun parameter(ime: String): String? = poizvedba.split('&').firstOrNull { it.startsWith("$ime=") }?.substringAfter('=')
         val id = Regex("^[\\w-]{6,}$")
+        // Seznam predvajanja gre z posnetkom; neveljaven niz odpade.
+        val seznam = parameter("list")?.takeIf { Regex("^[\\w-]{10,}$").matches(it) }?.let { "&list=$it" } ?: ""
         if (h == "youtu.be") {
             val v = p.trim('/').substringBefore('/')
-            val izvirni = url.substringAfter("://").substringAfter('/').substringBefore('?').substringBefore('#').substringBefore('/')
-            if (id.matches(v)) return "https://www.youtube.com/tv#/watch?v=$izvirni"
+            val izvirni = url.substringAfter("://").substringAfter('/').substringBefore('?').substringBefore('#').trim('/').substringBefore('/')
+            if (id.matches(v)) return "https://www.youtube.com/tv#/watch?v=$izvirni$seznam"
             return "https://www.youtube.com/tv"
         }
-        if (p == "/watch") {
+        if (p == "/watch" || p == "/watch/") {
             val v = parameter("v")
-            if (v != null && id.matches(v)) return "https://www.youtube.com/tv#/watch?v=$v"
+            if (v != null && id.matches(v)) return "https://www.youtube.com/tv#/watch?v=$v$seznam"
+        }
+        // /shorts/ID, /live/ID, /embed/ID in /v/ID; ID posnetka ima 11 znakov (videoseries in live_stream nista ID).
+        // Velikost crk iz izvirnega naslova, ker je pot lahko pretvorjena v male crke.
+        val vPoti = Regex("^https?://[^/?#]+/(?:shorts|live|embed|v)/([\\w-]{11})(?=$|[/?#])", RegexOption.IGNORE_CASE)
+            .find(url)?.groupValues?.get(1)
+        if (vPoti != null && vPoti != "videoseries" && vPoti != "live_stream") {
+            return "https://www.youtube.com/tv#/watch?v=$vPoti$seznam"
         }
         if (p == "/results" || p == "/search") {
             val q = parameter("search_query") ?: parameter("q")

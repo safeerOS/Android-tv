@@ -27,7 +27,7 @@
         var KLJUC = 'safeer_yt_tv_cilj';
         var IZBIRA = ['glej kot gost', 'glejte kot gost', 'ogled kot gost', 'nadaljuj kot gost', 'nadaljujte kot gost',
             'uporabi kot gost', 'watch as guest', 'continue as guest', 'use as guest', 'browse as guest',
-            'als gast', 'como invitado', 'come ospite'];
+            'als gast', 'como invitado', "tant qu'invité", 'tant qu’invité', 'come ospite'];
         var PRIJAVA = ['yt.be/activate', 'youtube.com/activate'];
         function beri() { try { return JSON.parse(window.sessionStorage.getItem(KLJUC) || 'null'); } catch (e) { return null; } }
         function pisi(c) { try { window.sessionStorage.setItem(KLJUC, JSON.stringify(c)); } catch (e) {} }

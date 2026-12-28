@@ -268,6 +268,16 @@ for (const naslov of ['https://m.youtube.com/results?search_query=x', 'https://w
     primer('prijava v racun se ne prekine', (o) => { izbira(o); na(o, '#/', 'Prijava s telefonom: yt.be/activate'); domov(o); }, []);
     primer('star cilj ne velja', (o) => { izbira(o); na(o, '#/', 'x', 3 * 60 * 1000); domov(o); }, []);
     primer('brez posnetka v naslovu nic', (o) => { izbira(o); domov(o); }, [], 'https://www.youtube.com/tv');
+    // Vzorci »kot gost«: v obeh skriptah isti; goli podniz »invite« je klikal tudi »Invite family«.
+    {
+        const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
+        const vzorci = vm.runInNewContext(kt.match(/var GOST_VZORCI = (\[[^\]]*\]);/)[1]);
+        const zgodnji = vm.runInNewContext(KODA.match(/var IZBIRA = (\[[^\]]*\]);/)[1]);
+        assert.strictEqual(JSON.stringify(vzorci), JSON.stringify(zgodnji));
+        const zadene = (t) => vzorci.some((v) => t.toLowerCase().includes(v));
+        for (const t of ['Invite family', 'Invited to dinner', 'Invite']) assert.ok(!zadene(t), t);
+        for (const t of ['Glejte kot gost', 'Watch as guest', "Regarder en tant qu'invité", 'Regarder en tant qu’invité']) assert.ok(zadene(t), t);
+    }
     // Skok na Glasbo ne sme prehiteti vrnitve na posnetek.
     {
         const kt = fs.readFileSync(path.join(__dirname, '..', 'src/main/kotlin/si/safeer/tv/UserScriptManager.kt'), 'utf8');
