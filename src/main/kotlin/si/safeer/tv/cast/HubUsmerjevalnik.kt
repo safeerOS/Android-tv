@@ -3087,6 +3087,9 @@ class HubUsmerjevalnik(
         /** Glej [HubUsmerjevalnik.dokazanKljuc]; z istim zapisom podpise odjemalec. */
         fun podatkiDokaza(odtis: String, vezava: String, deviceId: String): ByteArray =
             "safeer-link-pair\n${odtis.lowercase()}\n$vezava\n$deviceId".toByteArray(Charsets.UTF_8)
+        /** Kaj clan kroga podpise, da brez zetona vidi ([korak] »info«) ali dovoli (»approve«) prijavo s QR na tem hubu. */
+        fun podatkiQr(odtis: String, nonce: String, deviceId: String, korak: String, qrId: String): ByteArray =
+            "safeer-link-qr\n${odtis.lowercase()}\n$nonce\n$deviceId\n$korak\n$qrId".toByteArray(Charsets.UTF_8)
         private const val KLJUC_VZDEVKOV = "cast_vzdevki"
         private const val KLJUC_KLEPETA = "cast_klepet_vrsta"
 

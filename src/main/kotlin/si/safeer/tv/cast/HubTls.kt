@@ -134,7 +134,8 @@ object HubTls {
     // Lastni zaupnik je namen: Hub ima samopodpisano potrdilo, zaupamo samo pripetemu odtisu
     // (med seznanitvijo pa SPAKE2 veze odtis na kodo, zato napadalec v sredini pade).
     @Suppress("CustomX509TrustManager")
-    class Zaupnik(private val pripeti: String?, private val pripetiKljuc: String? = null) : X509TrustManager {
+    class Zaupnik(private val pripeti: String?, private val pripetiKljuc: String? = null,
+                  private val dovoljeniKljuci: Set<String>? = null) : X509TrustManager {
         @Volatile
         var videni: String? = null
             private set
@@ -161,14 +162,17 @@ object HubTls {
             if (pripetiKljuc != null && !MessageDigest.isEqual(k.toByteArray(), pripetiKljuc.toByteArray())) {
                 throw CertificateException("Safeer Link: potrdilo huba ne nosi kljuca iz kroga zaupanja")
             }
+            if (dovoljeniKljuci != null && k !in dovoljeniKljuci) {
+                throw CertificateException("Safeer Link: potrdilo huba ni potrdilo clana kroga")
+            }
         }
 
         override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
     }
 
     /** Odjemalska tovarna + zaupnik za dani (ali se neznani) odtis. */
-    fun odjemalec(pripeti: String?, pripetiKljuc: String? = null): Pair<SSLSocketFactory, Zaupnik> {
-        val z = Zaupnik(pripeti, pripetiKljuc)
+    fun odjemalec(pripeti: String?, pripetiKljuc: String? = null, dovoljeniKljuci: Set<String>? = null): Pair<SSLSocketFactory, Zaupnik> {
+        val z = Zaupnik(pripeti, pripetiKljuc, dovoljeniKljuci)
         val ctx = SSLContext.getInstance("TLS")
         ctx.init(null, arrayOf(z), SecureRandom())
         return SamoTls(ctx.socketFactory) to z

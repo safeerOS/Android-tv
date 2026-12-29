@@ -1034,6 +1034,73 @@ private fun preizkusCodeRabbit250() {
     preveri("zapozneli pisec ne zapise in ne pobrise", !k.zaOznako(stara) { shranjeno = "star" } && shranjeno == "nov")
 }
 
+/** Lastnik 28. 12. 2026 (»Prej«): prijavo s QR lahko potrdi tudi clan kroga brez zetona tega sredisca, s podpisom. */
+private fun preizkusQrSPodpisom() {
+    println("\nPrijava s QR: potrditev s podpisom clana kroga")
+    // Isti bajti kot na Linuxu (skupni vektor).
+    val primeri = org.json.JSONObject(java.io.File("tests/skupni-primeri/link-qr-podpis.json").readText()).getJSONArray("primeri")
+    for (i in 0 until primeri.length()) primeri.getJSONObject(i).let {
+        preveriEnako("skupni vektor $i", it.getString("podatki"), String(HubUsmerjevalnik.podatkiQr(it.getString("odtis"),
+            it.getString("nonce"), it.getString("device_id"), it.getString("dejanje"), it.getString("qr_id")), Charsets.UTF_8))
+    }
+    val hub = parKljucev(); val hubKljuc = b64(hub.public.encoded); val hubId = KrogZaupanja.idIzKljuca(hubKljuc)
+    val tel = parKljucev(); val telKljuc = b64(tel.public.encoded); val telId = KrogZaupanja.idIzKljuca(telKljuc)
+    val stari = parKljucev(); val stariKljuc = b64(stari.public.encoded); val stariId = KrogZaupanja.idIzKljuca(stariKljuc)
+    val u = usmerjevalnik(LazniPomnilnik())
+    u.krog.lastniKljuc = hubKljuc
+    u.krog.podpisnik = { podatki -> podpisi(hub, podatki) }
+    u.vpisiLastniKljuc(hubId, "TV", hubKljuc, "tv")
+    u.krog.dodaj(KrogZaupanja.Clan(telId, telKljuc, "Fon", "phone", 50.0, hubId))
+    u.krog.dodaj(KrogZaupanja.Clan(stariId, stariKljuc, "Stari", "phone", 50.0, hubId))
+    val gost = parKljucev(); val gostKljuc = b64(gost.public.encoded); val gostId = KrogZaupanja.idIzKljuca(gostKljuc)
+    u.krog.dodaj(KrogZaupanja.Clan(gostId, gostKljuc, "Gost", "phone", 50.0, "n-nekdo-drug"))
+    // Poln dostop ima samo tel (seznanjen tu); zahteve same zetona ne nosijo.
+    u.vpisiZeton("saf_tv_fon", HubUsmerjevalnik.SeznanjenaNaprava(telId, "Fon", 1.0))
+    fun post(pot: String, telo: String) = u.odgovori(zahteva("POST", pot, telo))
+    val skrivnost = "skrivnost-qr-0123456789abcdef"
+    val odtisSkrivnosti = java.security.MessageDigest.getInstance("SHA-256").digest(skrivnost.toByteArray()).joinToString("") { "%02x".format(it) }
+    var zadnjaNova = ""
+    var zadnjiKljuc = ""
+    fun zacni(): String {
+        val nov = parKljucev(); val k = b64(nov.public.encoded); val id = KrogZaupanja.idIzKljuca(k)
+        zadnjaNova = id
+        zadnjiKljuc = k
+        return polje(post("/cast/pair/qr/start", """{"device_id":"$id","name":"X","platform":"linux","secret_sha256":"$odtisSkrivnosti","poll_secret":"prevzem-0123456789abcdef0123456789","pubkey":"$k","proof":"${dokaz(u, odtisSkrivnosti, id, k)}"}""")?.telo.orEmpty(), "qr_id")
+    }
+    fun izziv(id: String) = polje(post("/cast/auth/challenge", """{"device_id":"$id"}""")?.telo.orEmpty(), "nonce")
+    fun klic(pot: String, qrId: String, id: String, par: java.security.KeyPair, nonce: String, podpisanaPot: String = pot, podpisanQr: String = qrId) =
+        post("/cast/pair/qr/$pot", """{"qr_id":"$qrId","secret":"$skrivnost","device_id":"$id","nonce":"$nonce","signature":"${podpisi(par,
+            HubUsmerjevalnik.podatkiQr(u.lastniOdtis, nonce, id, podpisanaPot, podpisanQr))}"}""")?.koda
+
+    val qr = zacni()
+    preveri("qr prijava je odprta", qr.isNotEmpty())
+    preveriEnako("clan s podpisom vidi, kdo se prijavlja", 200, klic("info", qr, telId, tel, izziv(telId)))
+    val n = izziv(telId)
+    klic("info", qr, telId, tel, n)
+    preveriEnako("isti izziv dvakrat ne velja", 401, klic("info", qr, telId, tel, n))
+    preveriEnako("podpis za info ne potrdi prijave", 401, klic("approve", qr, telId, tel, izziv(telId), podpisanaPot = "info"))
+    preveriEnako("podpis za drugo kodo ne velja", 401, klic("approve", qr, telId, tel, izziv(telId), podpisanQr = "0123456789abcdef"))
+    preveriEnako("tuj kljuc z id-jem clana ne velja", 401, klic("approve", qr, telId, stari, izziv(telId)))
+    // Izziv dobi se kot clan, umik pride vmes: zavrniti ga mora preverba clana, ne preverba izziva.
+    val nStari = izziv(stariId)
+    u.krog.umakni(stariId, hubId)
+    preveriEnako("umaknjen clan ne potrdi", 401, klic("approve", qr, stariId, stari, nStari))
+    preveriEnako("clan brez polnega dostopa vidi, kdo se prijavlja", 200, klic("info", qr, gostId, gost, izziv(gostId)))
+    // Lastnik 29. 12. 2026: dovoli vsaka naprava iz kroga; brez polnega dostopa nova naprava ostane omejena.
+    val qrGost = zacni()
+    preveriEnako("clan brez polnega dostopa dovoli omejeno napravo", 200, klic("approve", qrGost, gostId, gost, izziv(gostId)))
+    val zetonNove = polje(post("/cast/pair/qr/status", """{"qr_id":"$qrGost","device_id":"$zadnjaNova","poll_secret":"prevzem-0123456789abcdef0123456789"}""")?.telo.orEmpty(), "token")
+    preveriEnako("nova naprava se vpise v krog", 200,
+        u.odgovori(zahteva("POST", "/cast/trust/enroll", """{"pubkey":"$zadnjiKljuc"}""", glave = mapOf("x-safeer-token" to zetonNove)))?.koda)
+    preveri("nova naprava brez polnega dostopa odobritelja ni porok in nima podpisa sredisca",
+        !u.jePorok(zadnjaNova) && u.krog.jeClan(zadnjaNova) && u.krog.vnosZPodpisom(zadnjaNova)?.second != true)
+    preveriEnako("nevidni znak v qr_id ne gre", 401, klic("info", qr + "\u200B", telId, tel, izziv(telId)))
+    val nSest = izziv(telId)
+    preveriEnako("6-mestna koda brez zetona ne gre s podpisom", 401, post("/cast/pair/qr/approve", """{"qr_id":"","secret":"123456","device_id":"$telId","nonce":"$nSest","signature":"${podpisi(tel, HubUsmerjevalnik.podatkiQr(u.lastniOdtis, nSest, telId, "approve", ""))}"}""")?.koda)
+    preveriEnako("clan s podpisom potrdi prijavo", 200, klic("approve", qr, telId, tel, izziv(telId)))
+    preveri("potrditev s podpisom ne naredi poroka iz odobritelja", !u.jePorok(gostId))
+}
+
 private fun parKljucev(): java.security.KeyPair =
     java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         .also { PARI[b64(it.public.encoded)] = it }
@@ -3104,6 +3171,7 @@ fun main() {
     preizkusPodpisaStarihVnosov()
     preizkusPodpisaSamoSeznanjenih()
     preizkusPorokaNovihNaprav()
+    preizkusQrSPodpisom()
     preizkusQrPrijave()
     preizkusKodeNaprave()
     preizkusPridruzitve()

@@ -184,6 +184,24 @@ internal fun HubUsmerjevalnik.odgovoriSeznanitev(zahteva: HubStreznik.Zahteva, p
     return null
 }
 
+/** Izziv velja enkrat in samo za napravo, ki ga je dobila; porabi se ob vsakem poskusu. */
+private fun HubUsmerjevalnik.porabiIzziv(nonce: String, deviceId: String): Boolean =
+    synchronized(kljucnica) { pocistiIzzive(); if (nonce.isEmpty()) null else izzivi.remove(nonce) }?.first == deviceId
+
+/** Veljaven (neumaknjen) clan kroga, ki je [podatke] podpisal s svojim kljucem, ali null. */
+private fun HubUsmerjevalnik.clanSPodpisom(deviceId: String, podatki: ByteArray, podpis: String): KrogZaupanja.Clan? =
+    krog.clanZaId(deviceId)?.takeIf { KrogZaupanja.preveriPodpisSKljucem(it.kljuc, podatki, podpis) }
+
+/** Kdo dovoli prijavo s QR brez zetona: id clana, ce je podpisal ta nas izziv za to pot in kodo; 6-mestna koda (brez [qrId]) ne. */
+private fun HubUsmerjevalnik.clanZaQr(telo: JsonLahki.Pogled?, korak: String, qrId: String): String? {
+    if (qrId.isEmpty() || qrId.any { it.isISOControl() || it.category == CharCategory.FORMAT }) return null
+    val deviceId = (telo?.niz("device_id") ?: "").trim()
+    val nonce = (telo?.niz("nonce") ?: "").trim()
+    if (deviceId.isEmpty() || deviceId.any { it < ' ' } || !porabiIzziv(nonce, deviceId)) return null
+    return clanSPodpisom(deviceId, HubUsmerjevalnik.podatkiQr(lastniOdtis, nonce, deviceId, korak, qrId),
+        (telo?.niz("signature") ?: "").trim())?.id
+}
+
 /** Deljenje zaslona in besedila. */
 internal fun HubUsmerjevalnik.odgovoriDeljenje(zahteva: HubStreznik.Zahteva, pot: String, krajevni: Boolean): HubStreznik.Odgovor? {
     if (pot == "/cast/share/screen/start" && zahteva.metoda == "POST") {
@@ -363,8 +381,7 @@ internal fun HubUsmerjevalnik.odgovoriZaupanje(zahteva: HubStreznik.Zahteva, pot
         val alias = (telo?.niz("alias") ?: "").trim().take(NAJVEC_IMENA)
         if (alias.isEmpty() || alias == deviceId) return HubStreznik.Odgovor(400, napakaJson("Manjka alias.", "manjka_alias"))
         val umikov = krog.stUmikov(alias)
-        val izziv = synchronized(kljucnica) { pocistiIzzive(); if (nonce.isEmpty()) null else izzivi.remove(nonce) }
-        if (izziv == null || izziv.first != deviceId) {
+        if (!porabiIzziv(nonce, deviceId)) {
             return HubStreznik.Odgovor(401, napakaJson("Izziv ni veljaven ali je potekel.", "neveljaven_izziv"))
         }
         if (!krog.preveriPodpis(deviceId, podatkiZaPodpis(deviceId, nonce), podpis)) {
@@ -420,13 +437,12 @@ internal fun HubUsmerjevalnik.odgovoriPrijava(zahteva: HubStreznik.Zahteva, pot:
         val deviceId = (telo?.niz("device_id") ?: "").trim()
         val nonce = (telo?.niz("nonce") ?: "").trim()
         val podpis = (telo?.niz("signature") ?: "").trim()
-        val izziv = synchronized(kljucnica) { pocistiIzzive(); if (nonce.isEmpty()) null else izzivi.remove(nonce) }
-        if (izziv == null || izziv.first != deviceId) {
+        if (!porabiIzziv(nonce, deviceId)) {
             return HubStreznik.Odgovor(401, napakaJson("Izziv ni veljaven ali je potekel.", "neveljaven_izziv"))
         }
         val umikov = krog.stUmikov(deviceId)
-        val clan = krog.clanZaId(deviceId)
-        if (clan == null || !KrogZaupanja.preveriPodpisSKljucem(clan.kljuc, podatkiZaPodpis(deviceId, nonce), podpis)) {
+        val clan = clanSPodpisom(deviceId, podatkiZaPodpis(deviceId, nonce), podpis)
+        if (clan == null) {
             return HubStreznik.Odgovor(401, napakaJson("Podpis se ne ujema s ključem naprave.", "napacen_podpis"))
         }
         if (clan.id != deviceId) {
@@ -518,7 +534,9 @@ internal fun HubUsmerjevalnik.odgovorQr(pot: String, zahteva: HubStreznik.Zahtev
         }
         "/cast/pair/qr/info", "/cast/pair/qr/approve" -> {
             // Samo naprava, ki je ze v Safeer Linku (telefon, tablica), vidi in dovoli prijavo.
+            // Lastnik 28. 12. 2026: tudi clan kroga brez zetona tega sredisca (Link Mesh), a samo s podpisom za to kodo.
             val odobril = napravaZeZetona(zahteva.glave["x-safeer-token"])
+                ?: clanZaQr(telo, pot.substringAfterLast('/'), qrId)
                 ?: return HubStreznik.Odgovor(401, napakaJson("Naprava ni seznanjena.", "naprava_ni_seznanjena"))
             // Brez qr_id: clan je vpisal 6-mestno kodo naprave, ki se prijavlja (HubUsmerjevalnik.qrPoKodi).
             val koda = skrivnost.length == 6 && skrivnost.all { it in '0'..'9' }

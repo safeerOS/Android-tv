@@ -44,7 +44,7 @@ trap 'rm -rf "$OUT"' EXIT
     ${JSON_JAR:+-cp "$JSON_JAR"} \
     -include-runtime -d "$OUT/usmerjevalnik.jar"
 
-java -cp "$OUT/usmerjevalnik.jar${JSON_JAR:+:$JSON_JAR}" si.safeer.tv.cast.UsmerjevalnikTestKt
+(jar="${JSON_JAR:+$(realpath "$JSON_JAR")}" && cd "$TEST_DIR/.." && java -cp "$OUT/usmerjevalnik.jar${jar:+:$jar}" si.safeer.tv.cast.UsmerjevalnikTestKt)
 
 # Link Mesh (docs/LINK-MESH.md): trije usmerjevalniki kot sosedje.
 "$KOTLINC" -J-Xmx2g \

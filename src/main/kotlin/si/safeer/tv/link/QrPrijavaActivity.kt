@@ -12,6 +12,7 @@ import org.json.JSONObject
 import si.safeer.tv.cast.HubKrmilnik
 import si.safeer.tv.cast.HubPairing
 import si.safeer.tv.cast.HubTls
+import si.safeer.tv.cast.HubUsmerjevalnik
 import si.safeer.tv.cast.KrogNaprave
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
@@ -104,9 +105,12 @@ class QrPrijavaActivity : Activity() {
         qr = razcleni(intent?.data)
         val koda = qr
         if (koda == null) { sporocilo(b("neveljavna")); return }
-        if (HubPairing.token(this).isNullOrBlank()) { sporocilo(b("niPovezana")); return }
-        // Koda tujega Huba (drug odtis, brez kljuca kroga): ne klicemo ga - zeton bi sel napadalcu (pregled 3. 11. 2026).
-        if (!smeZeton(koda)) { sporocilo(b("drugLink")); return }
+        // Clan kroga lahko dovoli tudi brez zetona (s podpisom); sicer velja pravilo zetona.
+        if (!smeClan(koda)) {
+            if (HubPairing.token(this).isNullOrBlank()) { sporocilo(b("niPovezana")); return }
+            // Koda tujega Huba (drug odtis, brez kljuca kroga): ne klicemo ga - zeton bi sel napadalcu (pregled 3. 11. 2026).
+            if (!smeZeton(koda)) { sporocilo(b("drugLink")); return }
+        }
         Thread {
             val (odgovor, videni) = klic("/cast/pair/qr/info", koda)
             glavna.post {
@@ -135,13 +139,11 @@ class QrPrijavaActivity : Activity() {
         }
         val besedilo = b("vprasajPridruzi").replace("{naslov}", p.naslov).replace("{odtis}", QrPravila.kratekOdtis(p.odtis)) +
             (if (QrPravila.preselitev(imaZeton, pripeti, p.odtis)) "\n\n" + b("preselitev") else "")
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        varnoVprasanje(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(b("naslovPridruzi"))
             .setMessage(besedilo)
-            .setPositiveButton(b("pridruzi")) { _, _ -> povezi(p) }
             .setNegativeButton(b("ne")) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+            .setOnCancelListener { finish() }, b("pridruzi")) { povezi(p) }
     }
 
     private fun povezi(p: Pridruzitev) {
@@ -164,15 +166,45 @@ class QrPrijavaActivity : Activity() {
         }
     }
 
+    /** Dejavnost je v ospredju (med onResume in onPause). */
+    private var spredaj = false
+
+    override fun onResume() {
+        super.onResume()
+        spredaj = true
+    }
+
+    override fun onPause() {
+        spredaj = false
+        super.onPause()
+    }
+
+    /**
+     * Vprasanje z gumbom za potrditev, ki velja samo, ko je Safeer spredaj in vprasanje vidno (QrPravila.potrditevVelja,
+     * pregled 4. 11. 2026): povezavo lahko odpre katerakoli stran. Dotik skozi prekrivno okno (filterTouchesWhenObscured)
+     * in dotik takoj po prikazu ne stejeta; vprasanje ostane odprto, dokler uporabnik ne potrdi ali zavrne.
+     */
+    private fun varnoVprasanje(gradnik: AlertDialog.Builder, potrdi: String, obPotrditvi: () -> Unit) {
+        val okno = gradnik.setPositiveButton(potrdi, null).show()
+        val prikazano = android.os.SystemClock.uptimeMillis()
+        val gumb = okno.getButton(AlertDialog.BUTTON_POSITIVE) ?: return
+        gumb.filterTouchesWhenObscured = true
+        gumb.setOnClickListener {
+            val fokus = okno.window?.decorView?.hasWindowFocus() == true
+            if (QrPravila.potrditevVelja(spredaj, fokus, android.os.SystemClock.uptimeMillis() - prikazano)) {
+                okno.dismiss()
+                obPotrditvi()
+            }
+        }
+    }
+
     private fun vprasaj(ime: String) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        varnoVprasanje(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(b("naslov"))
             // Tedenski pregled 4. 11. 2026 (S11): safeer://link/qr lahko odpre tudi spletna stran (BROWSABLE) - opozorilo.
             .setMessage(b("vprasanje").replace("{ime}", ime) + "\n\n" + opozoriloKoda())
-            .setPositiveButton(b("dovoli")) { _, _ -> dovoli(ime) }
             .setNegativeButton(b("ne")) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+            .setOnCancelListener { finish() }, b("dovoli")) { dovoli(ime) }
     }
 
     private fun dovoli(ime: String) {
@@ -196,6 +228,8 @@ class QrPrijavaActivity : Activity() {
         "prevec_naprav" -> b("prevecNaprav")
         "id_zaseden" -> b("idZaseden")
         "naprava_ni_seznanjena" -> b("niPovezana")
+        "hub_brez_podpisa" -> b("posodobiHub")
+        "drugLink" -> b("drugLink")
         else -> o.optString("detail").ifBlank { b("niHuba") }
     }
 
@@ -225,7 +259,75 @@ class QrPrijavaActivity : Activity() {
     private fun smeZeton(koda: Prijava): Boolean =
         QrPravila.smePoslatiZeton(koda.odtis, HubTls.pripetiOdtis(this), !kljucKroga().isNullOrBlank())
 
+    private fun krogKljuci(): Set<String> = try {
+        KrogNaprave.krog(this).clani().mapNotNullTo(HashSet()) { it.kljuc.ifBlank { null } }
+    } catch (_: Throwable) { emptySet() }
+
+    private fun smeClan(koda: Prijava): Boolean = QrPravila.zasebniNaslovSredisca(koda.naslov) && krogKljuci().size > 1
+
+    /** Najprej z zetonom (kadar ga sme dobiti ta Hub); ce tam ne gre, s podpisom clana kroga. */
     private fun klic(pot: String, koda: Prijava): Pair<JSONObject?, String?> {
+        val zZetonom = klicZZetonom(pot, koda)
+        val odgovor = zZetonom.first
+        if (!smeClan(koda) || odgovor != null && odgovor.optString("code") != "naprava_ni_seznanjena") return zZetonom
+        return klicSPodpisom(pot, koda)
+    }
+
+    /**
+     * Clan kroga brez zetona tega Huba (Link Mesh): naslov SAMO iz kode, potrdilo = odtis iz kode IN kljuc clana kroga,
+     * zeton se ne poslje; Hub dobi podpis svojega izziva, vezan na svoj odtis, pot in kodo.
+     */
+    private fun klicSPodpisom(pot: String, koda: Prijava): Pair<JSONObject?, String?> {
+        val kljuci = krogKljuci()
+        val (tovarna, zaupnik) = HubTls.odjemalec(koda.odtis, null, kljuci)
+        return try {
+        fun poslji(kam: String, telo: JSONObject): Pair<Int, JSONObject> {
+            val p = URL("https://${koda.naslov}$kam").openConnection() as HttpsURLConnection
+            try {
+                p.instanceFollowRedirects = false
+                p.sslSocketFactory = tovarna
+                p.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+                p.requestMethod = "POST"
+                p.connectTimeout = 3000
+                p.readTimeout = 8000
+                p.setRequestProperty("Content-Type", "application/json")
+                p.doOutput = true
+                p.outputStream.use { it.write(telo.toString().toByteArray(Charsets.UTF_8)) }
+                val status = p.responseCode
+                val vsebina = (if (status >= 400) p.errorStream else p.inputStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                return status to (try { JSONObject(vsebina) } catch (_: Exception) { JSONObject() })
+            } finally {
+                p.disconnect()
+            }
+        }
+        val jaz = HubKrmilnik.lastniId()
+        val (stanje, izziv) = poslji("/cast/auth/challenge", JSONObject().put("device_id", jaz))
+        val nonce = izziv.optString("nonce")
+        val videni = zaupnik.videni
+        // Hub, ki nas nima v krogu, to pove; vse drugo pomeni, da podpisa (se) ne zna sprejeti.
+        if (stanje != 200 || nonce.isBlank() || videni == null) JSONObject().put("code",
+            when {
+                izziv.optString("code") == "naprava_ni_v_krogu" -> "naprava_ni_seznanjena"
+                stanje == 429 || stanje == 403 -> izziv.optString("code")   // pokaze besedilo Huba
+                else -> "hub_brez_podpisa"
+            }).put("detail", izziv.optString("detail")) to videni
+        else {
+            val podpis = HubTls.podpisi(HubUsmerjevalnik.podatkiQr(videni, nonce, jaz, pot.substringAfterLast('/'), koda.id))
+            val (_, odgovor) = poslji(pot, JSONObject().put("qr_id", koda.id).put("secret", koda.skrivnost)
+                .put("device_id", jaz).put("nonce", nonce).put("signature", podpis))
+            // Starejsi Hub podpisa ne pozna in zahteva zeton.
+            if (odgovor.optString("code") == "naprava_ni_seznanjena") odgovor.put("code", "hub_brez_podpisa")
+            odgovor to videni
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Hub se ni odzval: ${e.message}")
+        // Rokovanje je zavrnilo potrdilo, ki ni potrdilo clana: to ni »Hub se ne oglasi«, temvec tuj Link.
+        val tuj = zaupnik.videniKljuc?.let { it !in kljuci } == true
+        (if (tuj) JSONObject().put("code", "drugLink") else null) to zaupnik.videni
+        }
+    }
+
+    private fun klicZZetonom(pot: String, koda: Prijava): Pair<JSONObject?, String?> {
         var videni: String? = null
         return try {
             // Kljuc preberemo enkrat: ista vrednost odloci, ali zeton sme ven, in pripne potrdilo (druga nit ga lahko pobrise).
@@ -298,6 +400,8 @@ class QrPrijavaActivity : Activity() {
             "dovoli" -> if (sl) "Dovoli" else "Allow"
             "ne" -> if (sl) "Ne" else "No"
             "uspeh" -> if (sl) "Računalnik »{ime}« je prijavljen." else "The computer “{ime}” is signed in."
+            "posodobiHub" -> if (sl) "Naprava s kodo te še ne more sprejeti. Na njej posodobi Safeer in poskeniraj kodo znova."
+                else "The device showing the code cannot accept you yet. Update Safeer on it and scan the code again."
             "naslovPridruzi" -> if (sl) "Safeer Link" else "Safeer Link"
             "vprasajPridruzi" -> (if (sl) "Povežem to napravo s Safeer Linkom na {naslov}?\nOdtis: {odtis}"
                 else "Connect this device to the Safeer Link at {naslov}?\nFingerprint: {odtis}") + "\n\n" + opozoriloKoda()
