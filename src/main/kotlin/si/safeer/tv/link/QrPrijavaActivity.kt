@@ -202,7 +202,8 @@ class QrPrijavaActivity : Activity() {
         varnoVprasanje(AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(b("naslov"))
             // Tedenski pregled 4. 11. 2026 (S11): safeer://link/qr lahko odpre tudi spletna stran (BROWSABLE) - opozorilo.
-            .setMessage(b("vprasanje").replace("{ime}", ime) + "\n\n" + opozoriloKoda())
+            .setMessage(b("vprasanje").replace("{ime}", ime) + "\n\n" + opozoriloKoda() + "\n\n" +
+                b("kodaOd").replace("{naslov}", qr?.naslov.orEmpty().ifEmpty { "-" }).replace("{odtis}", QrPravila.kratekOdtis(qr?.odtis.orEmpty())))
             .setNegativeButton(b("ne")) { _, _ -> finish() }
             .setOnCancelListener { finish() }, b("dovoli")) { dovoli(ime) }
     }
@@ -400,8 +401,9 @@ class QrPrijavaActivity : Activity() {
             "dovoli" -> if (sl) "Dovoli" else "Allow"
             "ne" -> if (sl) "Ne" else "No"
             "uspeh" -> if (sl) "Računalnik »{ime}« je prijavljen." else "The computer “{ime}” is signed in."
-            "posodobiHub" -> if (sl) "Naprava s kodo te še ne more sprejeti. Na njej posodobi Safeer in poskeniraj kodo znova."
-                else "The device showing the code cannot accept you yet. Update Safeer on it and scan the code again."
+            "posodobiHub" -> if (sl) "Naprava s kodo te ni sprejela. Na njej posodobi Safeer in poskeniraj kodo znova."
+                else "The device showing the code did not accept you. Update Safeer on it and scan the code again."
+            "kodaOd" -> if (sl) "Koda naprave: {naslov}\nOdtis: {odtis}" else "Code from: {naslov}\nFingerprint: {odtis}"
             "naslovPridruzi" -> if (sl) "Safeer Link" else "Safeer Link"
             "vprasajPridruzi" -> (if (sl) "Povežem to napravo s Safeer Linkom na {naslov}?\nOdtis: {odtis}"
                 else "Connect this device to the Safeer Link at {naslov}?\nFingerprint: {odtis}") + "\n\n" + opozoriloKoda()
