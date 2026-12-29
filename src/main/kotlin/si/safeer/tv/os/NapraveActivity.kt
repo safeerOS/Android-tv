@@ -201,15 +201,19 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         // Naprave iz kroga, ki zdaj niso na zvezi: brez te vrstice jih ni mogoce odstraniti (lastnik 28. 12. 2026).
         val krog = si.safeer.tv.cast.KrogNaprave.krog(this)
         val mojeJedro = si.safeer.tv.cast.KrogZaupanja.idIzKljuca(krog.clanZaId(Identiteta.id(this))?.kljuc.orEmpty())
-        for ((id, ime) in NapraveKrogaPravila.nedosegljive(
+        val nedosegljive = NapraveKrogaPravila.nedosegljive(
             krog.clani().map { Triple(it.id, si.safeer.tv.cast.KrogZaupanja.idIzKljuca(it.kljuc), it.ime) },
-            naprave.map { it.id }.toSet() + Identiteta.id(this), mojeJedro,
-        )) {
-            val lepo = DatotekeActivity.lepoIme(ime).ifBlank { id }
+            naprave.flatMap { listOf(it.id, it.naprava) }.toSet() + Identiteta.id(this), mojeJedro,
+        )
+        val povezaneNaprave = naprave.map { NapraveKrogaPravila.kljucNaprave(it.ime, it.platforma) }.toSet()
+        for ((idji, celoIme) in NapraveKrogaPravila.poNapravah(nedosegljive, povezaneNaprave) { krog.clan(it)?.platforma.orEmpty() }) {
+            val id = idji.first()
+            val ime = DatotekeActivity.lepoIme(celoIme).ifBlank { id }
+            val lepo = if (idji.size > 1) "$ime (${idji.size}×)" else ime
             nove.add(Vrstica(ikonaNaprave(krog.clan(id)?.platforma.orEmpty()), lepo, getString(R.string.os_naprave_nedosegljiva), "", id) {
                 android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
                     .setTitle(lepo)
-                    .setItems(arrayOf(getString(R.string.os_naprave_odstrani))) { _, _ -> potrdiOdstranitev(id, lepo) }
+                    .setItems(arrayOf(getString(R.string.os_naprave_odstrani))) { _, _ -> potrdiOdstranitev(idji, lepo) }
                     .setNegativeButton(getString(R.string.os_preklici), null)
                     .let { Kontroler.pokazi(it.show()) }
             })
@@ -335,14 +339,13 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
     }
 
     /** Potrditev pred odstranitvijo; fokus na »Preklici«, da nehoten OK nicesar ne odstrani. */
-    private fun potrdiOdstranitev(id: String, ime: String) {
+    private fun potrdiOdstranitev(idji: List<String>, ime: String) {
         val okno = android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
             .setTitle(getString(R.string.os_naprave_odstrani_naslov, ime))
             .setMessage(getString(R.string.os_naprave_odstrani_opis))
             .setNegativeButton(getString(R.string.os_preklici), null)
             .setPositiveButton(getString(R.string.os_naprave_odstrani_potrdi)) { _, _ ->
-                link.odstraniNapravo(id) { napaka ->
-                    if (isFinishing || isDestroyed) return@odstraniNapravo
+                odstraniPoVrsti(idji) { napaka ->
                     val sporocilo = when (napaka) {
                         "" -> getString(R.string.os_naprave_odstranjena, ime)
                         "ni_dostopa" -> getString(R.string.os_naprave_odstrani_ni_dostopa)
@@ -356,6 +359,14 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
             }
             .let { Kontroler.pokazi(it.show()) }
         try { okno.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.requestFocus() } catch (_: Exception) { }
+    }
+
+    /** Vse vnose ene vrstice enega za drugim; ob prvi napaki se ustavi in jo pove. */
+    private fun odstraniPoVrsti(idji: List<String>, naprej: (String) -> Unit) {
+        link.odstraniNapravo(idji.first()) { napaka ->
+            if (isFinishing || isDestroyed) return@odstraniNapravo
+            if (napaka.isEmpty() && idji.size > 1) odstraniPoVrsti(idji.drop(1), naprej) else naprej(napaka)
+        }
     }
 
     /** Vrstica o dostopu naprave: »Sme vse ...«, »Sme: datoteke, programi« ali »Brez dostopa - samo pomaga pri povezavi«. */
@@ -417,7 +428,7 @@ class NapraveActivity : OsActivity(), LinkOdjemalec.Poslusalec {
         })
         moznosti.add(getString(R.string.os_naprave_preimenuj) to { preimenuj(n.id, n.ime) })
         moznosti.add(getString(R.string.os_naprave_odstrani) to {
-            potrdiOdstranitev(n.id, DatotekeActivity.lepoIme(n.ime).ifBlank { n.id }) })
+            potrdiOdstranitev(listOf(n.id), DatotekeActivity.lepoIme(n.ime).ifBlank { n.id }) })
         android.app.AlertDialog.Builder(this, si.safeer.tv.R.style.Os_Okno)
             .setTitle(DatotekeActivity.lepoIme(n.ime).ifBlank { n.id })
             .setItems(moznosti.map { it.first }.toTypedArray()) { _, i -> moznosti.getOrNull(i)?.second?.invoke() }

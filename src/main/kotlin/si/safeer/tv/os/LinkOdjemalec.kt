@@ -51,7 +51,10 @@ class LinkOdjemalec(private val context: Context) {
             val izhod = LinkedHashMap<String, Naprava>()
             for (n in naprave) {
                 if (n.id == jaz || (moja.isNotBlank() && n.naprava == moja)) continue
-                val kljuc = n.naprava.ifBlank { "id:" + n.id }
+                // Brskalnik in Safeer OS na istem telefonu imata vsak svoj kljuc: isti model, vrsta IN naslov je ena naprava.
+                // Brez naslova ne zdruzujemo - dva enaka telefona morata ostati dosegljiva vsak zase.
+                val kljuc = if (n.naslov.isNotBlank()) n.naslov + "|" + NapraveKrogaPravila.kljucNaprave(n.ime, n.platforma)
+                    else n.naprava.ifBlank { "id:" + n.id }
                 val prej = izhod[kljuc]
                 if (prej == null || n.zmoznosti.size > prej.zmoznosti.size) izhod[kljuc] = n
             }

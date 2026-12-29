@@ -40,6 +40,28 @@ object NapraveKrogaPravila {
             .map { (_, vsi) -> vsi.minByOrNull { it.first.length }!!.let { it.first to it.third.ifBlank { it.first } } }
             .sortedBy { it.second.lowercase() }
 
+    /** Privzeto ime nasih aplikacij: »Safeer (model)«, »Safeer OS (model)« ...; zaklepaj je lahko odrezan. */
+    private val RX_IME_APLIKACIJE = Regex("^Safeer(?: OS| Control| Link| TV)? \\((.+)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Kljuc fizicne naprave iz imena in vrste: vsaka aplikacija (in vsaka ponovna namestitev) ima svoj kljuc, zato je bil
+     * isti telefon v seznamu veckrat pod razlicnimi imeni (lastnik 29. 12. 2026). Ime, ki ga je dal uporabnik, ostane celo.
+     */
+    fun kljucNaprave(ime: String, platforma: String): String {
+        val model = RX_IME_APLIKACIJE.find(ime.trim())?.groupValues?.get(1)?.removeSuffix(")") ?: ime
+        return model.trim().lowercase() + "|" + platforma
+    }
+
+    /**
+     * Nedosegljive po ena vrstica na fizicno napravo z vsemi id-ji; izpadejo tiste, katerih naprava je ze povezana
+     * ([povezane] kljuci iz [kljucNaprave]). Vnosi so (id, ime).
+     */
+    fun poNapravah(nedosegljive: List<Pair<String, String>>, povezane: Set<String>,
+                   platforma: (String) -> String): List<Pair<List<String>, String>> =
+        nedosegljive.groupBy { kljucNaprave(it.second, platforma(it.first)) }
+            .filterKeys { it !in povezane }
+            .map { (_, vsi) -> vsi.map { it.first } to (vsi.firstOrNull { it.second.startsWith("Safeer OS") } ?: vsi.first()).second }
+
     /** Pot ob kliku - ista kot kartica Zaslon (DomovActivity.odpriZaslon). [deliZaslon] = Daljinec.ZMOZNOST_DELI_ZASLON. */
     fun pot(zmoznosti: Set<String>, deliZaslon: String): String = when {
         ZMOZNOST_RACUNALNIK in zmoznosti -> POT_RACUNALNIK
