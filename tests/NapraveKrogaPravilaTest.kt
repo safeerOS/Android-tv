@@ -19,6 +19,18 @@ fun main() {
         check(NapraveKrogaPravila.nedosegljive(clani, setOf("n-aaaaaaaaaaaaaaaa-control", "star-id", "n-dddddddddddddddd"), "n-bbbbbbbbbbbbbbbb").isEmpty()) { "povezana pod drugim id-jem" }
     }
 
+    run {
+        // Lastnik 29. 12. 2026: brskalnik, Safeer OS in stari kljuci istega telefona so ena vrstica; povezan telefon ni se enkrat.
+        val vnosi = listOf("a" to "Safeer (WP)", "b" to "Safeer OS (WP)", "c" to "safeer (wp", "d" to "Safeer (WP)", "e" to "Windows")
+        val vrsta = { id: String -> if (id == "d") "tablet" else "phone" }
+        preveriEnako("ista naprava pod razlicnimi imeni je ena vrstica",
+            listOf(listOf("a", "b", "c") to "Safeer OS (WP)", listOf("d") to "Safeer (WP)", listOf("e") to "Windows"),
+            NapraveKrogaPravila.poNapravah(vnosi, emptySet(), vrsta))
+        preveriEnako("povezana naprava ni se enkrat med nedosegljivimi",
+            listOf(listOf("d") to "Safeer (WP)", listOf("e") to "Windows"),
+            NapraveKrogaPravila.poNapravah(vnosi, setOf(NapraveKrogaPravila.kljucNaprave("Safeer OS (WP)", "phone")), vrsta))
+    }
+
     println("Preizkus naprav ozjega kroga")
     val deli = "zaslon.deli"
     val n = { id: String, ime: String, z: Set<String>, ta: Boolean, krog: Boolean, pov: Boolean ->
